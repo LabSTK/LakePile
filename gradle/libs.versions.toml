@@ -1,0 +1,20 @@
+# Versions checked on 2026-12-01. Re-check them at the start of each phase.
+
+[versions]
+kotlin = "2.4.21"
+android-gradle-plugin = "9.5.3"
+android-compileSdk = "36"
+android-minSdk = "26"
+
+[libraries]
+kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+
+# LakePile's own artifact, as an external user depends on it. The separate lakepile-android build
+# gets it from the source in this repository through includeBuild, so no version is needed.
+lakepile = { module = "dev.labstk.lakepile:lakepile" }
+
+[plugins]
+kotlin-multiplatform = { id = "org.jetbrains.kotlin.multiplatform", version.ref = "kotlin" }
+kotlin-jvm = { id = "org.jetbrains.kotlin.jvm", version.ref = "kotlin" }
+# Used by the separate lakepile-android build only.
+android-library = { id = "com.android.library", version.ref = "android-gradle-plugin" }

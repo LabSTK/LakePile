@@ -1,0 +1,21 @@
+plugins {
+    id("lakepile.kmp-library")
+}
+
+// Not published. It has the group so that the separate lakepile-android build can depend on it
+// by coordinates for its device tests.
+group = "dev.labstk.lakepile"
+
+kotlin {
+    sourceSets {
+        commonMain.dependencies {
+            api(project(":lakepile-core"))
+        }
+        jvmMain.dependencies {
+            // The fixture that serves an in-memory lake through the server routes, in-process.
+            api(project(":lakepile-client"))
+            implementation(project(":lakepile"))
+            implementation(project(":lakepile-server"))
+        }
+    }
+}
