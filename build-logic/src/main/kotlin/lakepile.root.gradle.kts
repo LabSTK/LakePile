@@ -3,6 +3,7 @@ import dev.labstk.lakepile.buildlogic.SLOW_CHECK_TASK_NAME
 import dev.labstk.lakepile.buildlogic.configureFormatting
 import dev.labstk.lakepile.buildlogic.guide.CheckGuideSnippetsTask
 import dev.labstk.lakepile.buildlogic.guide.UpdateGuideSnippetsTask
+import dev.labstk.lakepile.buildlogic.switchProperty
 import dev.labstk.lakepile.buildlogic.verification.UpdateVerificationMetadataTask
 
 plugins {
@@ -81,5 +82,5 @@ tasks.register<UpdateVerificationMetadataTask>("updateVerificationMetadata") {
             "https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x%s",
             "https://keys.openpgp.org/vks/v1/by-keyid/%s",
         )
-    otherHostsOnly = providers.gradleProperty("otherHostsOnly").map { true }.orElse(false)
+    otherHostsOnly = providers.gradleProperty("otherHostsOnly").map { switchProperty("otherHostsOnly", it) }.orElse(false)
 }

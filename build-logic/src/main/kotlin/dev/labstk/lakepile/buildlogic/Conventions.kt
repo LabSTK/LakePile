@@ -1,6 +1,7 @@
 package dev.labstk.lakepile.buildlogic
 
 import com.diffplug.gradle.spotless.SpotlessExtension
+import org.gradle.api.GradleException
 import org.gradle.api.Project
 import org.gradle.api.artifacts.MinimalExternalModuleDependency
 import org.gradle.api.artifacts.VersionCatalog
@@ -36,6 +37,20 @@ internal fun Project.catalogVersion(alias: String): String =
             alias,
         ).orElseThrow { IllegalStateException("gradle/libs.versions.toml has no version '$alias'") }
         .requiredVersion
+
+/**
+ * What a Gradle property used as a switch says: `-P<name>` and `-P<name>=true` switch it on,
+ * `-P<name>=false` switches it off, and any other value is an error.
+ */
+internal fun switchProperty(
+    name: String,
+    value: String,
+): Boolean =
+    when (value.lowercase()) {
+        "", "true" -> true
+        "false" -> false
+        else -> throw GradleException("-P$name is a switch: give it no value, 'true' or 'false', not '$value'")
+    }
 
 /**
  * Formatting with ktlint through Spotless. `spotlessCheck` becomes part of `check`, and
