@@ -25,8 +25,16 @@ android {
     }
 }
 
+// The same code quality settings as the convention plugins of the root build give its modules.
+// This build is a separate one and cannot apply them, so they are repeated here.
 kotlin {
     explicitApi()
+
+    compilerOptions {
+        // The compiler's own extra checks (unused and never-read values, redundant code), as errors.
+        extraWarnings = true
+        allWarningsAsErrors = true
+    }
 }
 
 dependencies {

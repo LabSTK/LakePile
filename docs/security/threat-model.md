@@ -6,7 +6,7 @@ control stands today. Every phase that adds an asset, an input or a trust bounda
 file, and the status column with it.
 
 **Read the status column before relying on anything here.** LakePile is not released, and as of
-version 0.1.0 almost every control below is planned and not yet built. "Planned" means exactly
+version 0.1.1 almost every control below is planned and not yet built. "Planned" means exactly
 that: the control does not exist.
 
 ## What is protected
@@ -26,7 +26,7 @@ that: the control does not exist.
 |---|---|---|---|---|
 | T1 | Someone with a lost or stolen device, a disk image or an extracted backup wants to read the lake | Opt-in authenticated encryption at rest with the key in the platform key store; owner-only file permissions; iOS file protection class set on the lake directory | P05, P08 | Planned |
 | T2 | Another local user or app reads or replaces lake files | Directory created `0700`, files `0600` on POSIX; on Windows an ACL that grants access to the owning user only, with inheritance from the parent switched off; app-private storage on mobile; no temporary files outside the lake directory; exclusive lock file | P05 | Planned |
-| T3 | A corrupt or deliberately crafted lake directory, write-ahead log, segment or NDJSON import is opened | Magic and version checks; every length and offset validated against the file size and a limit before allocation; checksums on every frame and block; authenticated encryption detects tampering when enabled; depth-limited decoding; fuzz targets for every reader | P05–P08 | Planned. The fuzz harness that the readers' targets will use is in place (0.1.0); there is no reader yet |
+| T3 | A corrupt or deliberately crafted lake directory, write-ahead log, segment or NDJSON import is opened | Magic and version checks; every length and offset validated against the file size and a limit before allocation; checksums on every frame and block; authenticated encryption detects tampering when enabled; depth-limited decoding; fuzz targets for every reader | P05–P08 | Planned. The fuzz harness that the readers' targets will use is in place (0.1.0), and a planted bug proves on every slow run that it sees the code it fuzzes (0.1.1); there is no reader yet |
 | T4 | A network attacker reads or alters traffic between client and server | TLS. The client refuses `http://` for non-loopback hosts unless `allowInsecureHttp` is set. The server listens on loopback unless TLS is configured or the same explicit option is set (the container image binds inside the container instead and says that the publish flag decides). The library never offers a switch to disable certificate validation | P09, P10 | Planned |
 | T5 | A caller without a valid credential, or with too few rights, uses the API | OAuth 2.0 client credentials: short-lived opaque access tokens checked on every route except health and the two OAuth endpoints (token and revoke), which authenticate the client itself; scopes per operation and lake (`query:<lake>`, write-only `ingest:<lake>`, `create:<lake>`, `admin`), where the lake may be a prefix pattern; a token never carries more than its client was granted; deny by default; constant-time comparison of hashes; no default credential; immediate revocation; throttling of failed authentication; an authorisation test matrix over every route | P09 | Planned |
 | T6 | An authenticated caller exhausts the server: huge bodies, deep nesting, expensive queries, many connections | Limits on body, record, depth, text length, rows, memory and time per query; streaming parsers; rate limits per client; bounded subscriptions; no regular expressions in DamQL | P02, P03, P04, P09, P11 | Planned |
@@ -62,7 +62,7 @@ These limits are part of the design. They will be stated in the user documentati
 - Revocation and server-side deletion while a device is offline. A cached remote lake keeps
   serving what it already holds until it next reaches the server or the entry passes `maxStale`.
 
-## The build and its dependencies, as of 0.1.0
+## The build and its dependencies, as of 0.1.1
 
 What T10's one existing control does, and where it stops:
 
@@ -74,10 +74,36 @@ What T10's one existing control does, and where it stops:
   shows that an artifact has not changed since; it does not show that it was good then. Gradle's
   signature verification is not switched on.
 - **The other hosts' toolchains.** The Kotlin/Native toolchains for the hosts a machine does not
-  run on are fetched by `updateVerificationMetadata` to be hashed. Each one's OpenPGP signature
-  is checked first, against the key recorded in `gradle/verification-signers.txt`. The first
-  signature seen for an artifact sets that key, so this too is trust on first use: it detects a
-  later version signed by a different key, not a wrong key on the first day.
+  run on are fetched by `updateVerificationMetadata` to be hashed. A checksum is written down
+  only after the artifact's OpenPGP signature has been checked, against the key recorded in
+  `gradle/verification-signers.txt`. The check fails closed: an artifact with a recorded signer
+  is refused when it has no signature, when a signature cannot be fetched, when the signature is
+  wrong for the bytes, and when it was made by another key (tests in `OtherHostArtifactsTest`).
+  The first signature seen for an artifact sets the key, so this too is trust on first use: it
+  detects a later version signed by a different key, not a wrong key on the first day. An
+  artifact that has no signature and no recorded signer is added with its checksum alone, and a
+  warning.
+- **Trusted input: the key servers.** The public key a signature is checked with is fetched by
+  its id from a public key server (`keyserver.ubuntu.com`, then `keys.openpgp.org`), over HTTPS.
+  On the first day the key server is trusted together with the repository: whoever controls both
+  can supply an artifact, a signature and a matching key. Once a signer is recorded, the key
+  ring the server returns must have a primary key with the recorded fingerprint. That is weaker
+  than it sounds, because of the next point: whoever controls both the repository and the key
+  server's answer could add a key of their own to the publisher's public key ring, and sign
+  with that.
+- **Not covered: whether the signing key is still good.** The check takes any key of the
+  returned key ring that has the signature's key id, and records the fingerprint of the ring's
+  primary key. It does not check that the signing key is bound to that primary key, nor whether
+  either was revoked or has expired. So a recorded fingerprint says which key ring a signature's
+  key came with, and not more. Found by the review of 0.1.0 and left for later by the owner
+  (2026-12-02).
+- **Trusted input: the Java that runs Gradle.** `gradle/gradle-daemon-jvm.properties` asks for
+  Java 25. On a machine that has none, Gradle downloads one by itself from the addresses in that
+  file (the foojay Disco API, which redirects to a vendor's download), before any build script
+  runs. No checksum of ours covers that download: dependency verification does not see it, and
+  it is the program that would do the verifying. Install a JDK 25 from a source you trust
+  before the first build, and Gradle downloads nothing. The same holds for the copy of the file
+  in `lakepile-android/`.
 - **Not covered: what Kotlin/Native downloads itself.** The Kotlin/Native compiler fetches its
   own dependencies (LLVM, system roots) into `~/.konan` outside Gradle's dependency resolution.
   Dependency verification does not see them.

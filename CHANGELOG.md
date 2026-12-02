@@ -6,6 +6,42 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.1 (2026-12-02)
+
+Fixes for what the review of 0.1.0 found. Still the build foundation only.
+
+### Fixed
+
+- The fuzzer now sees the code it fuzzes. Jazzer got no coverage feedback from the other
+  modules of the build, so every target was fuzzed with blind random input. `slowCheck` now also
+  fuzzes a target with a planted bug (`:fuzz:fuzzFindsPlantedBug`) and fails when the bug is not
+  found.
+- `checkModuleRules` reads every Kotlin and Java file of a main source set. It missed Java files
+  in a multiplatform source set, and files in a directory named for the other language.
+- `checkModuleRules` sees a fully qualified name that follows a range operator
+  (`0..javax.crypto.Cipher...`).
+- `updateVerificationMetadata` fails closed. An artifact for another host is refused when a
+  signer is recorded for it and it has no signature, and when a signature cannot be fetched.
+  Before, both ended in a warning and a recorded checksum.
+- The guide check refuses Kotlin whatever its code block calls the language
+  (`kotlin,ignore`, `kts`), a fenced block that names no language, and an indented code block.
+  A snippet marker without its closing marker is an error; it used to take the closing marker
+  of the next snippet, and `updateGuideSnippets` then deleted the text in between.
+- `-PotherHostsOnly=false` switches the option off. It used to switch it on.
+- `lakepile-android` is compiled with the Kotlin compiler's extra checks and with warnings as
+  errors, like the modules of the root build.
+
+### Corrected in the documents
+
+- 0.1.0 said that every build has explicit API mode, the compiler's extra checks and warnings as
+  errors. `lakepile-android` had neither of the last two (fixed above), and
+  `lakepile-server-app`, a program with no API, has no explicit API mode. `AGENTS.md` says so
+  now.
+- The threat model lists two inputs the build trusts and did not name: the Java that Gradle
+  downloads by itself when no JDK 25 is installed, and the key servers. It also states a limit
+  that is left for later: the signature check does not verify that a signing key belongs to the
+  recorded key, nor whether it was revoked or has expired.
+
 ## 0.1.0 (2026-12-02)
 
 The build foundation. There is no library code yet, so there is nothing to call. What can be

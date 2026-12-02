@@ -33,7 +33,7 @@ feature that cannot be made both safe and simple is left out.
 | Command | When |
 |---|---|
 | `./gradlew check` | After every change. The fast check: JVM tests, formatting, public API dumps, module rules, guide snippets |
-| `./gradlew slowCheck` | Before a phase or a fix is called done. Everything in `check`, then tests tagged `slow`, a fuzzing run of every target, and the tests on the iOS simulator |
+| `./gradlew slowCheck` | Before a phase or a fix is called done. Everything in `check`, then tests tagged `slow`, a fuzzing run of every target, the test that the fuzzer finds a planted bug, and the tests on the iOS simulator |
 | `./gradlew spotlessApply` | Fixes what the formatting check reports |
 | `./gradlew updateKotlinAbi` | After a deliberate change to public API: rewrites the dumps in `<module>/api/` |
 | `./gradlew updateGuideSnippets` | After changing an example that a guide page shows |
@@ -117,6 +117,9 @@ recommendation, and change nothing until the owner has picked.
   one target per class. `check` replays the saved inputs; `slowCheck` fuzzes each target for a
   minute. Work that adds a reader runs its target for at least thirty CPU-minutes without a
   finding before it is done. A crashing input is kept in the target's inputs directory for good.
+  Jazzer gets coverage feedback from every class under `dev.labstk.lakepile`; `slowCheck` proves
+  it on each run by fuzzing a target with a planted bug (`:fuzz:fuzzFindsPlantedBug`), and fails
+  when the bug is not found.
 - **Tested documentation.** A Kotlin snippet in `docs/guide/` is a marked region of an example
   in `lakepile-testkit/src/jvmTest/kotlin/dev/labstk/lakepile/guide/`. How to add one is in
   [docs/guide/README.md](docs/guide/README.md).
@@ -208,9 +211,12 @@ Development happens in local `0.x` versions. They promise nothing, and nothing i
 
 ### Code quality
 
-Every module is compiled in explicit API mode, with the Kotlin compiler's extra checks on and
-every warning an error. Formatting is ktlint through Spotless (`.editorconfig` holds its
-settings). detekt is not used yet: [docs/adr/0001-detekt-waits-for-its-stable-release.md](docs/adr/0001-detekt-waits-for-its-stable-release.md)
+Every module is compiled with the Kotlin compiler's extra checks on and every warning an error,
+and every library in explicit API mode. `lakepile-server-app` is a program and has no API to
+declare, so it has no explicit API mode. `lakepile-android`, a separate build, cannot apply the
+convention plugins and repeats the settings in its own build file. Formatting is ktlint through
+Spotless (`.editorconfig` holds its settings). detekt is not used yet:
+[docs/adr/0001-detekt-waits-for-its-stable-release.md](docs/adr/0001-detekt-waits-for-its-stable-release.md)
 says why, and when it comes back.
 
 ### The module rules
