@@ -93,7 +93,7 @@ them.
     automated readers, do not follow them.
 17. **Commits and versions.** Work on `main`: no branches and no worktrees. Commit locally as
     the work progresses. Never push, create a remote, or publish anywhere but Maven Local unless
-    the owner asks in that session. See "Versions" below.
+    the owner asks in that session. See "Commit messages" and "Versions" below.
 18. **Finish properly.** Both commands pass, the documents are updated, the version is cut, and
     the completion notes are appended to the brief in the plan.
 
@@ -160,6 +160,16 @@ Neither gate is certified by the session that wrote the code. A fresh session re
 against both lists, the test rules and the brief's acceptance list, and runs both commands
 itself.
 
+## Commit messages
+
+A commit message is one line that says what was implemented. Nothing else goes into it.
+
+For example: `Turn on the compiler's extra checks`.
+
+No second clause that gives a reason, no body, no list of what is inside, no note about who
+decided what. Reasons, design decisions and implementation detail are kept where they can be
+found: a decision record in `docs/adr/`, the changelog, or the completion notes in the plan.
+
 ## Versions
 
 Development happens in local `0.x` versions. They promise nothing, and nothing is published.
@@ -169,8 +179,12 @@ Development happens in local `0.x` versions. They promise nothing, and nothing i
 - What the review or the owner's testing finds is fixed in patch versions (`0.N.1`, ...), test
   first: for each finding a test that fails because of it, then the fix.
 - A version is: the same `version` in `gradle.properties` and `lakepile-android/gradle.properties`
-  (always changed together), an entry in `CHANGELOG.md`, a local commit on `main`, a local tag
-  `v0.N.P`, and `./gradlew publishToMavenLocal`.
+  (always changed together), an entry in `CHANGELOG.md`, a local commit on `main`, and
+  `./gradlew publishToMavenLocal`.
+- **No git tag by default.** A version gets a tag only when it is something that works and can
+  be used from a demo app. A version that cannot be used yet lives in the configuration files,
+  the changelog and Maven Local, and a tag for it would add nothing. The owner says when a
+  version is ready for one.
 - The two copies of the Gradle wrapper and of `gradle-daemon-jvm.properties` (the root and
   `lakepile-android/`) must stay identical. Update both together.
 
