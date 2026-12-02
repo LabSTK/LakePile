@@ -20,14 +20,25 @@ class GuideSnippetException(
  *     <!-- snippet: QuickStartExample.kt#open-a-lake -->
  *     <!-- /snippet -->
  *
- * A `kotlin` block anywhere else in a guide page is refused: it would be code nobody ran.
+ * Kotlin anywhere else in a guide page is refused: it would be code nobody ran. So that Kotlin
+ * can be recognised, every other code block has to be a fenced block that names its language
+ * (`text` when it has none). A fenced block without a language and an indented code block are
+ * refused, because either could hold Kotlin.
+ *
+ * This reads Markdown line by line and is not a full Markdown parser. Where it is unsure whether
+ * indented lines are a code block, it refuses them: the page is then written with a fence.
  */
 object GuideSnippets {
     private val startMarker = Regex("""^\s*// snippet:start (\S+)\s*$""")
     private val endMarker = Regex("""^\s*// snippet:end (\S+)\s*$""")
     private val includeMarker = Regex("""^\s*<!-- snippet: ([^#\s]+)#(\S+) -->\s*$""")
     private val closingMarker = Regex("""^\s*<!-- /snippet -->\s*$""")
-    private val fence = Regex("""^\s*(```+|~~~+)\s*(\S*).*$""")
+    private val fence = Regex("""^\s*(```+|~~~+)(.*)$""")
+    private val languageName = Regex("""[A-Za-z0-9_+#-]+""")
+    private val kotlinLanguages = setOf("kotlin", "kt", "kts")
+    private val listItem = Regex("""^(\s*(?:[-*+]|\d{1,9}[.)])\s+)\S.*$""")
+    private const val CODE_BLOCK_INDENTATION = 4
+    private const val TAB_WIDTH = 4
 
     /** The marked regions of one example source: region name to code, without the common indentation. */
     fun regionsOf(
@@ -72,6 +83,10 @@ object GuideSnippets {
     ): String {
         val input = lines(page)
         val output = ArrayList<String>()
+        // Where the text of each open list item starts, the innermost last. A code block inside
+        // a list item is indented from there, not from the margin.
+        val listItems = ArrayList<Int>()
+        var afterBlankLine = true
         var index = 0
         while (index < input.size) {
             val line = input[index]
@@ -80,7 +95,12 @@ object GuideSnippets {
             when {
                 include != null -> {
                     val (file, region) = include.destructured
-                    val closing = (index + 1 until input.size).firstOrNull { closingMarker.matches(input[it]) }
+                    val next =
+                        (index + 1 until input.size).firstOrNull {
+                            closingMarker.matches(input[it]) ||
+                                includeMarker.matches(input[it])
+                        }
+                    val closing = next?.takeIf { closingMarker.matches(input[it]) }
                     if (closing == null) fail("$pagePath:${index + 1}: this snippet is never closed with '<!-- /snippet -->'")
                     val fileRegions = regions[file] ?: fail("$pagePath:${index + 1}: there is no example source named '$file'")
                     val code =
@@ -92,11 +112,27 @@ object GuideSnippets {
                     output += "```"
                     output += input[closing]
                     index = closing + 1
+                    afterBlankLine = false
+                }
+
+                closingMarker.matches(line) -> {
+                    fail(
+                        "$pagePath:${index + 1}: this '<!-- /snippet -->' closes nothing: " +
+                            "there is no '<!-- snippet: File.kt#region -->' before it",
+                    )
                 }
 
                 fenceStart != null -> {
-                    val (marker, language) = fenceStart.destructured
-                    if (language.equals("kotlin", ignoreCase = true) || language.equals("kt", ignoreCase = true)) {
+                    val (marker, information) = fenceStart.destructured
+                    val language = languageName.find(information)?.value?.lowercase()
+                    if (language == null) {
+                        fail(
+                            "$pagePath:${index + 1}: this code block does not name its language, " +
+                                "so it could hold Kotlin that nobody ran. " +
+                                "Name the language after the fence; for plain text write '```text'",
+                        )
+                    }
+                    if (language in kotlinLanguages) {
                         fail(
                             "$pagePath:${index + 1}: Kotlin code in the guide must come from a tested example. " +
                                 "Put it in an example source and include it with '<!-- snippet: File.kt#region -->'",
@@ -106,15 +142,45 @@ object GuideSnippets {
                     val closing = (index + 1 until input.size).firstOrNull { input[it].trim() == marker } ?: (input.size - 1)
                     output += input.subList(index, closing + 1)
                     index = closing + 1
+                    afterBlankLine = false
+                }
+
+                line.isBlank() -> {
+                    output += line
+                    index++
+                    afterBlankLine = true
                 }
 
                 else -> {
+                    val indentation = indentationOf(line)
+                    while (listItems.isNotEmpty() && indentation < listItems.last()) listItems.removeLast()
+                    if (afterBlankLine && indentation >= (listItems.lastOrNull() ?: 0) + CODE_BLOCK_INDENTATION) {
+                        fail(
+                            "$pagePath:${index + 1}: this is an indented code block, which could hold Kotlin that nobody ran. " +
+                                "Write it as a fenced block that names its language; for plain text write '```text'",
+                        )
+                    }
+                    listItem.matchEntire(line)?.let { listItems += indentationOf(it.groupValues[1] + "x") }
                     output += line
                     index++
+                    afterBlankLine = false
                 }
             }
         }
         return output.joinToString("\n")
+    }
+
+    /** The column the text of [line] starts in, with a tab reaching to the next multiple of four. */
+    private fun indentationOf(line: String): Int {
+        var column = 0
+        for (char in line) {
+            when (char) {
+                ' ' -> column++
+                '\t' -> column += TAB_WIDTH - column % TAB_WIDTH
+                else -> return column
+            }
+        }
+        return column
     }
 
     private fun lines(text: String): List<String> = text.replace("\r\n", "\n").split("\n")

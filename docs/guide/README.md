@@ -43,3 +43,10 @@ val name = words.joinToString("") { word -> word.replaceFirstChar(Char::uppercas
 `./gradlew check` runs the examples and fails when a page differs from them, when a page names a
 file or region that does not exist, and when a page contains a Kotlin block that does not come
 from an example.
+
+### Other code blocks
+
+So that Kotlin cannot slip in unseen, every other code block in the guide is a fenced block that
+names its language: `bash`, `json`, or `text` when it has none. `check` refuses a fenced block
+without a language and a code block made by indenting, because either could hold Kotlin that
+nobody ran.

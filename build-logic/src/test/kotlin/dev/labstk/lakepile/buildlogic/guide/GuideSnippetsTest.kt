@@ -99,6 +99,73 @@ class GuideSnippetsTest {
     }
 
     @Test
+    fun `a snippet marker that is never closed does not take the closing marker of the next snippet`() {
+        val page =
+            "<!-- snippet: OpenExample.kt#open -->\n\nProse that must stay.\n\n" +
+                "<!-- snippet: OpenExample.kt#close -->\n<!-- /snippet -->\n"
+
+        val error = assertFailsWith<GuideSnippetException> { render(page) }
+
+        assertTrue("docs/guide/page.md:1" in error.message!! && "never closed" in error.message!!, error.message)
+    }
+
+    @Test
+    fun `a closing marker without a snippet before it is refused`() {
+        val error = assertFailsWith<GuideSnippetException> { render("Text.\n<!-- /snippet -->\n") }
+
+        assertTrue("docs/guide/page.md:2" in error.message!!, error.message)
+    }
+
+    @Test
+    fun `Kotlin code is refused however its block names the language`() {
+        for (opening in listOf(
+            "```kotlin,ignore",
+            "```kts",
+            "```Kotlin title=\"Example\"",
+            "~~~kt",
+            "```{.kotlin .numberLines}",
+            "``` kotlin",
+        )) {
+            val error = assertFailsWith<GuideSnippetException>(opening) { render("Text.\n\n$opening\nval untested = true\n```\n") }
+
+            assertTrue("docs/guide/page.md:3" in error.message!!, error.message)
+        }
+    }
+
+    @Test
+    fun `a code block that names no language is refused, because it could hold Kotlin`() {
+        val error = assertFailsWith<GuideSnippetException> { render("Text.\n\n```\nval untested = true\n```\n") }
+
+        assertTrue("docs/guide/page.md:3" in error.message!! && "```text" in error.message!!, error.message)
+    }
+
+    @Test
+    fun `an indented code block is refused, because it could hold Kotlin`() {
+        val error = assertFailsWith<GuideSnippetException> { render("Text.\n\n    val untested = true\n\nMore text.\n") }
+
+        assertTrue("docs/guide/page.md:3" in error.message!! && "indented" in error.message!!, error.message)
+
+        assertFailsWith<GuideSnippetException> { render("\tval untested = true\n") }
+        assertFailsWith<GuideSnippetException> { render("1. A step.\n\n       val untested = true\n") }
+    }
+
+    @Test
+    fun `indented text that is not a code block is left alone`() {
+        val pages =
+            listOf(
+                // The lines of a paragraph may be indented as far as one likes.
+                "A paragraph\n    that goes on.\n",
+                // The text of a list item, and a list inside a list.
+                "1. A step.\n\n   More about the step.\n\n   - A detail.\n\n     More about the detail.\n\n2. The next step.\n",
+                "- A point\n    - A point below it\n",
+                // A fenced block inside a list item.
+                "1. Run it:\n\n   ```bash\n   ./gradlew check\n       --offline\n   ```\n",
+            )
+
+        for (page in pages) assertEquals(page, render(page))
+    }
+
+    @Test
     fun `code in other languages is left alone`() {
         val page = "```bash\n./gradlew check\n```\n"
 
