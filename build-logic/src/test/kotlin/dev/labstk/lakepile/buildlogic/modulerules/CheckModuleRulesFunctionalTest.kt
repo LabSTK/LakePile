@@ -93,6 +93,46 @@ class CheckModuleRulesFunctionalTest {
         assertEquals(TaskOutcome.SUCCESS, runner("checkModuleRules").build().task(":local:checkModuleRules")?.outcome)
     }
 
+    @Test
+    fun `a Java file in a multiplatform main source set is held to the rules`() {
+        writeFixture()
+        file("local/src/jvmMain/java/dev/example/local/engine/JavaEngine.java").writeText(
+            "package dev.example.local.engine;\n\nimport dev.example.local.storage.Segment;\n\nclass JavaEngine {}\n",
+        )
+
+        val result = runner("checkModuleRules", "--continue").buildAndFail()
+
+        assertEquals(TaskOutcome.FAILED, result.task(":local:checkModuleRules")?.outcome)
+        assertTrue("local/src/jvmMain/java/dev/example/local/engine/JavaEngine.java:3" in result.output, result.output)
+    }
+
+    @Test
+    fun `a Kotlin file in the java directory of a main source set is held to the rules`() {
+        // The Kotlin compiler reads src/main/java too, so a Kotlin file there is compiled.
+        writeFixture()
+        file("local/src/main/java/dev/example/local/engine/Engine.kt").writeText(
+            "package dev.example.local.engine\n\nimport dev.example.local.storage.Segment\n\ninternal class Engine(val segment: Segment)\n",
+        )
+
+        val result = runner("checkModuleRules", "--continue").buildAndFail()
+
+        assertEquals(TaskOutcome.FAILED, result.task(":local:checkModuleRules")?.outcome)
+        assertTrue("local/src/main/java/dev/example/local/engine/Engine.kt:3" in result.output, result.output)
+    }
+
+    @Test
+    fun `a Java file in the kotlin directory of a main source set is held to the rules`() {
+        writeFixture()
+        file("local/src/main/kotlin/dev/example/local/engine/JavaEngine.java").writeText(
+            "package dev.example.local.engine;\n\nimport dev.example.local.storage.Segment;\n\nclass JavaEngine {}\n",
+        )
+
+        val result = runner("checkModuleRules", "--continue").buildAndFail()
+
+        assertEquals(TaskOutcome.FAILED, result.task(":local:checkModuleRules")?.outcome)
+        assertTrue("local/src/main/kotlin/dev/example/local/engine/JavaEngine.java:3" in result.output, result.output)
+    }
+
     private fun runner(vararg arguments: String): GradleRunner =
         GradleRunner
             .create()

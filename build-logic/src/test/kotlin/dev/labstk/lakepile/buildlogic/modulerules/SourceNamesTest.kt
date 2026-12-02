@@ -50,6 +50,17 @@ class SourceNamesTest {
     }
 
     @Test
+    fun `a name after a range operator is a name of its own`() {
+        assertEquals(
+            true,
+            "javax.crypto.Cipher.getMaxAllowedKeyLength" in names("val x = 0..javax.crypto.Cipher.getMaxAllowedKeyLength(\"AES\")"),
+        )
+        assertEquals(true, "okio.Limits.max" in names("val x = 0..<okio.Limits.max"))
+        assertEquals(listOf("val", "x", "first", "okio.Limits.max"), names("val x = first..okio.Limits.max"))
+        assertEquals(true, "javax.crypto.Cipher" in names("void open(String... javax.crypto.Cipher cipher) {}"))
+    }
+
+    @Test
     fun `comments are not code`() {
         val source =
             """

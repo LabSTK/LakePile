@@ -1,6 +1,8 @@
 // The check of the rules between modules and between packages. The rules themselves are data,
 // in gradle/module-rules.txt; this plugin only reads what a module declares and what its main
-// sources say. Main sources are the Kotlin and Java files under src/main and src/<name>Main.
+// sources say. Main sources are all the Kotlin and Java files under src/main and src/<name>Main,
+// whatever the directory below is called: the compilers read Kotlin from `java` directories and
+// Java from `kotlin` directories too. A source directory set up somewhere else is not seen.
 import dev.labstk.lakepile.buildlogic.modulerules.CheckModuleRulesTask
 
 plugins {
@@ -40,7 +42,7 @@ val checkModuleRules =
             }
         mainSources.from(
             fileTree("src") {
-                include("main/kotlin/**/*.kt", "main/java/**/*.java", "*Main/kotlin/**/*.kt")
+                include("main/**/*.kt", "main/**/*.java", "*Main/**/*.kt", "*Main/**/*.java")
             },
         )
         report = layout.buildDirectory.file("reports/module-rules/report.txt")

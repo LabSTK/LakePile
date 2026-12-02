@@ -90,6 +90,12 @@ private class SourceLexer(
                     skipNumber()
                 }
 
+                startsWith("..") -> {
+                    // A range (`a..b`, `a..<b`) or Java's `...`: an operator, not a member access.
+                    other()
+                    while (position < source.length && source[position] == '.') position++
+                }
+
                 char == '.' -> {
                     dot()
                     position++
