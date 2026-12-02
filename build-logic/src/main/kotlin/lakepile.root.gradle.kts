@@ -3,6 +3,7 @@ import dev.labstk.lakepile.buildlogic.SLOW_CHECK_TASK_NAME
 import dev.labstk.lakepile.buildlogic.configureFormatting
 import dev.labstk.lakepile.buildlogic.guide.CheckGuideSnippetsTask
 import dev.labstk.lakepile.buildlogic.guide.UpdateGuideSnippetsTask
+import dev.labstk.lakepile.buildlogic.verification.UpdateVerificationMetadataTask
 
 plugins {
     base
@@ -62,4 +63,23 @@ tasks.register(SLOW_CHECK_TASK_NAME) {
             )
         }
     }
+}
+
+// Dependency verification. Run this once, on any machine, after changing a dependency or a plugin.
+tasks.register<UpdateVerificationMetadataTask>("updateVerificationMetadata") {
+    group = "build setup"
+    description = "Updates gradle/verification-metadata.xml: Gradle's writer for this host, then the other hosts' artifacts."
+    repositoryDirectory = layout.projectDirectory
+    metadataFile = layout.projectDirectory.file("gradle/verification-metadata.xml")
+    signersFile = layout.projectDirectory.file("gradle/verification-signers.txt")
+    // Tasks that resolve what is only resolved while tasks run (the formatter, the ABI tools, Dokka).
+    writerTasks = listOf("check", "assemble", "dokkaGenerate")
+    // The repositories in settings.gradle.kts and build-logic/settings.gradle.kts.
+    repositories = listOf("https://repo.maven.apache.org/maven2/", "https://plugins.gradle.org/m2/")
+    keyServers =
+        listOf(
+            "https://keyserver.ubuntu.com/pks/lookup?op=get&options=mr&search=0x%s",
+            "https://keys.openpgp.org/vks/v1/by-keyid/%s",
+        )
+    otherHostsOnly = providers.gradleProperty("otherHostsOnly").map { true }.orElse(false)
 }

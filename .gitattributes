@@ -3,3 +3,8 @@
 *.cmd text eol=crlf
 *.jar binary
 *.png binary
+*.zip binary
+*.gz binary
+
+# Fuzz inputs (seeds and crashing inputs) are exact bytes: never convert their line endings.
+fuzz/src/test/resources/** binary

@@ -1,0 +1,10 @@
+# The keys that publishers sign their per-host artifacts with.
+#
+# `./gradlew updateVerificationMetadata` fetches the artifacts of the other hosts (the Kotlin/Native
+# toolchain for Linux, Windows and Intel Macs, when run on an Apple silicon Mac, and so on), checks
+# each one's OpenPGP signature and records its checksum in verification-metadata.xml. The first
+# signature it sees for an artifact adds a line here. From then on a signature by any other key
+# is refused, so a later version cannot arrive under a new key unnoticed.
+#
+# One line per artifact: <group>:<name> <fingerprint of the signing key's primary key>
+org.jetbrains.kotlin:kotlin-native-prebuilt 2FBA29D08D2E25EE84C132C30729A0AFF8999A87

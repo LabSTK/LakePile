@@ -70,7 +70,7 @@ abstract class CheckModuleRulesTask : DefaultTask() {
                     checker.checkSource(module, file.relativeTo(repository).invariantSeparatorsPath, file.readText())
                 }
 
-        val summary = "module '$module': ${dependencies.size} module dependencies and ${sources.size} main source files checked"
+        val summary = "module '$module': ${dependencies.size} module dependency declarations and ${sources.size} main source files checked"
         report.get().asFile.writeText((listOf(summary) + violations.map { it.message }).joinToString("\n", postfix = "\n"))
         if (violations.isNotEmpty()) {
             throw GradleException(

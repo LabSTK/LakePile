@@ -57,6 +57,33 @@ class CheckModuleRulesFunctionalTest {
     }
 
     @Test
+    fun `a configuration that main code is not compiled from is not a dependency of the module`() {
+        // Plugins keep configurations of their own with project dependencies in them (the Kotlin
+        // plugin does, for Swift packages). They say nothing about what the module's code may use.
+        writeFixture()
+        file("client/build.gradle.kts").appendText(
+            "\nval pluginInternalClasspathDependencies by configurations.creating\n" +
+                "dependencies { pluginInternalClasspathDependencies(project(\":local\")) }\n",
+        )
+
+        assertEquals(TaskOutcome.SUCCESS, runner("checkModuleRules").build().task(":client:checkModuleRules")?.outcome)
+    }
+
+    @Test
+    fun `a wrong dependency that reaches main code through another configuration still fails`() {
+        writeFixture()
+        file("client/build.gradle.kts").appendText(
+            "\nval shared by configurations.creating\nconfigurations.implementation { extendsFrom(shared) }\n" +
+                "dependencies { shared(project(\":local\")) }\n",
+        )
+
+        val result = runner("checkModuleRules", "--continue").buildAndFail()
+
+        assertEquals(TaskOutcome.FAILED, result.task(":client:checkModuleRules")?.outcome)
+        assertTrue("module 'client' depends on module 'local'" in result.output, result.output)
+    }
+
+    @Test
     fun `test sources are not held to the rules of main code`() {
         writeFixture()
         file("local/src/commonTest/kotlin/dev/example/local/engine/EngineTest.kt").writeText(

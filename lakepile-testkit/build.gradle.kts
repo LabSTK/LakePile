@@ -2,6 +2,8 @@ plugins {
     id("lakepile.kmp-library")
 }
 
+description = "Shared tests of LakePile and the examples of its guide. Not published."
+
 // Not published. It has the group so that the separate lakepile-android build can depend on it
 // by coordinates for its device tests.
 group = "dev.labstk.lakepile"

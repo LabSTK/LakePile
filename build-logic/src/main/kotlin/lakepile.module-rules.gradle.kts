@@ -9,6 +9,16 @@ plugins {
 
 val projectConfigurations = configurations
 
+// The configurations that main code is compiled from and run with: `api`, `implementation`,
+// `compileOnly`, `compileOnlyApi` and `runtimeOnly`, by those names (a JVM module) or with a main
+// source set in front (`commonMainApi`, `jvmMainImplementation`). Test configurations are left
+// out, and so are the configurations plugins keep for their own purposes.
+val mainCodeBuckets = listOf("api", "implementation", "compileOnly", "compileOnlyApi", "runtimeOnly")
+
+fun isMainCodeBucket(name: String): Boolean =
+    !name.contains("test", ignoreCase = true) &&
+        mainCodeBuckets.any { name.equals(it, ignoreCase = true) || name.endsWith(it.replaceFirstChar(Char::uppercase)) }
+
 val checkModuleRules =
     tasks.register<CheckModuleRulesTask>("checkModuleRules") {
         group = LifecycleBasePlugin.VERIFICATION_GROUP
@@ -19,9 +29,10 @@ val checkModuleRules =
         declaredDependencies =
             provider {
                 projectConfigurations
-                    .filter { !it.name.contains("test", ignoreCase = true) }
+                    .filter { isMainCodeBucket(it.name) }
                     .flatMap { configuration ->
-                        configuration.dependencies.withType<ProjectDependency>().map {
+                        // allDependencies: also what reaches this configuration through one it extends.
+                        configuration.allDependencies.withType<ProjectDependency>().map {
                             "${configuration.name}\t${it.path.substringAfterLast(':')}"
                         }
                     }.distinct()

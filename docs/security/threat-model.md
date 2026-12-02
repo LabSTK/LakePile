@@ -1,0 +1,87 @@
+# Threat model
+
+This is the living threat model of LakePile. Each row names an adversary and what they try,
+what LakePile does about it, the phase of the work that delivers the control, and where that
+control stands today. Every phase that adds an asset, an input or a trust boundary updates this
+file, and the status column with it.
+
+**Read the status column before relying on anything here.** LakePile is not released, and as of
+version 0.1.0 almost every control below is planned and not yet built. "Planned" means exactly
+that: the control does not exist.
+
+## What is protected
+
+| Asset | Why it matters |
+|---|---|
+| Record contents | Personal data |
+| Credentials: client secrets, access tokens, encryption keys | Whoever holds them holds the data |
+| Integrity of stored data | Silent corruption or tampering is worse than loss |
+| Isolation between lakes on one server | Several applications share a deployment |
+| Availability of the server and of the app using the library | A crafted request or file must not take it down |
+| Integrity of the released artifacts | Users run what the project ships |
+
+## Threats and controls
+
+| # | Adversary and goal | Controls | Phase | Status |
+|---|---|---|---|---|
+| T1 | Someone with a lost or stolen device, a disk image or an extracted backup wants to read the lake | Opt-in authenticated encryption at rest with the key in the platform key store; owner-only file permissions; iOS file protection class set on the lake directory | P05, P08 | Planned |
+| T2 | Another local user or app reads or replaces lake files | Directory created `0700`, files `0600` on POSIX; on Windows an ACL that grants access to the owning user only, with inheritance from the parent switched off; app-private storage on mobile; no temporary files outside the lake directory; exclusive lock file | P05 | Planned |
+| T3 | A corrupt or deliberately crafted lake directory, write-ahead log, segment or NDJSON import is opened | Magic and version checks; every length and offset validated against the file size and a limit before allocation; checksums on every frame and block; authenticated encryption detects tampering when enabled; depth-limited decoding; fuzz targets for every reader | P05–P08 | Planned. The fuzz harness that the readers' targets will use is in place (0.1.0); there is no reader yet |
+| T4 | A network attacker reads or alters traffic between client and server | TLS. The client refuses `http://` for non-loopback hosts unless `allowInsecureHttp` is set. The server listens on loopback unless TLS is configured or the same explicit option is set (the container image binds inside the container instead and says that the publish flag decides). The library never offers a switch to disable certificate validation | P09, P10 | Planned |
+| T5 | A caller without a valid credential, or with too few rights, uses the API | OAuth 2.0 client credentials: short-lived opaque access tokens checked on every route except health and the two OAuth endpoints (token and revoke), which authenticate the client itself; scopes per operation and lake (`query:<lake>`, write-only `ingest:<lake>`, `create:<lake>`, `admin`), where the lake may be a prefix pattern; a token never carries more than its client was granted; deny by default; constant-time comparison of hashes; no default credential; immediate revocation; throttling of failed authentication; an authorisation test matrix over every route | P09 | Planned |
+| T6 | An authenticated caller exhausts the server: huge bodies, deep nesting, expensive queries, many connections | Limits on body, record, depth, text length, rows, memory and time per query; streaming parsers; rate limits per client; bounded subscriptions; no regular expressions in DamQL | P02, P03, P04, P09, P11 | Planned |
+| T7 | Injection: user input changes the meaning of a query, or a name escapes its directory | Query parameters (`:name`) are bound as values and never spliced into text; no API builds a query by string concatenation; lake and collection names are validated against a strict grammar before any file path is built | P02, P03, P09 | Planned |
+| T8 | A caller entitled to one lake reaches another lake's data (including one user reaching another user's lake in a multi-user application) | One directory and one engine instance per lake; lake grants checked on every request, whether access came from a built-in access token or from the host application's `AccessResolver`; a delegated token is narrowed to one user's lake; deny by default; cross-lake tests | P09 | Planned |
+| T9 | Secrets or personal data leak through logs, error messages, `toString`, crash reports or metrics | No payloads or credentials in logs at any level by default; redacting `toString` on client secrets, tokens, keys and configuration; problem responses carry codes and safe messages only; metrics carry counts and timings | all | Planned. Nothing that holds a secret or a payload exists yet |
+| T10 | Supply chain: a malicious or vulnerable dependency, a compromised build, a tampered release | Minimal dependencies with a written admission rule; Gradle dependency verification; CI actions pinned by commit; least-privilege CI tokens; vulnerability and secret scanning; SBOM; signed artifacts and build provenance for JARs and the container image | P00, P15 | Partly in place (0.1.0): Gradle dependency verification, with the limits listed below. There is no CI and no release yet, so the controls for them do not exist |
+| T11 | A replicating client pushes operations it is not entitled to, or poisons clocks | Server validates every pushed operation against grants, limits and a clock bound; stale-resurrection rule | P16 | Planned |
+| T12 | The web dashboard is used to steal a token or run script from stored data | All values rendered as text, never as HTML; the dashboard takes a short-lived access token, never a client secret, and keeps it in memory only; strict Content-Security-Policy; dashboard off by default | P10 | Planned |
+| T13 | Data cached on a device from a server is read by the wrong person: a later user of the device or app, or someone whose access was revoked | The cache is a local lake (owner-only files, optional encryption, kept out of device backups on Android); every entry bound to the server lake's id and the account, automatically; cleared and purged from the files on sign-out; locked after `unauthorized` or `forbidden`; `maxStale` bounds how long it is readable offline; size cap | P12 | Planned |
+
+## Not protected against
+
+These limits are part of the design. They will be stated in the user documentation.
+
+- A compromised or rooted device while the app is running. Keys and decrypted data are in the
+  process's memory.
+- An attacker who can replace the whole lake directory with an older, valid copy (rollback).
+  Individual files cannot be altered or swapped undetected when encryption is on; the directory
+  as a whole can be rolled back.
+- Recovery of deleted data from the files. A delete marks a record dead; the bytes remain in
+  older files until compaction and retention let them go, and are reachable through time travel
+  meanwhile. `LakePileAdmin.purge()` rewrites the files so that nothing deleted remains readable
+  in them, but it cannot scrub the storage medium, where freed blocks may persist. Encrypt a lake
+  whose data may need erasing.
+- Metadata: the number and size of files, and when they change, are visible to anyone who can
+  see the directory.
+- The server operator. The server sees record contents. End-to-end encryption between devices
+  is not planned for the first release.
+- A holder of the credentials of a client with the `admin` scope, or of a valid access token
+  until it expires, is revoked, or its client is revoked.
+- Physical attacks on a machine holding an unencrypted lake.
+- Revocation and server-side deletion while a device is offline. A cached remote lake keeps
+  serving what it already holds until it next reaches the server or the entry passes `maxStale`.
+
+## The build and its dependencies, as of 0.1.0
+
+What T10's one existing control does, and where it stops:
+
+- **What is checked.** Every artifact Gradle resolves for the root build (plugins, the Kotlin
+  compiler and the Kotlin/Native toolchain, test libraries) must match its SHA-256 checksum in
+  `gradle/verification-metadata.xml`, or the build fails. The Gradle distribution itself is
+  pinned by `distributionSha256Sum` in the wrapper properties.
+- **Trust on first use.** A checksum records what was downloaded on the day it was written. It
+  shows that an artifact has not changed since; it does not show that it was good then. Gradle's
+  signature verification is not switched on.
+- **The other hosts' toolchains.** The Kotlin/Native toolchains for the hosts a machine does not
+  run on are fetched by `updateVerificationMetadata` to be hashed. Each one's OpenPGP signature
+  is checked first, against the key recorded in `gradle/verification-signers.txt`. The first
+  signature seen for an artifact sets that key, so this too is trust on first use: it detects a
+  later version signed by a different key, not a wrong key on the first day.
+- **Not covered: what Kotlin/Native downloads itself.** The Kotlin/Native compiler fetches its
+  own dependencies (LLVM, system roots) into `~/.konan` outside Gradle's dependency resolution.
+  Dependency verification does not see them.
+- **Not covered: the `lakepile-android` build.** It is a separate Gradle build and has no
+  verification metadata of its own yet.
+- **Not covered: a compromised developer machine**, or a dependency that is malicious as
+  published.

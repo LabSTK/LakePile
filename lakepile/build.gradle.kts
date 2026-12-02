@@ -3,6 +3,8 @@ plugins {
     id("lakepile.publish")
 }
 
+description = "LakePile, the local lake: an embedded data lake for JSON-like records on the device."
+
 kotlin {
     sourceSets {
         commonMain.dependencies {
