@@ -1,0 +1,45 @@
+# LakePile guide
+
+LakePile is not released yet, and there is nothing to use so far. This guide grows with the
+library: each phase that adds something a user can call adds its page here first.
+
+## How this guide is kept true
+
+Every Kotlin snippet in this guide is code that was compiled and run. A snippet is not typed into
+a page. It is a marked region of an example source, and the build copies it into the page and
+checks that the two stay the same.
+
+This one comes from `GuideHarnessExample.kt`, a test that runs in `./gradlew check`:
+
+<!-- snippet: GuideHarnessExample.kt#join-words -->
+```kotlin
+val words = listOf("lake", "pile")
+val name = words.joinToString("") { word -> word.replaceFirstChar(Char::uppercase) }
+```
+<!-- /snippet -->
+
+### Adding a snippet
+
+1. Write the example as a test in
+   `lakepile-testkit/src/jvmTest/kotlin/dev/labstk/lakepile/guide/`. It uses the libraries only
+   through their public API, as a reader of the guide would.
+2. Mark the lines to show:
+
+   ```text
+   // snippet:start open-a-lake
+   ...the code to show...
+   // snippet:end open-a-lake
+   ```
+
+3. Name the region in the page, with nothing between the two comments:
+
+   ```text
+   <!-- snippet: QuickStartExample.kt#open-a-lake -->
+   <!-- /snippet -->
+   ```
+
+4. Run `./gradlew updateGuideSnippets`. It fills in the code.
+
+`./gradlew check` runs the examples and fails when a page differs from them, when a page names a
+file or region that does not exist, and when a page contains a Kotlin block that does not come
+from an example.

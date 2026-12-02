@@ -2,7 +2,6 @@
 .gradle/
 .kotlin/
 build/
-local.properties
 
 # IDEs
 .idea/
@@ -14,15 +13,43 @@ local.properties
 xcuserdata/
 DerivedData/
 
-# macOS
+# macOS and Windows
 .DS_Store
+Thumbs.db
 
-# Keys, credentials and tokens: never commit these
+# Fuzzing: inputs generated during a run. Seeds and crashing inputs are kept, under
+# fuzz/src/test/resources/.
+.cifuzz-corpus/
+
+# Keys: never commit these
 *.jks
 *.keystore
 *.p12
 *.pfx
 *.pem
 *.key
+*.keyfile
+secring.*
+
+# Credentials and tokens: never commit these
 .env
 .env.*
+*.secret
+*.token
+*.credentials
+credentials.json
+client-secret*
+initial-admin-client*
+
+# Local configuration
+local.properties
+*.local.properties
+*.local.conf
+*.local.yaml
+
+# Lake directories. A lake made while trying something out belongs under build/, or in a
+# directory with one of these names.
+/data/
+lakes/
+*.lake/
+lakepile-data/

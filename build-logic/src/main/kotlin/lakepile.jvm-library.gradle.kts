@@ -1,9 +1,14 @@
 // Kotlin JVM library with the same settings as the multiplatform libraries.
+import dev.labstk.lakepile.buildlogic.catalogLibrary
+import dev.labstk.lakepile.buildlogic.configureFormatting
+import dev.labstk.lakepile.buildlogic.configureTestSpeeds
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
 plugins {
     `java-library`
     id("org.jetbrains.kotlin.jvm")
+    id("org.jetbrains.dokka")
+    id("lakepile.module-rules")
 }
 
 kotlin {
@@ -19,3 +24,17 @@ kotlin {
 tasks.withType<JavaCompile>().configureEach {
     options.release = 11
 }
+
+dependencies {
+    testImplementation(kotlin("test"))
+    testImplementation(catalogLibrary("kotlinx-coroutines-test"))
+}
+
+configureFormatting()
+
+configureTestSpeeds(
+    fastTestTaskName = "test",
+    slowTestTaskName = "slowTest",
+    testClasses = sourceSets.test.map { it.output.classesDirs },
+    testRuntimeClasspath = sourceSets.test.map { it.runtimeClasspath },
+)

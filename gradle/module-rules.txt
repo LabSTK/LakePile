@@ -1,0 +1,75 @@
+# LakePile module rules: the data behind `./gradlew checkModuleRules`, which is part of `check`.
+#
+# The rules hold for main code (what is published). Test code is not checked, and any module's
+# tests may depend on lakepile-testkit. A phase that adds a module or a package adds its line here.
+#
+# There are four kinds of line. Names are separated by spaces; `#` starts a comment.
+#
+#   module <module>: <module> ...
+#       The main code of <module> may depend on these modules of this build, and on no other.
+#       Nothing after the colon: it may depend on none.
+#
+#   package <module> <package>: <name> ...
+#       <package> is a package of <module>, and its main code must not import or mention any of
+#       the names listed. A name covers everything below it: `a.b` covers `a.b.C` and `a.b.c.D`.
+#       Every package directly below a module's root package (its shortest one) needs a line of
+#       its own; deeper subpackages follow the line of the package they are in.
+#
+#   except <module> <package>: <name> ...
+#       Names that <package> may use although its `package` line forbids something above them.
+#
+#   only <name>: <module> | <module>/<package> ...
+#       <name> may be imported or mentioned only in the places listed, anywhere in this build.
+#
+# The check reads what is written in each source file (imports and fully qualified names); it
+# skips comments and string text. It cannot follow a type alias declared in another package.
+
+# --- Which modules a module may depend on -------------------------------------------------------
+
+module lakepile-core:
+module lakepile:            lakepile-core
+module lakepile-client:     lakepile-core
+module lakepile-server:     lakepile-core
+module lakepile-server-app: lakepile-core lakepile lakepile-server
+module lakepile-testkit:    lakepile-core lakepile lakepile-client lakepile-server
+module fuzz:                lakepile-core lakepile lakepile-client lakepile-server
+
+# --- lakepile-core: the root package uses none of the other three; they use only the root -------
+
+package lakepile-core dev.labstk.lakepile:               dev.labstk.lakepile.damql dev.labstk.lakepile.serialization dev.labstk.lakepile.protocol
+package lakepile-core dev.labstk.lakepile.damql:         dev.labstk.lakepile.serialization dev.labstk.lakepile.protocol
+package lakepile-core dev.labstk.lakepile.serialization: dev.labstk.lakepile.damql dev.labstk.lakepile.protocol
+package lakepile-core dev.labstk.lakepile.protocol:      dev.labstk.lakepile.damql dev.labstk.lakepile.serialization
+
+# --- lakepile: only the root package puts the layers together -----------------------------------
+
+package lakepile dev.labstk.lakepile:
+package lakepile dev.labstk.lakepile.engine:     dev.labstk.lakepile.storage dev.labstk.lakepile.encryption dev.labstk.lakepile.cache
+package lakepile dev.labstk.lakepile.storage:    dev.labstk.lakepile.encryption dev.labstk.lakepile.cache
+package lakepile dev.labstk.lakepile.encryption:
+package lakepile dev.labstk.lakepile.cache:      dev.labstk.lakepile.engine dev.labstk.lakepile.storage dev.labstk.lakepile.encryption
+except  lakepile dev.labstk.lakepile.cache:      dev.labstk.lakepile.engine.SystemAccess
+
+# --- The other modules ---------------------------------------------------------------------------
+
+package lakepile-client     dev.labstk.lakepile.client:
+package lakepile-server     dev.labstk.lakepile.server:
+package lakepile-server-app dev.labstk.lakepile.server.app:
+package lakepile-testkit    dev.labstk.lakepile.testkit:
+package lakepile-testkit    dev.labstk.lakepile.testkit.remote:
+
+# --- Names with one home -------------------------------------------------------------------------
+
+# The wire types: outside lakepile-core only the client and the server routes use them.
+only dev.labstk.lakepile.protocol: lakepile-core/dev.labstk.lakepile.protocol lakepile-client lakepile-server
+
+# File input and output.
+only okio: lakepile/dev.labstk.lakepile.storage
+
+# Calendar and time zone arithmetic.
+only kotlinx.datetime: lakepile/dev.labstk.lakepile.engine
+
+# Cryptography: the vetted library and the platforms' own primitives.
+only dev.whyoleg.cryptography: lakepile/dev.labstk.lakepile.encryption
+only javax.crypto:             lakepile/dev.labstk.lakepile.encryption
+only platform.CoreCrypto:      lakepile/dev.labstk.lakepile.encryption

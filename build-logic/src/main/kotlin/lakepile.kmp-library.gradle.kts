@@ -1,8 +1,14 @@
 // Kotlin Multiplatform library: jvm (Android, desktop and server use this artifact), iosArm64, iosSimulatorArm64.
+import dev.labstk.lakepile.buildlogic.catalogLibrary
+import dev.labstk.lakepile.buildlogic.configureFormatting
+import dev.labstk.lakepile.buildlogic.configureTestSpeeds
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
+import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
+    id("org.jetbrains.dokka")
+    id("lakepile.module-rules")
 }
 
 kotlin {
@@ -21,8 +27,44 @@ kotlin {
     compilerOptions {
         allWarningsAsErrors = true
     }
+
+    sourceSets {
+        commonTest.dependencies {
+            implementation(kotlin("test"))
+            implementation(catalogLibrary("kotlinx-coroutines-test"))
+        }
+    }
 }
 
 tasks.withType<JavaCompile>().configureEach {
     options.release = 11
+}
+
+configureFormatting()
+
+// Two test speeds. `check` is the fast one: the JVM tests that are not tagged slow.
+val jvmTestCompilation = kotlin.jvm().compilations.named("test")
+val slowCheck =
+    configureTestSpeeds(
+        fastTestTaskName = "jvmTest",
+        slowTestTaskName = "jvmSlowTest",
+        testClasses = jvmTestCompilation.map { it.output.classesDirs },
+        testRuntimeClasspath = jvmTestCompilation.map { it.runtimeDependencyFiles + it.output.allOutputs },
+    )
+
+// The Kotlin plugin makes `check` run the tests of every target, the iOS simulator included.
+// The simulator belongs to the slow run, so `check` keeps the JVM tests only.
+tasks.named("check") {
+    val nativeTestTasks = kotlin.targets.filter { it.platformType == KotlinPlatformType.native }.map { "${it.name}Test" } + "allTests"
+    setDependsOn(
+        dependsOn.filterNot { dependency ->
+            val taskName = (dependency as? TaskProvider<*>)?.name ?: dependency as? String
+            taskName in nativeTestTasks
+        },
+    )
+    dependsOn("jvmTest")
+}
+slowCheck.configure {
+    // Present on macOS only. On other systems the root slowCheck says that this part was skipped.
+    dependsOn(tasks.named { it == "iosSimulatorArm64Test" })
 }

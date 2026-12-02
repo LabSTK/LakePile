@@ -1,13 +1,28 @@
-# Versions checked on 2026-12-01. Re-check them at the start of each phase.
+# Versions checked on 2026-12-02. Re-check them at the start of each phase.
+# After any change here run `./gradlew updateVerificationMetadata` (see AGENTS.md).
 
 [versions]
 kotlin = "2.4.21"
+kotlinx-coroutines = "1.11.0"
 android-gradle-plugin = "9.5.3"
 android-compileSdk = "36"
 android-minSdk = "26"
+# Build and test tooling. None of it ships in a published artifact.
+spotless = "8.12.0"
+ktlint = "1.8.0"
+dokka = "2.3.0"
+jazzer = "0.30.0"
+bouncycastle = "1.87"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
+dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
+# Checks the publisher's signature on the other hosts' artifacts in updateVerificationMetadata.
+bouncycastle-pgp = { module = "org.bouncycastle:bcpg-jdk18on", version.ref = "bouncycastle" }
+
+kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
+jazzer-junit = { module = "com.code-intelligence:jazzer-junit", version.ref = "jazzer" }
 
 # LakePile's own artifact, as an external user depends on it. The separate lakepile-android build
 # gets it from the source in this repository through includeBuild, so no version is needed.

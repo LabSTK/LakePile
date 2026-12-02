@@ -1,0 +1,103 @@
+package dev.labstk.lakepile.buildlogic.modulerules
+
+import org.gradle.testkit.runner.GradleRunner
+import org.gradle.testkit.runner.TaskOutcome
+import org.junit.jupiter.api.io.TempDir
+import java.io.File
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertTrue
+
+/**
+ * Protects the promise that `checkModuleRules` can fail: a real Gradle build with a deliberately
+ * wrong dependency fails, and so does one with a deliberately wrong import. Without these two
+ * tests a check that always passes would go unnoticed.
+ */
+class CheckModuleRulesFunctionalTest {
+    @TempDir
+    lateinit var projectDirectory: File
+
+    @Test
+    fun `a build that follows the rules passes, and check runs the task`() {
+        writeFixture()
+
+        val result = runner("checkModuleRules").build()
+        assertEquals(TaskOutcome.SUCCESS, result.task(":core:checkModuleRules")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":local:checkModuleRules")?.outcome)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":client:checkModuleRules")?.outcome)
+
+        val check = runner("check", "--dry-run").build()
+        assertTrue(":local:checkModuleRules" in check.output, check.output)
+    }
+
+    @Test
+    fun `a deliberately wrong dependency fails the build`() {
+        writeFixture()
+        file("client/build.gradle.kts").appendText("\ndependencies { implementation(project(\":local\")) }\n")
+
+        val result = runner("checkModuleRules", "--continue").buildAndFail()
+
+        assertEquals(TaskOutcome.FAILED, result.task(":client:checkModuleRules")?.outcome)
+        assertTrue("module 'client' depends on module 'local'" in result.output, result.output)
+        assertEquals(TaskOutcome.SUCCESS, result.task(":local:checkModuleRules")?.outcome)
+    }
+
+    @Test
+    fun `a deliberately wrong import fails the build`() {
+        writeFixture()
+        file("local/src/commonMain/kotlin/dev/example/local/engine/Engine.kt").writeText(
+            "package dev.example.local.engine\n\nimport dev.example.local.storage.Segment\n\ninternal class Engine(val segment: Segment)\n",
+        )
+
+        val result = runner("checkModuleRules", "--continue").buildAndFail()
+
+        assertEquals(TaskOutcome.FAILED, result.task(":local:checkModuleRules")?.outcome)
+        assertTrue("local/src/commonMain/kotlin/dev/example/local/engine/Engine.kt:3" in result.output, result.output)
+        assertTrue("must not use dev.example.local.storage.Segment" in result.output, result.output)
+    }
+
+    @Test
+    fun `test sources are not held to the rules of main code`() {
+        writeFixture()
+        file("local/src/commonTest/kotlin/dev/example/local/engine/EngineTest.kt").writeText(
+            "package dev.example.local.engine\n\nimport dev.example.local.storage.Segment\n",
+        )
+
+        assertEquals(TaskOutcome.SUCCESS, runner("checkModuleRules").build().task(":local:checkModuleRules")?.outcome)
+    }
+
+    private fun runner(vararg arguments: String): GradleRunner =
+        GradleRunner
+            .create()
+            .withProjectDir(projectDirectory)
+            .withPluginClasspath()
+            .withArguments(*arguments, "--stacktrace")
+
+    private fun file(path: String): File = File(projectDirectory, path).also { it.parentFile.mkdirs() }
+
+    private fun writeFixture() {
+        file("settings.gradle.kts").writeText("rootProject.name = \"fixture\"\ninclude(\"core\", \"local\", \"client\")\n")
+        file("gradle/module-rules.txt").writeText(
+            """
+            module core:
+            module local: core
+            module client: core
+
+            package core dev.example:
+            package local dev.example.local:
+            package local dev.example.local.engine: dev.example.local.storage
+            package local dev.example.local.storage:
+            package client dev.example.client:
+            """.trimIndent(),
+        )
+        val plugins = "plugins {\n    `java-library`\n    id(\"lakepile.module-rules\")\n}\n"
+        file("core/build.gradle.kts").writeText(plugins)
+        file("local/build.gradle.kts").writeText(plugins + "\ndependencies { api(project(\":core\")) }\n")
+        file("client/build.gradle.kts").writeText(plugins + "\ndependencies { api(project(\":core\")) }\n")
+        file("core/src/main/kotlin/dev/example/Value.kt").writeText("package dev.example\n\nclass Value\n")
+        file("local/src/commonMain/kotlin/dev/example/local/storage/Segment.kt").writeText(
+            "package dev.example.local.storage\n\nimport dev.example.Value\n\ninternal class Segment(val value: Value)\n",
+        )
+        file("client/src/main/kotlin/dev/example/client/Client.kt").writeText("package dev.example.client\n\nclass Client\n")
+    }
+}
