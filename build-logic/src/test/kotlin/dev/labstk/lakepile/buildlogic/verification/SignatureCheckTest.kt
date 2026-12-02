@@ -1,20 +1,7 @@
 package dev.labstk.lakepile.buildlogic.verification
 
-import org.bouncycastle.bcpg.ArmoredOutputStream
-import org.bouncycastle.bcpg.HashAlgorithmTags
-import org.bouncycastle.bcpg.PublicKeyAlgorithmTags
-import org.bouncycastle.bcpg.PublicKeyPacket
-import org.bouncycastle.crypto.generators.RSAKeyPairGenerator
-import org.bouncycastle.crypto.params.RSAKeyGenerationParameters
 import org.bouncycastle.openpgp.PGPKeyPair
-import org.bouncycastle.openpgp.PGPSignature
-import org.bouncycastle.openpgp.PGPSignatureGenerator
-import org.bouncycastle.openpgp.operator.bc.BcPGPContentSignerBuilder
-import org.bouncycastle.openpgp.operator.bc.BcPGPKeyPair
 import java.io.ByteArrayOutputStream
-import java.math.BigInteger
-import java.security.SecureRandom
-import java.util.Date
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -38,7 +25,7 @@ class SignatureCheckTest {
 
         assertEquals(SignatureCheck.issuerKeyId(signature), throwawayTestKey.keyID)
         val fingerprint = SignatureCheck.verify(signature, artifact.inputStream(), key) { }
-        assertEquals(throwawayTestKey.publicKey.fingerprint.joinToString("") { "%02X".format(it) }, fingerprint)
+        assertEquals(ThrowawayTestKeys.fingerprint(throwawayTestKey), fingerprint)
     }
 
     @Test
@@ -74,27 +61,12 @@ class SignatureCheckTest {
         assertFailsWith<SignatureCheckException> { SignatureCheck.issuerKeyId("not a signature".toByteArray()) }
     }
 
-    private fun newThrowawayTestKey(): PGPKeyPair {
-        val generator = RSAKeyPairGenerator()
-        generator.init(RSAKeyGenerationParameters(BigInteger.valueOf(0x10001), SecureRandom(), 2048, 12))
-        return BcPGPKeyPair(PublicKeyPacket.VERSION_4, PublicKeyAlgorithmTags.RSA_GENERAL, generator.generateKeyPair(), Date())
-    }
+    private fun newThrowawayTestKey(): PGPKeyPair = ThrowawayTestKeys.newKey()
 
     private fun sign(
         data: ByteArray,
         key: PGPKeyPair,
-    ): ByteArray {
-        val generator = PGPSignatureGenerator(BcPGPContentSignerBuilder(key.publicKey.algorithm, HashAlgorithmTags.SHA256), key.publicKey)
-        generator.init(PGPSignature.BINARY_DOCUMENT, key.privateKey)
-        generator.update(data)
-        val bytes = ByteArrayOutputStream()
-        ArmoredOutputStream(bytes).use { generator.generate().encode(it) }
-        return bytes.toByteArray()
-    }
+    ): ByteArray = ThrowawayTestKeys.sign(data, key)
 
-    private fun armored(key: PGPKeyPair): ByteArray {
-        val bytes = ByteArrayOutputStream()
-        ArmoredOutputStream(bytes).use { key.publicKey.encode(it) }
-        return bytes.toByteArray()
-    }
+    private fun armored(key: PGPKeyPair): ByteArray = ThrowawayTestKeys.armored(key)
 }
