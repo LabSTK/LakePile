@@ -17,6 +17,8 @@ kotlin {
     compilerOptions {
         jvmTarget = JvmTarget.JVM_11
         freeCompilerArgs.add("-Xjdk-release=11")
+        // The compiler's own extra checks (unused and never-read values, redundant code), as errors.
+        extraWarnings = true
         allWarningsAsErrors = true
     }
 }

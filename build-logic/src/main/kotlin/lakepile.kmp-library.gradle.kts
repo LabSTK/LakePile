@@ -25,6 +25,8 @@ kotlin {
     iosSimulatorArm64()
 
     compilerOptions {
+        // The compiler's own extra checks (unused and never-read values, redundant code), as errors.
+        extraWarnings = true
         allWarningsAsErrors = true
     }
 

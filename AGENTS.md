@@ -192,6 +192,13 @@ Development happens in local `0.x` versions. They promise nothing, and nothing i
 | `docs/spec/`, `docs/adr/`, `docs/security/`, `docs/guide/` | Specifications, decision records, the threat model, the user guide |
 | `samples/` | Samples in other languages. Plain folders, not a Gradle build |
 
+### Code quality
+
+Every module is compiled in explicit API mode, with the Kotlin compiler's extra checks on and
+every warning an error. Formatting is ktlint through Spotless (`.editorconfig` holds its
+settings). detekt is not used yet: [docs/adr/0001-detekt-waits-for-its-stable-release.md](docs/adr/0001-detekt-waits-for-its-stable-release.md)
+says why, and when it comes back.
+
 ### The module rules
 
 `gradle/module-rules.txt` says which modules a module may depend on, and what the main code of

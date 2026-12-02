@@ -17,6 +17,9 @@ tried is the build itself, on each system.
   Kotlin 2.4.21, for the JVM (Android, Windows, macOS, Linux) and iOS.
 - `./gradlew check`, the fast check: JVM tests, formatting, the public API dumps, the module
   rules and the guide's snippets.
+- Code quality in every build: explicit API mode, the Kotlin compiler's extra checks, all
+  warnings as errors, and ktlint through Spotless. detekt is not used yet
+  (`docs/adr/0001-detekt-waits-for-its-stable-release.md`).
 - `./gradlew slowCheck`, the slow run: everything in `check`, then tests tagged `slow`, a
   fuzzing run of every fuzz target and the tests on the iOS simulator (on a Mac).
 - `checkModuleRules`: the rules between modules and between packages are checked on every
