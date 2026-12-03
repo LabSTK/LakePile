@@ -8,6 +8,8 @@ import dev.labstk.lakepile.inMemory
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.toJson
 import kotlinx.coroutines.test.runTest
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -19,6 +21,21 @@ import kotlin.test.assertNull
  * file, and each test runs what its snippet shows.
  */
 class StoreAnythingExample {
+    @Test
+    fun `the first program of the guide runs and prints the record it stored`() =
+        runTest {
+            val printed = ByteArrayOutputStream()
+            val standardOutput = System.out
+            System.setOut(PrintStream(printed, true))
+            try {
+                main()
+            } finally {
+                System.setOut(standardOutput)
+            }
+
+            assertEquals("""{"type":"fuel","litres":41.2,"odometer":48210}""", printed.toString().trim())
+        }
+
     @Test
     fun `a record is stored without a class and read back`() =
         runTest {

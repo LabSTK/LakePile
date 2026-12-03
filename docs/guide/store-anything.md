@@ -19,6 +19,28 @@ LakePile is not published yet. The `0.x` versions are in Maven Local on the mach
 them (`./gradlew publishToMavenLocal`), so a project that tries one needs `mavenLocal()` among
 its repositories.
 
+## A first program
+
+<!-- snippet: FirstProgram.kt#first-program -->
+```kotlin
+import dev.labstk.lakepile.LakePile
+import dev.labstk.lakepile.inMemory
+import dev.labstk.lakepile.pileObject
+
+suspend fun main() {
+    val lake = LakePile.inMemory()
+    val events = lake.collection("events")
+
+    val saved = events.add(pileObject { "type" to "fuel"; "litres" to 41.2; "odometer" to 48_210 })
+
+    println(events.get(saved.id)?.data) // {"type":"fuel","litres":41.2,"odometer":48210}
+    lake.close()
+}
+```
+<!-- /snippet -->
+
+The rest of this page takes the parts one at a time.
+
 ## Store a record and read it back
 
 <!-- snippet: StoreAnythingExample.kt#store-anything -->
