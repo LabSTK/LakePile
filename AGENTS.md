@@ -38,7 +38,7 @@ feature that cannot be made both safe and simple is left out.
 | `./gradlew updateKotlinAbi` | After a deliberate change to public API: rewrites the dumps in `<module>/api/` |
 | `./gradlew updateGuideSnippets` | After changing an example that a guide page shows |
 | `./gradlew updateVerificationMetadata` | After changing a dependency or a plugin |
-| `./gradlew :fuzz:fuzz -PfuzzTarget=<Class> -PfuzzDuration=30m` | The long fuzzing run of one target |
+| `./gradlew :fuzz:fuzz -PfuzzTarget=<Class> -PfuzzDuration=30m` | The long fuzzing run of one target. Only when the owner asks for it |
 | `./gradlew publishToMavenLocal` | When a version is cut |
 
 The iOS simulator tests need a Mac. On another system `slowCheck` skips them and says so; the
@@ -115,8 +115,10 @@ recommendation, and change nothing until the owner has picked.
   `slowCheck`.
 - **Fuzzing.** Every parser and every reader of external bytes or text has a target in `fuzz/`,
   one target per class. `check` replays the saved inputs; `slowCheck` fuzzes each target for a
-  minute. Work that adds a reader runs its target for at least thirty CPU-minutes without a
-  finding before it is done. A crashing input is kept in the target's inputs directory for good.
+  minute. That minute is all a session runs by itself. The long run (thirty minutes of one
+  target) happens only when the owner asks for it: a session that added a reader finishes its
+  work first and then asks the owner whether to run it, and the completion notes say whether it
+  ran. A crashing input is kept in the target's inputs directory for good.
   Jazzer gets coverage feedback from every class under `dev.labstk.lakepile`; `slowCheck` proves
   it on each run by fuzzing a target with a planted bug (`:fuzz:fuzzFindsPlantedBug`), and fails
   when the bug is not found.
@@ -132,8 +134,9 @@ Work is not done until each of these is true for what it added:
    `docs/security/threat-model.md`, with their controls and their status.
 2. **Inputs bounded.** Every new input has validation, limits with defaults, and tests that
    exceed each limit.
-3. **Parsers fuzzed.** Every new reader of external bytes or text has a fuzz target that ran
-   clean for thirty CPU-minutes.
+3. **Parsers fuzzed.** Every new reader of external bytes or text has a fuzz target, with seed
+   inputs, that ran clean in `slowCheck`. The owner decides whether it also gets the long run of
+   thirty minutes; the notes say whether it did.
 4. **Defaults are safe.** Every new option's default is the secure value, and the insecure value
    has an explicit name.
 5. **Access checked.** Every new server route has entries in the authorisation test matrix,
