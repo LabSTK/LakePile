@@ -1,0 +1,323 @@
+package dev.labstk.lakepile
+
+import kotlin.time.Instant
+
+/**
+ * A value in a record: one of eight kinds, and nothing else.
+ *
+ * `toString` of a value prints its content, as typed JSON. It is the application's own data, so
+ * nothing is hidden; [PileRecord] is the type that keeps the content out of its `toString`.
+ *
+ * Every value is immutable. A [List] or an [Object] copies what it is given, and is never nested
+ * more than [MAX_NESTING_DEPTH] levels deep.
+ */
+public sealed interface PileValue {
+    /** The value that says "nothing here". A field holding it is present, which a missing field is not. */
+    public data object Null : PileValue {
+        /** The value as typed JSON: `null`. */
+        override fun toString(): String = "null"
+    }
+
+    /** `true` or `false`. */
+    public data class Bool(
+        /** The Kotlin value. */
+        val value: Boolean,
+    ) : PileValue {
+        /** The value as typed JSON. */
+        override fun toString(): String = toJson()
+    }
+
+    /** A whole number of 64 bits with a sign. It stays distinct from a [Float]: `1` is not `1.0`. */
+    public data class Int(
+        /** The Kotlin value. */
+        val value: Long,
+    ) : PileValue {
+        /** The value as typed JSON. */
+        override fun toString(): String = toJson()
+    }
+
+    /**
+     * A fractional number, as a 64-bit IEEE 754 value. NaN and the infinities are not values:
+     * creating one fails with `invalid_argument`.
+     */
+    public data class Float(
+        /** The Kotlin value. Never NaN or infinite. */
+        val value: Double,
+    ) : PileValue {
+        init {
+            if (value.isNaN() || value.isInfinite()) {
+                throw LakePileException.InvalidArgument(
+                    "NaN and the infinities cannot be stored as a number.",
+                    "Store null, or leave the field out, when there is no number.",
+                )
+            }
+        }
+
+        /** The value as typed JSON. */
+        override fun toString(): String = toJson()
+    }
+
+    /** Text. */
+    public data class Text(
+        /** The Kotlin value. */
+        val value: String,
+    ) : PileValue {
+        /** The value as typed JSON. */
+        override fun toString(): String = toJson()
+    }
+
+    /**
+     * A point in time, with millisecond precision. Anything finer in the [Instant] given is cut
+     * off, not rounded. The time must lie in the years 0000 to 9999; any other fails with
+     * `invalid_argument`.
+     */
+    public class Time(
+        value: Instant,
+    ) : PileValue {
+        /** The time, cut to whole milliseconds. */
+        public val value: Instant = truncateToMilliseconds(value)
+
+        /** Two times are equal when they are the same millisecond. */
+        override fun equals(other: Any?): Boolean = other is Time && other.value == value
+
+        /** A hash that agrees with [equals]. */
+        override fun hashCode(): kotlin.Int = value.hashCode()
+
+        /** The time as typed JSON. */
+        override fun toString(): String = toJson()
+    }
+
+    /** A list of values, in order. */
+    public class List(
+        items: kotlin.collections.List<PileValue>,
+    ) : PileValue {
+        /** The values, in order. A copy of what was given. */
+        public val items: kotlin.collections.List<PileValue> = items.toList()
+
+        internal val depth: kotlin.Int = nestingDepthOf(this.items)
+
+        /** Two lists are equal when they hold equal values in the same order. */
+        override fun equals(other: Any?): Boolean = other is List && other.items == items
+
+        /** A hash that agrees with [equals]. */
+        override fun hashCode(): kotlin.Int = items.hashCode()
+
+        /** The list as typed JSON. */
+        override fun toString(): String = toJson()
+    }
+
+    /**
+     * Fields with a name each. The order in which the fields were given is kept, and it is not
+     * part of equality: two objects with the same fields in a different order are equal.
+     */
+    public class Object(
+        fields: Map<String, PileValue>,
+    ) : PileValue {
+        /** The fields, in the order they were given. A copy of what was given. */
+        public val fields: Map<String, PileValue> = LinkedHashMap(fields)
+
+        internal val depth: kotlin.Int = nestingDepthOf(this.fields.values)
+
+        /** The value of the field [key], or `null` when the object has no such field. */
+        public operator fun get(key: String): PileValue? = fields[key]
+
+        /** Two objects are equal when they have the same fields with equal values, in any order. */
+        override fun equals(other: Any?): Boolean = other is Object && other.fields == fields
+
+        /** A hash that agrees with [equals]. */
+        override fun hashCode(): kotlin.Int = fields.hashCode()
+
+        /** The object as typed JSON. */
+        override fun toString(): String = toJson()
+    }
+
+    /** Ways to make a value. */
+    public companion object {
+        /** How deep lists and objects can be nested in any value. A lake's own limit is lower by default. */
+        public const val MAX_NESTING_DEPTH: kotlin.Int = 128
+
+        /**
+         * The value for a Kotlin value: `null`, a `Boolean`, a whole number (`Byte`, `Short`, `Int`,
+         * `Long`), a fractional number (`Float`, `Double`), a `String`, an [Instant], a list or an
+         * array of these, a `Map` with `String` keys, or a [PileValue] itself.
+         *
+         * Anything else fails with `invalid_argument`.
+         */
+        public fun of(value: Any?): PileValue = convert(value, 1)
+
+        /**
+         * Reads a value from JSON text.
+         *
+         * A whole number becomes an [Int] and any other number a [Float]. An object of the form
+         * `{"@time": "2026-11-22T10:00:00.000Z"}` becomes a [Time]. A key written with `@@` in
+         * front stands for the same key with one `@` less.
+         *
+         * Fails with `invalid_argument` when the text is not valid JSON, has the same key twice in
+         * an object, holds a whole number that does not fit in 64 bits, or misuses `@time`; and
+         * with `limit_exceeded` when it is nested more than [MAX_NESTING_DEPTH] levels deep.
+         */
+        public fun fromJson(json: String): PileValue = JsonReader(json).readSingleValue()
+
+        /**
+         * Reads a value from JSON text given as UTF-8 bytes, by the rules of the other `fromJson`.
+         * Bytes that are not valid UTF-8 fail with `invalid_argument`; nothing is replaced or skipped.
+         */
+        public fun fromJson(utf8: ByteArray): PileValue = fromJson(decodeUtf8(utf8))
+
+        private fun convert(
+            value: Any?,
+            depth: kotlin.Int,
+        ): PileValue {
+            if (depth > MAX_NESTING_DEPTH + 1) throw nestingTooDeep()
+            return when (value) {
+                null -> {
+                    Null
+                }
+
+                is PileValue -> {
+                    value
+                }
+
+                is Boolean -> {
+                    Bool(value)
+                }
+
+                is Byte -> {
+                    Int(value.toLong())
+                }
+
+                is Short -> {
+                    Int(value.toLong())
+                }
+
+                is kotlin.Int -> {
+                    Int(value.toLong())
+                }
+
+                is Long -> {
+                    Int(value)
+                }
+
+                is kotlin.Float -> {
+                    Float(value.toDouble())
+                }
+
+                is Double -> {
+                    Float(value)
+                }
+
+                is String -> {
+                    Text(value)
+                }
+
+                is Instant -> {
+                    Time(value)
+                }
+
+                is Map<*, *> -> {
+                    val fields = LinkedHashMap<String, PileValue>()
+                    for ((key, item) in value) {
+                        if (key !is String) {
+                            throw LakePileException.InvalidArgument(
+                                "A map can be stored only when its keys are of type String.",
+                                "Turn the keys into text first.",
+                            )
+                        }
+                        fields[key] = convert(item, depth + 1)
+                    }
+                    Object(fields)
+                }
+
+                is Iterable<*> -> {
+                    List(value.map { convert(it, depth + 1) })
+                }
+
+                is Array<*> -> {
+                    List(value.map { convert(it, depth + 1) })
+                }
+
+                else -> {
+                    throw LakePileException.InvalidArgument(
+                        "A value of type ${value::class.simpleName ?: "unknown"} cannot be stored.",
+                        "A value is null, a Boolean, a whole or fractional number, a String, an Instant, " +
+                            "a list of values, or a Map with String keys. Convert anything else to one of these.",
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Collects the fields of a [pileObject]. */
+@PileValueDsl
+public class PileObjectBuilder internal constructor() {
+    private val fields = LinkedHashMap<String, PileValue>()
+
+    /**
+     * Adds a field named by this string. The value is anything [PileValue.of] accepts. A name
+     * used twice keeps the last value.
+     */
+    public infix fun String.to(value: Any?) {
+        fields[this] = PileValue.of(value)
+    }
+
+    internal fun build(): PileValue.Object = PileValue.Object(fields)
+}
+
+/**
+ * Builds an object value, field by field:
+ *
+ * `pileObject { "type" to "run"; "kilometers" to 8.4 }`
+ *
+ * A value is anything [PileValue.of] accepts, including a nested `pileObject { }` and a list.
+ */
+public fun pileObject(block: PileObjectBuilder.() -> Unit): PileValue.Object = PileObjectBuilder().apply(block).build()
+
+/** A list value of the [items], each of which is anything [PileValue.of] accepts. */
+public fun pileListOf(vararg items: Any?): PileValue.List = PileValue.List(items.map { PileValue.of(it) })
+
+internal const val MIN_TIME_MILLISECONDS: Long = -62_167_219_200_000L // 0000-01-01T00:00:00.000Z
+internal const val MAX_TIME_MILLISECONDS: Long = 253_402_300_799_999L // 9999-12-31T23:59:59.999Z
+
+internal fun timeOutOfRange(): LakePileException =
+    LakePileException.InvalidArgument(
+        "A time must lie in the years 0000 to 9999.",
+        "Check the unit of the number the time was made from: seconds and milliseconds are easily mixed up.",
+    )
+
+internal fun nestingTooDeep(): LakePileException =
+    LakePileException.LimitExceeded(
+        "A value is nested more than ${PileValue.MAX_NESTING_DEPTH} levels deep.",
+        "Flatten the structure. No lake accepts more than ${PileValue.MAX_NESTING_DEPTH} levels.",
+    )
+
+/** Cuts [instant] to whole milliseconds, and refuses one outside the years 0000 to 9999. */
+internal fun truncateToMilliseconds(instant: Instant): Instant {
+    val seconds = instant.epochSeconds
+    if (seconds < MIN_TIME_MILLISECONDS / 1000 || seconds > MAX_TIME_MILLISECONDS / 1000) throw timeOutOfRange()
+    val milliseconds = seconds * 1000 + instant.nanosecondsOfSecond / 1_000_000
+    return Instant.fromEpochMilliseconds(milliseconds)
+}
+
+private fun nestingDepthOf(children: Collection<PileValue>): Int {
+    var deepest = 0
+    for (child in children) {
+        val depth =
+            when (child) {
+                is PileValue.List -> child.depth
+                is PileValue.Object -> child.depth
+                else -> 0
+            }
+        if (depth > deepest) deepest = depth
+    }
+    if (deepest + 1 > PileValue.MAX_NESTING_DEPTH) throw nestingTooDeep()
+    return deepest + 1
+}
+
+/** How deep [value] is nested: 0 for a scalar, 1 for a list or an object of scalars, and so on. */
+internal fun nestingDepth(value: PileValue): Int =
+    when (value) {
+        is PileValue.List -> value.depth
+        is PileValue.Object -> value.depth
+        else -> 0
+    }

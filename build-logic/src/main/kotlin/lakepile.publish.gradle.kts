@@ -1,6 +1,7 @@
 // A published library: Maven coordinates, POM metadata and the committed dump of its public API.
 // Publishing goes to Maven Local only (`./gradlew publishToMavenLocal`); signing and Maven Central
 // are not set up.
+import org.jetbrains.dokka.gradle.DokkaExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinJvmProjectExtension
 import org.jetbrains.kotlin.gradle.dsl.KotlinMultiplatformExtension
 import org.jetbrains.kotlin.gradle.dsl.abi.ExperimentalAbiValidation
@@ -62,5 +63,21 @@ pluginManager.withPlugin("org.jetbrains.kotlin.jvm") {
                 from(components["java"])
             }
         }
+    }
+}
+
+// Every public symbol of a published library has KDoc. Dokka reports one that has none, and the
+// report is an error, so `check` fails on it.
+pluginManager.withPlugin("org.jetbrains.dokka") {
+    extensions.configure<DokkaExtension> {
+        dokkaSourceSets.configureEach {
+            reportUndocumented.set(true)
+        }
+        dokkaPublications.configureEach {
+            failOnWarning.set(true)
+        }
+    }
+    tasks.named("check") {
+        dependsOn("dokkaGenerate")
     }
 }

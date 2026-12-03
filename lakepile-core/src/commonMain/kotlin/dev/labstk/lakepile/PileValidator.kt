@@ -1,0 +1,167 @@
+package dev.labstk.lakepile
+
+private const val LONGEST_NAME = 128
+
+private val WINDOWS_DEVICE_NAMES =
+    setOf("CON", "PRN", "AUX", "NUL") + (1..9).map { "COM$it" } + (1..9).map { "LPT$it" }
+
+private const val NAME_HINT =
+    "A name has 1 to $LONGEST_NAME characters: letters a-z and A-Z, digits, '_', '.' and '-'. " +
+        "It starts with a letter or a digit and does not end with '.'."
+
+/**
+ * The one place that decides whether a name, an id or a record may enter a lake. Every way in
+ * (the Kotlin API, a server, an import, another copy of the lake) goes through it, with the
+ * [limits] of the lake.
+ *
+ * Each function returns normally or throws `invalid_argument` or `limit_exceeded`. No message
+ * contains the content of a record.
+ */
+@InternalLakePileApi
+public class PileValidator(
+    /** The limits in force. */
+    public val limits: PileLimits = PileLimits.Default,
+) {
+    /** Checks the name of a collection that an application may use. */
+    public fun collectionName(name: String) {
+        if (!isName(name)) {
+            throw LakePileException.InvalidArgument("'${shortened(name)}' is not a valid collection name.", NAME_HINT)
+        }
+    }
+
+    /**
+     * Checks the name of a collection that belongs to LakePile itself: `_` and then a name.
+     * Applications cannot reach such a collection.
+     */
+    public fun systemCollectionName(name: String) {
+        if (name.length > LONGEST_NAME || !name.startsWith('_') || !isName(name.substring(1))) {
+            throw LakePileException.InvalidArgument(
+                "'${shortened(name)}' is not a valid name for a collection of LakePile's own.",
+                "Such a name is '_' followed by letters, digits, '_', '.' and '-'.",
+            )
+        }
+    }
+
+    /**
+     * Checks the name of a lake. It follows the rules of a collection name, and it must not be a
+     * device name of Windows (`CON`, `NUL`, `COM1`, …, with or without an extension), because a
+     * lake's name becomes the name of a directory on every system.
+     */
+    public fun lakeName(name: String) {
+        if (!isName(name)) {
+            throw LakePileException.InvalidArgument("'${shortened(name)}' is not a valid lake name.", NAME_HINT)
+        }
+        if (name.substringBefore('.').uppercase() in WINDOWS_DEVICE_NAMES) {
+            throw LakePileException.InvalidArgument(
+                "'${shortened(name)}' cannot be a lake name: Windows keeps that name for a device.",
+                "Choose another name. A lake's name becomes a directory name, and has to work on every system.",
+            )
+        }
+    }
+
+    /** Checks the id of a record: not empty, valid as UTF-8, and within [PileLimits.idBytes]. */
+    public fun recordId(id: String) {
+        val bytes = utf8Length(id)
+        if (id.isEmpty() || bytes < 0) {
+            throw LakePileException.InvalidArgument(
+                if (id.isEmpty()) "A record id cannot be empty." else "A record id is not valid text: it holds half of a surrogate pair.",
+                "Leave the id out to let the lake make one.",
+            )
+        }
+        if (bytes > limits.idBytes) {
+            throw LakePileException.LimitExceeded(
+                "A record id is $bytes bytes long; the limit is ${limits.idBytes} bytes.",
+                "Use a shorter id, or leave it out to let the lake make one.",
+            )
+        }
+    }
+
+    /**
+     * Checks the content of a record of [collection]: nesting depth, field names, text, and the
+     * size as JSON. [id] is the record's id when it has one already, and is used in messages only.
+     */
+    public fun content(
+        collection: String,
+        id: String?,
+        data: PileValue.Object,
+    ) {
+        val what = if (id == null) "A new record for collection '$collection'" else "Record '${shortened(id)}' in collection '$collection'"
+        if (nestingDepth(data) > limits.nestingDepth) {
+            throw LakePileException.LimitExceeded(
+                "$what is nested more than ${limits.nestingDepth} levels deep.",
+                "Flatten the structure, or raise the limit nestingDepth when opening the lake.",
+            )
+        }
+        checkText(what, data)
+        val sink = CountingJsonSink()
+        writeJson(data, sink, plain = false)
+        if (sink.bytes > limits.recordBytes) {
+            throw LakePileException.LimitExceeded(
+                "$what is ${sink.bytes} bytes as JSON; the limit is ${limits.recordBytes} bytes.",
+                "Keep large content somewhere else and store a reference to it, or raise the limit recordBytes when opening the lake.",
+            )
+        }
+    }
+
+    private fun checkText(
+        what: String,
+        value: PileValue,
+    ) {
+        when (value) {
+            is PileValue.Text -> {
+                if (utf8Length(value.value) < 0) {
+                    throw LakePileException.InvalidArgument("$what has text that is not valid: it holds half of a surrogate pair.")
+                }
+            }
+
+            is PileValue.List -> {
+                for (item in value.items) checkText(what, item)
+            }
+
+            is PileValue.Object -> {
+                for ((key, item) in value.fields) {
+                    val bytes = utf8Length(key)
+                    if (bytes < 0) {
+                        throw LakePileException.InvalidArgument(
+                            "$what has a field name that is not valid text: it holds half of a surrogate pair.",
+                        )
+                    }
+                    if (bytes > limits.keyBytes) {
+                        throw LakePileException.LimitExceeded(
+                            "$what has a field name of $bytes bytes; the limit is ${limits.keyBytes} bytes.",
+                            "Use a shorter field name, or raise the limit keyBytes when opening the lake.",
+                        )
+                    }
+                    checkText(what, item)
+                }
+            }
+
+            else -> {}
+        }
+    }
+
+    /** Checks the number of changes in one atomic batch against [PileLimits.batchOperations]. */
+    public fun batchSize(operations: Int) {
+        if (operations > limits.batchOperations) {
+            throw LakePileException.LimitExceeded(
+                "A batch has $operations changes; the limit is ${limits.batchOperations}.",
+                "Split the work into several batches. Each of them is atomic on its own.",
+            )
+        }
+    }
+
+    /** Checks a change that arrives complete, with its version: the name, the id and the content. */
+    public fun operation(operation: PileOperation) {
+        collectionName(operation.collection)
+        recordId(operation.id)
+        if (operation is PileOperation.Put) content(operation.collection, operation.id, operation.data)
+    }
+
+    private fun isName(name: String): Boolean {
+        if (name.isEmpty() || name.length > LONGEST_NAME || name.endsWith('.')) return false
+        if (!isLetterOrDigit(name[0])) return false
+        return name.all { isLetterOrDigit(it) || it == '_' || it == '.' || it == '-' }
+    }
+
+    private fun isLetterOrDigit(character: Char): Boolean = character in 'a'..'z' || character in 'A'..'Z' || character in '0'..'9'
+}

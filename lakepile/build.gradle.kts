@@ -9,6 +9,11 @@ kotlin {
     sourceSets {
         commonMain.dependencies {
             api(project(":lakepile-core"))
+            // `CoroutineDispatcher` is in the options of a lake.
+            api(libs.kotlinx.coroutines.core)
+        }
+        commonTest.dependencies {
+            implementation(project(":lakepile-testkit"))
         }
     }
 }

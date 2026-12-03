@@ -1,9 +1,10 @@
-# Versions checked on 2026-12-02. Re-check them at the start of each phase.
+# Versions checked on 2026-12-03. Re-check them at the start of each phase.
 # After any change here run `./gradlew updateVerificationMetadata` (see AGENTS.md).
 
 [versions]
 kotlin = "2.4.21"
 kotlinx-coroutines = "1.11.0"
+kotlinx-serialization = "1.13.0"
 android-gradle-plugin = "9.5.3"
 android-compileSdk = "36"
 android-minSdk = "26"
@@ -13,6 +14,8 @@ ktlint = "1.8.0"
 dokka = "2.3.0"
 jazzer = "0.30.0"
 bouncycastle = "1.87"
+# Property tests only: the generators and the shared suites in lakepile-testkit.
+kotest = "6.2.7"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -21,7 +24,11 @@ dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", vers
 # Checks the publisher's signature on the other hosts' artifacts in updateVerificationMetadata.
 bouncycastle-pgp = { module = "org.bouncycastle:bcpg-jdk18on", version.ref = "bouncycastle" }
 
+kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
+kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
+kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 jazzer-junit = { module = "com.code-intelligence:jazzer-junit", version.ref = "jazzer" }
 
 # LakePile's own artifact, as an external user depends on it. The separate lakepile-android build

@@ -1,0 +1,180 @@
+package dev.labstk.lakepile.engine
+
+import dev.labstk.lakepile.HybridTimestamp
+import dev.labstk.lakepile.InternalLakePileApi
+import dev.labstk.lakepile.PileOperation
+import dev.labstk.lakepile.PileValue
+import dev.labstk.lakepile.compareByCodePoint
+import kotlinx.coroutines.channels.BufferOverflow
+import kotlinx.coroutines.flow.MutableSharedFlow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.SharedFlow
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlin.time.Instant
+
+private const val BUCKETS = 256
+private const val EVENTS_KEPT_FOR_A_SLOW_LISTENER = 256
+
+/**
+ * Keeps a lake in memory. Nothing survives the process.
+ *
+ * It is the model of what a storage engine does: small, and simple enough to be checked by
+ * reading it. The engine on files is tested against it.
+ *
+ * The whole lake is one immutable value that a commit replaces, so a snapshot is just the value
+ * it was taken from, and readers never wait for a writer.
+ */
+internal class InMemoryStorageEngine : StorageEngine {
+    private val state = MutableStateFlow(State(sequence = 0, collections = emptyMap()))
+    private val writer = Mutex()
+    private val events =
+        MutableSharedFlow<CommitEvent>(
+            extraBufferCapacity = EVENTS_KEPT_FOR_A_SLOW_LISTENER,
+            onBufferOverflow = BufferOverflow.DROP_OLDEST,
+        )
+
+    override val commits: SharedFlow<CommitEvent> = events
+
+    override suspend fun commit(operations: List<PileOperation>): CommitResult =
+        writer.withLock {
+            val current = state.value
+            val changed = HashMap<String, HashMap<String, Row>>()
+            val applied = ArrayList<PileOperation>()
+            for (operation in operations) {
+                val changedRows = changed[operation.collection]
+                val stored = changedRows?.get(operation.id) ?: current.collections[operation.collection]?.get(operation.id)
+                if (stored != null && stored.version >= operation.version) continue
+                val rows = changedRows ?: HashMap<String, Row>().also { changed[operation.collection] = it }
+                rows[operation.id] = Row(operation)
+                applied.add(operation)
+            }
+            if (applied.isEmpty()) return@withLock CommitResult(current.sequence, 0)
+
+            val collections = HashMap(current.collections)
+            for ((name, rows) in changed) collections[name] = (collections[name] ?: RowTable.EMPTY).with(rows)
+            val next = State(current.sequence + 1, collections)
+            state.value = next
+            events.tryEmit(CommitEvent(next.sequence, changed.keys.toSet(), applied))
+            CommitResult(next.sequence, applied.size)
+        }
+
+    override suspend fun dropCollection(name: String): CommitResult =
+        writer.withLock {
+            val current = state.value
+            if (name !in current.collections) return@withLock CommitResult(current.sequence, 0)
+            val next = State(current.sequence + 1, current.collections - name)
+            state.value = next
+            events.tryEmit(CommitEvent(next.sequence, setOf(name), emptyList()))
+            CommitResult(next.sequence, 0)
+        }
+
+    override fun snapshot(): StorageSnapshot = Snapshot(state.value)
+
+    override suspend fun flush() = Unit
+
+    override fun close() = Unit
+
+    private class State(
+        val sequence: Long,
+        val collections: Map<String, RowTable>,
+    )
+
+    private class Snapshot(
+        private val state: State,
+    ) : StorageSnapshot {
+        override val sequence: Long get() = state.sequence
+
+        @OptIn(InternalLakePileApi::class)
+        override fun collections(): List<CollectionStatistics> =
+            state.collections
+                .map { (name, table) -> CollectionStatistics(name, table.liveRows) }
+                .sortedWith { a, b -> compareByCodePoint(a.name, b.name) }
+
+        override fun get(
+            collection: String,
+            id: String,
+        ): StoredRow? = state.collections[collection]?.get(id)
+
+        override fun scan(
+            collection: String,
+            spec: ScanSpec,
+        ): Sequence<StoredRow> {
+            val table = state.collections[collection] ?: return emptySequence()
+            val candidates = spec.ids?.asSequence()?.mapNotNull { table.get(it) } ?: table.all()
+            val wanted =
+                candidates.filter { row ->
+                    (spec.includeDeleted || !row.deleted) && (spec.createdRange == null || row.createdAt in spec.createdRange)
+                }
+            return when (spec.order) {
+                ScanOrder.None -> wanted
+                ScanOrder.CreatedAscending -> wanted.sortedWith(BY_CREATION)
+                ScanOrder.CreatedDescending -> wanted.sortedWith(BY_CREATION.reversed())
+            }
+        }
+
+        override fun close() = Unit
+    }
+
+    private class Row(
+        operation: PileOperation,
+    ) : StoredRow {
+        override val id: String = operation.id
+        override val createdAt: Instant = operation.createdAt
+        override val updatedAt: Instant = operation.updatedAt
+        override val version: HybridTimestamp = operation.version
+        override val deleted: Boolean = operation is PileOperation.Delete
+        private val data: PileValue.Object = (operation as? PileOperation.Put)?.data ?: EMPTY_OBJECT
+
+        override fun field(name: String): PileValue? = data.fields[name]
+
+        override fun payload(): PileValue.Object = data
+    }
+
+    /**
+     * The rows of one collection by id, as a value that is never changed. A changed table shares
+     * every bucket the change did not touch with the table it came from, so a write to a large
+     * collection copies a small part of it.
+     */
+    private class RowTable(
+        private val buckets: Array<Map<String, Row>?>,
+        val liveRows: Long,
+    ) {
+        fun get(id: String): Row? = buckets[bucketOf(id)]?.get(id)
+
+        fun all(): Sequence<Row> = buckets.asSequence().filterNotNull().flatMap { it.values }
+
+        fun with(rows: Map<String, Row>): RowTable {
+            val changedBuckets = buckets.copyOf()
+            val copied = HashMap<Int, HashMap<String, Row>>()
+            var live = liveRows
+            for ((id, row) in rows) {
+                val index = bucketOf(id)
+                val bucket =
+                    copied[index] ?: HashMap(buckets[index] ?: emptyMap()).also {
+                        copied[index] = it
+                        changedBuckets[index] = it
+                    }
+                val replaced = bucket.put(id, row)
+                if (replaced != null && !replaced.deleted) live--
+                if (!row.deleted) live++
+            }
+            return RowTable(changedBuckets, live)
+        }
+
+        private fun bucketOf(id: String): Int = (id.hashCode() and Int.MAX_VALUE) % BUCKETS
+
+        companion object {
+            val EMPTY = RowTable(arrayOfNulls(BUCKETS), liveRows = 0)
+        }
+    }
+
+    private companion object {
+        @OptIn(InternalLakePileApi::class)
+        val BY_CREATION: Comparator<StoredRow> =
+            Comparator { a, b ->
+                val byTime = a.createdAt.compareTo(b.createdAt)
+                if (byTime != 0) byTime else compareByCodePoint(a.id, b.id)
+            }
+    }
+}

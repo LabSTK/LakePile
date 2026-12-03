@@ -6,3 +6,522 @@
 // - Show declarations: true
 
 // Library unique name: <dev.labstk.lakepile:lakepile-core>
+open annotation class dev.labstk.lakepile/ExperimentalLakePileApi : kotlin/Annotation { // dev.labstk.lakepile/ExperimentalLakePileApi|null[0]
+    constructor <init>() // dev.labstk.lakepile/ExperimentalLakePileApi.<init>|<init>(){}[0]
+}
+
+open annotation class dev.labstk.lakepile/InternalLakePileApi : kotlin/Annotation { // dev.labstk.lakepile/InternalLakePileApi|null[0]
+    constructor <init>() // dev.labstk.lakepile/InternalLakePileApi.<init>|<init>(){}[0]
+}
+
+open annotation class dev.labstk.lakepile/PileValueDsl : kotlin/Annotation { // dev.labstk.lakepile/PileValueDsl|null[0]
+    constructor <init>() // dev.labstk.lakepile/PileValueDsl.<init>|<init>(){}[0]
+}
+
+abstract fun interface dev.labstk.lakepile/IdGenerator { // dev.labstk.lakepile/IdGenerator|null[0]
+    abstract fun nextId(): kotlin/String // dev.labstk.lakepile/IdGenerator.nextId|nextId(){}[0]
+
+    final object Companion { // dev.labstk.lakepile/IdGenerator.Companion|null[0]
+        final fun counting(kotlin/String = ...): dev.labstk.lakepile/IdGenerator // dev.labstk.lakepile/IdGenerator.Companion.counting|counting(kotlin.String){}[0]
+        final fun uuidVersion7(kotlin.time/Clock = ...): dev.labstk.lakepile/IdGenerator // dev.labstk.lakepile/IdGenerator.Companion.uuidVersion7|uuidVersion7(kotlin.time.Clock){}[0]
+    }
+}
+
+abstract interface dev.labstk.lakepile/BatchCollection { // dev.labstk.lakepile/BatchCollection|null[0]
+    abstract fun add(dev.labstk.lakepile/PileValue.Object): kotlin/String // dev.labstk.lakepile/BatchCollection.add|add(dev.labstk.lakepile.PileValue.Object){}[0]
+    abstract fun delete(kotlin/String) // dev.labstk.lakepile/BatchCollection.delete|delete(kotlin.String){}[0]
+    abstract fun insert(dev.labstk.lakepile/RecordDraft) // dev.labstk.lakepile/BatchCollection.insert|insert(dev.labstk.lakepile.RecordDraft){}[0]
+    abstract fun patch(kotlin/String, dev.labstk.lakepile/PileValue.Object) // dev.labstk.lakepile/BatchCollection.patch|patch(kotlin.String;dev.labstk.lakepile.PileValue.Object){}[0]
+    abstract fun put(dev.labstk.lakepile/RecordDraft) // dev.labstk.lakepile/BatchCollection.put|put(dev.labstk.lakepile.RecordDraft){}[0]
+}
+
+abstract interface dev.labstk.lakepile/BatchScope { // dev.labstk.lakepile/BatchScope|null[0]
+    abstract fun collection(kotlin/String): dev.labstk.lakepile/BatchCollection // dev.labstk.lakepile/BatchScope.collection|collection(kotlin.String){}[0]
+}
+
+abstract interface dev.labstk.lakepile/LakePile : kotlin/AutoCloseable { // dev.labstk.lakepile/LakePile|null[0]
+    abstract fun close() // dev.labstk.lakepile/LakePile.close|close(){}[0]
+    abstract fun collection(kotlin/String): dev.labstk.lakepile/PileCollection // dev.labstk.lakepile/LakePile.collection|collection(kotlin.String){}[0]
+    abstract suspend fun batch(kotlin/Function1<dev.labstk.lakepile/BatchScope, kotlin/Unit>): dev.labstk.lakepile/CommitInfo // dev.labstk.lakepile/LakePile.batch|batch(kotlin.Function1<dev.labstk.lakepile.BatchScope,kotlin.Unit>){}[0]
+    abstract suspend fun collections(): kotlin.collections/List<dev.labstk.lakepile/CollectionInfo> // dev.labstk.lakepile/LakePile.collections|collections(){}[0]
+    abstract suspend fun dropCollection(kotlin/String) // dev.labstk.lakepile/LakePile.dropCollection|dropCollection(kotlin.String){}[0]
+    abstract suspend fun info(): dev.labstk.lakepile/LakeInfo // dev.labstk.lakepile/LakePile.info|info(){}[0]
+
+    final object Companion // dev.labstk.lakepile/LakePile.Companion|null[0]
+}
+
+abstract interface dev.labstk.lakepile/LakePileAdmin { // dev.labstk.lakepile/LakePileAdmin|null[0]
+    abstract suspend fun apply(kotlin.collections/List<dev.labstk.lakepile/PileOperation>, kotlin/Boolean = ...): dev.labstk.lakepile/CommitInfo // dev.labstk.lakepile/LakePileAdmin.apply|apply(kotlin.collections.List<dev.labstk.lakepile.PileOperation>;kotlin.Boolean){}[0]
+}
+
+abstract interface dev.labstk.lakepile/PileCollection { // dev.labstk.lakepile/PileCollection|null[0]
+    abstract val name // dev.labstk.lakepile/PileCollection.name|{}name[0]
+        abstract fun <get-name>(): kotlin/String // dev.labstk.lakepile/PileCollection.name.<get-name>|<get-name>(){}[0]
+
+    abstract suspend fun add(dev.labstk.lakepile/PileValue.Object): dev.labstk.lakepile/PileRecord // dev.labstk.lakepile/PileCollection.add|add(dev.labstk.lakepile.PileValue.Object){}[0]
+    abstract suspend fun clear(): kotlin/Long // dev.labstk.lakepile/PileCollection.clear|clear(){}[0]
+    abstract suspend fun delete(kotlin/String): kotlin/Boolean // dev.labstk.lakepile/PileCollection.delete|delete(kotlin.String){}[0]
+    abstract suspend fun get(kotlin/String): dev.labstk.lakepile/PileRecord? // dev.labstk.lakepile/PileCollection.get|get(kotlin.String){}[0]
+    abstract suspend fun insert(dev.labstk.lakepile/RecordDraft): dev.labstk.lakepile/PileRecord // dev.labstk.lakepile/PileCollection.insert|insert(dev.labstk.lakepile.RecordDraft){}[0]
+    abstract suspend fun patch(kotlin/String, dev.labstk.lakepile/PileValue.Object): dev.labstk.lakepile/PileRecord // dev.labstk.lakepile/PileCollection.patch|patch(kotlin.String;dev.labstk.lakepile.PileValue.Object){}[0]
+    abstract suspend fun put(dev.labstk.lakepile/RecordDraft): dev.labstk.lakepile/PileRecord // dev.labstk.lakepile/PileCollection.put|put(dev.labstk.lakepile.RecordDraft){}[0]
+    abstract suspend fun putAll(kotlin.collections/List<dev.labstk.lakepile/RecordDraft>): dev.labstk.lakepile/CommitInfo // dev.labstk.lakepile/PileCollection.putAll|putAll(kotlin.collections.List<dev.labstk.lakepile.RecordDraft>){}[0]
+}
+
+sealed interface dev.labstk.lakepile/PileOperation { // dev.labstk.lakepile/PileOperation|null[0]
+    abstract val collection // dev.labstk.lakepile/PileOperation.collection|{}collection[0]
+        abstract fun <get-collection>(): kotlin/String // dev.labstk.lakepile/PileOperation.collection.<get-collection>|<get-collection>(){}[0]
+    abstract val createdAt // dev.labstk.lakepile/PileOperation.createdAt|{}createdAt[0]
+        abstract fun <get-createdAt>(): kotlin.time/Instant // dev.labstk.lakepile/PileOperation.createdAt.<get-createdAt>|<get-createdAt>(){}[0]
+    abstract val id // dev.labstk.lakepile/PileOperation.id|{}id[0]
+        abstract fun <get-id>(): kotlin/String // dev.labstk.lakepile/PileOperation.id.<get-id>|<get-id>(){}[0]
+    abstract val updatedAt // dev.labstk.lakepile/PileOperation.updatedAt|{}updatedAt[0]
+        abstract fun <get-updatedAt>(): kotlin.time/Instant // dev.labstk.lakepile/PileOperation.updatedAt.<get-updatedAt>|<get-updatedAt>(){}[0]
+    abstract val version // dev.labstk.lakepile/PileOperation.version|{}version[0]
+        abstract fun <get-version>(): dev.labstk.lakepile/HybridTimestamp // dev.labstk.lakepile/PileOperation.version.<get-version>|<get-version>(){}[0]
+
+    final class Delete : dev.labstk.lakepile/PileOperation { // dev.labstk.lakepile/PileOperation.Delete|null[0]
+        constructor <init>(kotlin/String, kotlin/String, dev.labstk.lakepile/HybridTimestamp, kotlin.time/Instant, kotlin.time/Instant) // dev.labstk.lakepile/PileOperation.Delete.<init>|<init>(kotlin.String;kotlin.String;dev.labstk.lakepile.HybridTimestamp;kotlin.time.Instant;kotlin.time.Instant){}[0]
+
+        final val collection // dev.labstk.lakepile/PileOperation.Delete.collection|{}collection[0]
+            final fun <get-collection>(): kotlin/String // dev.labstk.lakepile/PileOperation.Delete.collection.<get-collection>|<get-collection>(){}[0]
+        final val createdAt // dev.labstk.lakepile/PileOperation.Delete.createdAt|{}createdAt[0]
+            final fun <get-createdAt>(): kotlin.time/Instant // dev.labstk.lakepile/PileOperation.Delete.createdAt.<get-createdAt>|<get-createdAt>(){}[0]
+        final val id // dev.labstk.lakepile/PileOperation.Delete.id|{}id[0]
+            final fun <get-id>(): kotlin/String // dev.labstk.lakepile/PileOperation.Delete.id.<get-id>|<get-id>(){}[0]
+        final val updatedAt // dev.labstk.lakepile/PileOperation.Delete.updatedAt|{}updatedAt[0]
+            final fun <get-updatedAt>(): kotlin.time/Instant // dev.labstk.lakepile/PileOperation.Delete.updatedAt.<get-updatedAt>|<get-updatedAt>(){}[0]
+        final val version // dev.labstk.lakepile/PileOperation.Delete.version|{}version[0]
+            final fun <get-version>(): dev.labstk.lakepile/HybridTimestamp // dev.labstk.lakepile/PileOperation.Delete.version.<get-version>|<get-version>(){}[0]
+
+        final fun component1(): kotlin/String // dev.labstk.lakepile/PileOperation.Delete.component1|component1(){}[0]
+        final fun component2(): kotlin/String // dev.labstk.lakepile/PileOperation.Delete.component2|component2(){}[0]
+        final fun component3(): dev.labstk.lakepile/HybridTimestamp // dev.labstk.lakepile/PileOperation.Delete.component3|component3(){}[0]
+        final fun component4(): kotlin.time/Instant // dev.labstk.lakepile/PileOperation.Delete.component4|component4(){}[0]
+        final fun component5(): kotlin.time/Instant // dev.labstk.lakepile/PileOperation.Delete.component5|component5(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String = ..., dev.labstk.lakepile/HybridTimestamp = ..., kotlin.time/Instant = ..., kotlin.time/Instant = ...): dev.labstk.lakepile/PileOperation.Delete // dev.labstk.lakepile/PileOperation.Delete.copy|copy(kotlin.String;kotlin.String;dev.labstk.lakepile.HybridTimestamp;kotlin.time.Instant;kotlin.time.Instant){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileOperation.Delete.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileOperation.Delete.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/PileOperation.Delete.toString|toString(){}[0]
+    }
+
+    final class Put : dev.labstk.lakepile/PileOperation { // dev.labstk.lakepile/PileOperation.Put|null[0]
+        constructor <init>(kotlin/String, kotlin/String, dev.labstk.lakepile/HybridTimestamp, kotlin.time/Instant, kotlin.time/Instant, dev.labstk.lakepile/PileValue.Object) // dev.labstk.lakepile/PileOperation.Put.<init>|<init>(kotlin.String;kotlin.String;dev.labstk.lakepile.HybridTimestamp;kotlin.time.Instant;kotlin.time.Instant;dev.labstk.lakepile.PileValue.Object){}[0]
+
+        final val collection // dev.labstk.lakepile/PileOperation.Put.collection|{}collection[0]
+            final fun <get-collection>(): kotlin/String // dev.labstk.lakepile/PileOperation.Put.collection.<get-collection>|<get-collection>(){}[0]
+        final val createdAt // dev.labstk.lakepile/PileOperation.Put.createdAt|{}createdAt[0]
+            final fun <get-createdAt>(): kotlin.time/Instant // dev.labstk.lakepile/PileOperation.Put.createdAt.<get-createdAt>|<get-createdAt>(){}[0]
+        final val data // dev.labstk.lakepile/PileOperation.Put.data|{}data[0]
+            final fun <get-data>(): dev.labstk.lakepile/PileValue.Object // dev.labstk.lakepile/PileOperation.Put.data.<get-data>|<get-data>(){}[0]
+        final val id // dev.labstk.lakepile/PileOperation.Put.id|{}id[0]
+            final fun <get-id>(): kotlin/String // dev.labstk.lakepile/PileOperation.Put.id.<get-id>|<get-id>(){}[0]
+        final val updatedAt // dev.labstk.lakepile/PileOperation.Put.updatedAt|{}updatedAt[0]
+            final fun <get-updatedAt>(): kotlin.time/Instant // dev.labstk.lakepile/PileOperation.Put.updatedAt.<get-updatedAt>|<get-updatedAt>(){}[0]
+        final val version // dev.labstk.lakepile/PileOperation.Put.version|{}version[0]
+            final fun <get-version>(): dev.labstk.lakepile/HybridTimestamp // dev.labstk.lakepile/PileOperation.Put.version.<get-version>|<get-version>(){}[0]
+
+        final fun component1(): kotlin/String // dev.labstk.lakepile/PileOperation.Put.component1|component1(){}[0]
+        final fun component2(): kotlin/String // dev.labstk.lakepile/PileOperation.Put.component2|component2(){}[0]
+        final fun component3(): dev.labstk.lakepile/HybridTimestamp // dev.labstk.lakepile/PileOperation.Put.component3|component3(){}[0]
+        final fun component4(): kotlin.time/Instant // dev.labstk.lakepile/PileOperation.Put.component4|component4(){}[0]
+        final fun component5(): kotlin.time/Instant // dev.labstk.lakepile/PileOperation.Put.component5|component5(){}[0]
+        final fun component6(): dev.labstk.lakepile/PileValue.Object // dev.labstk.lakepile/PileOperation.Put.component6|component6(){}[0]
+        final fun copy(kotlin/String = ..., kotlin/String = ..., dev.labstk.lakepile/HybridTimestamp = ..., kotlin.time/Instant = ..., kotlin.time/Instant = ..., dev.labstk.lakepile/PileValue.Object = ...): dev.labstk.lakepile/PileOperation.Put // dev.labstk.lakepile/PileOperation.Put.copy|copy(kotlin.String;kotlin.String;dev.labstk.lakepile.HybridTimestamp;kotlin.time.Instant;kotlin.time.Instant;dev.labstk.lakepile.PileValue.Object){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileOperation.Put.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileOperation.Put.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/PileOperation.Put.toString|toString(){}[0]
+    }
+}
+
+sealed interface dev.labstk.lakepile/PileValue { // dev.labstk.lakepile/PileValue|null[0]
+    final class Bool : dev.labstk.lakepile/PileValue { // dev.labstk.lakepile/PileValue.Bool|null[0]
+        constructor <init>(kotlin/Boolean) // dev.labstk.lakepile/PileValue.Bool.<init>|<init>(kotlin.Boolean){}[0]
+
+        final val value // dev.labstk.lakepile/PileValue.Bool.value|{}value[0]
+            final fun <get-value>(): kotlin/Boolean // dev.labstk.lakepile/PileValue.Bool.value.<get-value>|<get-value>(){}[0]
+
+        final fun component1(): kotlin/Boolean // dev.labstk.lakepile/PileValue.Bool.component1|component1(){}[0]
+        final fun copy(kotlin/Boolean = ...): dev.labstk.lakepile/PileValue.Bool // dev.labstk.lakepile/PileValue.Bool.copy|copy(kotlin.Boolean){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileValue.Bool.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileValue.Bool.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/PileValue.Bool.toString|toString(){}[0]
+    }
+
+    final class Float : dev.labstk.lakepile/PileValue { // dev.labstk.lakepile/PileValue.Float|null[0]
+        constructor <init>(kotlin/Double) // dev.labstk.lakepile/PileValue.Float.<init>|<init>(kotlin.Double){}[0]
+
+        final val value // dev.labstk.lakepile/PileValue.Float.value|{}value[0]
+            final fun <get-value>(): kotlin/Double // dev.labstk.lakepile/PileValue.Float.value.<get-value>|<get-value>(){}[0]
+
+        final fun component1(): kotlin/Double // dev.labstk.lakepile/PileValue.Float.component1|component1(){}[0]
+        final fun copy(kotlin/Double = ...): dev.labstk.lakepile/PileValue.Float // dev.labstk.lakepile/PileValue.Float.copy|copy(kotlin.Double){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileValue.Float.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileValue.Float.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/PileValue.Float.toString|toString(){}[0]
+    }
+
+    final class Int : dev.labstk.lakepile/PileValue { // dev.labstk.lakepile/PileValue.Int|null[0]
+        constructor <init>(kotlin/Long) // dev.labstk.lakepile/PileValue.Int.<init>|<init>(kotlin.Long){}[0]
+
+        final val value // dev.labstk.lakepile/PileValue.Int.value|{}value[0]
+            final fun <get-value>(): kotlin/Long // dev.labstk.lakepile/PileValue.Int.value.<get-value>|<get-value>(){}[0]
+
+        final fun component1(): kotlin/Long // dev.labstk.lakepile/PileValue.Int.component1|component1(){}[0]
+        final fun copy(kotlin/Long = ...): dev.labstk.lakepile/PileValue.Int // dev.labstk.lakepile/PileValue.Int.copy|copy(kotlin.Long){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileValue.Int.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileValue.Int.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/PileValue.Int.toString|toString(){}[0]
+    }
+
+    final class List : dev.labstk.lakepile/PileValue { // dev.labstk.lakepile/PileValue.List|null[0]
+        constructor <init>(kotlin.collections/List<dev.labstk.lakepile/PileValue>) // dev.labstk.lakepile/PileValue.List.<init>|<init>(kotlin.collections.List<dev.labstk.lakepile.PileValue>){}[0]
+
+        final val items // dev.labstk.lakepile/PileValue.List.items|{}items[0]
+            final fun <get-items>(): kotlin.collections/List<dev.labstk.lakepile/PileValue> // dev.labstk.lakepile/PileValue.List.items.<get-items>|<get-items>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileValue.List.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileValue.List.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/PileValue.List.toString|toString(){}[0]
+    }
+
+    final class Object : dev.labstk.lakepile/PileValue { // dev.labstk.lakepile/PileValue.Object|null[0]
+        constructor <init>(kotlin.collections/Map<kotlin/String, dev.labstk.lakepile/PileValue>) // dev.labstk.lakepile/PileValue.Object.<init>|<init>(kotlin.collections.Map<kotlin.String,dev.labstk.lakepile.PileValue>){}[0]
+
+        final val fields // dev.labstk.lakepile/PileValue.Object.fields|{}fields[0]
+            final fun <get-fields>(): kotlin.collections/Map<kotlin/String, dev.labstk.lakepile/PileValue> // dev.labstk.lakepile/PileValue.Object.fields.<get-fields>|<get-fields>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileValue.Object.equals|equals(kotlin.Any?){}[0]
+        final fun get(kotlin/String): dev.labstk.lakepile/PileValue? // dev.labstk.lakepile/PileValue.Object.get|get(kotlin.String){}[0]
+        final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileValue.Object.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/PileValue.Object.toString|toString(){}[0]
+    }
+
+    final class Text : dev.labstk.lakepile/PileValue { // dev.labstk.lakepile/PileValue.Text|null[0]
+        constructor <init>(kotlin/String) // dev.labstk.lakepile/PileValue.Text.<init>|<init>(kotlin.String){}[0]
+
+        final val value // dev.labstk.lakepile/PileValue.Text.value|{}value[0]
+            final fun <get-value>(): kotlin/String // dev.labstk.lakepile/PileValue.Text.value.<get-value>|<get-value>(){}[0]
+
+        final fun component1(): kotlin/String // dev.labstk.lakepile/PileValue.Text.component1|component1(){}[0]
+        final fun copy(kotlin/String = ...): dev.labstk.lakepile/PileValue.Text // dev.labstk.lakepile/PileValue.Text.copy|copy(kotlin.String){}[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileValue.Text.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileValue.Text.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/PileValue.Text.toString|toString(){}[0]
+    }
+
+    final class Time : dev.labstk.lakepile/PileValue { // dev.labstk.lakepile/PileValue.Time|null[0]
+        constructor <init>(kotlin.time/Instant) // dev.labstk.lakepile/PileValue.Time.<init>|<init>(kotlin.time.Instant){}[0]
+
+        final val value // dev.labstk.lakepile/PileValue.Time.value|{}value[0]
+            final fun <get-value>(): kotlin.time/Instant // dev.labstk.lakepile/PileValue.Time.value.<get-value>|<get-value>(){}[0]
+
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileValue.Time.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileValue.Time.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/PileValue.Time.toString|toString(){}[0]
+    }
+
+    final object Companion { // dev.labstk.lakepile/PileValue.Companion|null[0]
+        final const val MAX_NESTING_DEPTH // dev.labstk.lakepile/PileValue.Companion.MAX_NESTING_DEPTH|{}MAX_NESTING_DEPTH[0]
+            final fun <get-MAX_NESTING_DEPTH>(): kotlin/Int // dev.labstk.lakepile/PileValue.Companion.MAX_NESTING_DEPTH.<get-MAX_NESTING_DEPTH>|<get-MAX_NESTING_DEPTH>(){}[0]
+
+        final fun fromJson(kotlin/ByteArray): dev.labstk.lakepile/PileValue // dev.labstk.lakepile/PileValue.Companion.fromJson|fromJson(kotlin.ByteArray){}[0]
+        final fun fromJson(kotlin/String): dev.labstk.lakepile/PileValue // dev.labstk.lakepile/PileValue.Companion.fromJson|fromJson(kotlin.String){}[0]
+        final fun of(kotlin/Any?): dev.labstk.lakepile/PileValue // dev.labstk.lakepile/PileValue.Companion.of|of(kotlin.Any?){}[0]
+    }
+
+    final object Null : dev.labstk.lakepile/PileValue { // dev.labstk.lakepile/PileValue.Null|null[0]
+        final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileValue.Null.equals|equals(kotlin.Any?){}[0]
+        final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileValue.Null.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/PileValue.Null.toString|toString(){}[0]
+    }
+}
+
+final class dev.labstk.lakepile/CollectionInfo { // dev.labstk.lakepile/CollectionInfo|null[0]
+    constructor <init>(kotlin/String, kotlin/Long) // dev.labstk.lakepile/CollectionInfo.<init>|<init>(kotlin.String;kotlin.Long){}[0]
+
+    final val name // dev.labstk.lakepile/CollectionInfo.name|{}name[0]
+        final fun <get-name>(): kotlin/String // dev.labstk.lakepile/CollectionInfo.name.<get-name>|<get-name>(){}[0]
+    final val records // dev.labstk.lakepile/CollectionInfo.records|{}records[0]
+        final fun <get-records>(): kotlin/Long // dev.labstk.lakepile/CollectionInfo.records.<get-records>|<get-records>(){}[0]
+
+    final fun component1(): kotlin/String // dev.labstk.lakepile/CollectionInfo.component1|component1(){}[0]
+    final fun component2(): kotlin/Long // dev.labstk.lakepile/CollectionInfo.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/Long = ...): dev.labstk.lakepile/CollectionInfo // dev.labstk.lakepile/CollectionInfo.copy|copy(kotlin.String;kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/CollectionInfo.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile/CollectionInfo.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/CollectionInfo.toString|toString(){}[0]
+}
+
+final class dev.labstk.lakepile/CommitInfo { // dev.labstk.lakepile/CommitInfo|null[0]
+    constructor <init>(kotlin/Long, kotlin/Int) // dev.labstk.lakepile/CommitInfo.<init>|<init>(kotlin.Long;kotlin.Int){}[0]
+
+    final val changes // dev.labstk.lakepile/CommitInfo.changes|{}changes[0]
+        final fun <get-changes>(): kotlin/Int // dev.labstk.lakepile/CommitInfo.changes.<get-changes>|<get-changes>(){}[0]
+    final val sequence // dev.labstk.lakepile/CommitInfo.sequence|{}sequence[0]
+        final fun <get-sequence>(): kotlin/Long // dev.labstk.lakepile/CommitInfo.sequence.<get-sequence>|<get-sequence>(){}[0]
+
+    final fun component1(): kotlin/Long // dev.labstk.lakepile/CommitInfo.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // dev.labstk.lakepile/CommitInfo.component2|component2(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/Int = ...): dev.labstk.lakepile/CommitInfo // dev.labstk.lakepile/CommitInfo.copy|copy(kotlin.Long;kotlin.Int){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/CommitInfo.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile/CommitInfo.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/CommitInfo.toString|toString(){}[0]
+}
+
+final class dev.labstk.lakepile/HybridLogicalClock { // dev.labstk.lakepile/HybridLogicalClock|null[0]
+    constructor <init>(kotlin.time/Clock, dev.labstk.lakepile/ReplicaId, dev.labstk.lakepile/HybridTimestamp? = ...) // dev.labstk.lakepile/HybridLogicalClock.<init>|<init>(kotlin.time.Clock;dev.labstk.lakepile.ReplicaId;dev.labstk.lakepile.HybridTimestamp?){}[0]
+
+    final val last // dev.labstk.lakepile/HybridLogicalClock.last|{}last[0]
+        final fun <get-last>(): dev.labstk.lakepile/HybridTimestamp? // dev.labstk.lakepile/HybridLogicalClock.last.<get-last>|<get-last>(){}[0]
+
+    final fun next(): dev.labstk.lakepile/HybridTimestamp // dev.labstk.lakepile/HybridLogicalClock.next|next(){}[0]
+    final fun observe(dev.labstk.lakepile/HybridTimestamp) // dev.labstk.lakepile/HybridLogicalClock.observe|observe(dev.labstk.lakepile.HybridTimestamp){}[0]
+    final fun wallMilliseconds(): kotlin/Long // dev.labstk.lakepile/HybridLogicalClock.wallMilliseconds|wallMilliseconds(){}[0]
+}
+
+final class dev.labstk.lakepile/HybridTimestamp : kotlin/Comparable<dev.labstk.lakepile/HybridTimestamp> { // dev.labstk.lakepile/HybridTimestamp|null[0]
+    constructor <init>(kotlin/Long, kotlin/Int, dev.labstk.lakepile/ReplicaId) // dev.labstk.lakepile/HybridTimestamp.<init>|<init>(kotlin.Long;kotlin.Int;dev.labstk.lakepile.ReplicaId){}[0]
+
+    final val counter // dev.labstk.lakepile/HybridTimestamp.counter|{}counter[0]
+        final fun <get-counter>(): kotlin/Int // dev.labstk.lakepile/HybridTimestamp.counter.<get-counter>|<get-counter>(){}[0]
+    final val milliseconds // dev.labstk.lakepile/HybridTimestamp.milliseconds|{}milliseconds[0]
+        final fun <get-milliseconds>(): kotlin/Long // dev.labstk.lakepile/HybridTimestamp.milliseconds.<get-milliseconds>|<get-milliseconds>(){}[0]
+    final val replica // dev.labstk.lakepile/HybridTimestamp.replica|{}replica[0]
+        final fun <get-replica>(): dev.labstk.lakepile/ReplicaId // dev.labstk.lakepile/HybridTimestamp.replica.<get-replica>|<get-replica>(){}[0]
+
+    final fun compareTo(dev.labstk.lakepile/HybridTimestamp): kotlin/Int // dev.labstk.lakepile/HybridTimestamp.compareTo|compareTo(dev.labstk.lakepile.HybridTimestamp){}[0]
+    final fun component1(): kotlin/Long // dev.labstk.lakepile/HybridTimestamp.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // dev.labstk.lakepile/HybridTimestamp.component2|component2(){}[0]
+    final fun component3(): dev.labstk.lakepile/ReplicaId // dev.labstk.lakepile/HybridTimestamp.component3|component3(){}[0]
+    final fun copy(kotlin/Long = ..., kotlin/Int = ..., dev.labstk.lakepile/ReplicaId = ...): dev.labstk.lakepile/HybridTimestamp // dev.labstk.lakepile/HybridTimestamp.copy|copy(kotlin.Long;kotlin.Int;dev.labstk.lakepile.ReplicaId){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/HybridTimestamp.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile/HybridTimestamp.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/HybridTimestamp.toString|toString(){}[0]
+
+    final object Companion { // dev.labstk.lakepile/HybridTimestamp.Companion|null[0]
+        final fun parse(kotlin/String): dev.labstk.lakepile/HybridTimestamp // dev.labstk.lakepile/HybridTimestamp.Companion.parse|parse(kotlin.String){}[0]
+    }
+}
+
+final class dev.labstk.lakepile/LakeInfo { // dev.labstk.lakepile/LakeInfo|null[0]
+    constructor <init>(kotlin/String, dev.labstk.lakepile/PileLimits) // dev.labstk.lakepile/LakeInfo.<init>|<init>(kotlin.String;dev.labstk.lakepile.PileLimits){}[0]
+
+    final val id // dev.labstk.lakepile/LakeInfo.id|{}id[0]
+        final fun <get-id>(): kotlin/String // dev.labstk.lakepile/LakeInfo.id.<get-id>|<get-id>(){}[0]
+    final val limits // dev.labstk.lakepile/LakeInfo.limits|{}limits[0]
+        final fun <get-limits>(): dev.labstk.lakepile/PileLimits // dev.labstk.lakepile/LakeInfo.limits.<get-limits>|<get-limits>(){}[0]
+
+    final fun component1(): kotlin/String // dev.labstk.lakepile/LakeInfo.component1|component1(){}[0]
+    final fun component2(): dev.labstk.lakepile/PileLimits // dev.labstk.lakepile/LakeInfo.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., dev.labstk.lakepile/PileLimits = ...): dev.labstk.lakepile/LakeInfo // dev.labstk.lakepile/LakeInfo.copy|copy(kotlin.String;dev.labstk.lakepile.PileLimits){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/LakeInfo.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile/LakeInfo.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/LakeInfo.toString|toString(){}[0]
+}
+
+final class dev.labstk.lakepile/PileLimits { // dev.labstk.lakepile/PileLimits|null[0]
+    constructor <init>(kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin.time/Duration = ...) // dev.labstk.lakepile/PileLimits.<init>|<init>(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.time.Duration){}[0]
+
+    final val batchOperations // dev.labstk.lakepile/PileLimits.batchOperations|{}batchOperations[0]
+        final fun <get-batchOperations>(): kotlin/Int // dev.labstk.lakepile/PileLimits.batchOperations.<get-batchOperations>|<get-batchOperations>(){}[0]
+    final val idBytes // dev.labstk.lakepile/PileLimits.idBytes|{}idBytes[0]
+        final fun <get-idBytes>(): kotlin/Int // dev.labstk.lakepile/PileLimits.idBytes.<get-idBytes>|<get-idBytes>(){}[0]
+    final val keyBytes // dev.labstk.lakepile/PileLimits.keyBytes|{}keyBytes[0]
+        final fun <get-keyBytes>(): kotlin/Int // dev.labstk.lakepile/PileLimits.keyBytes.<get-keyBytes>|<get-keyBytes>(){}[0]
+    final val nestingDepth // dev.labstk.lakepile/PileLimits.nestingDepth|{}nestingDepth[0]
+        final fun <get-nestingDepth>(): kotlin/Int // dev.labstk.lakepile/PileLimits.nestingDepth.<get-nestingDepth>|<get-nestingDepth>(){}[0]
+    final val recordBytes // dev.labstk.lakepile/PileLimits.recordBytes|{}recordBytes[0]
+        final fun <get-recordBytes>(): kotlin/Int // dev.labstk.lakepile/PileLimits.recordBytes.<get-recordBytes>|<get-recordBytes>(){}[0]
+    final val versionAhead // dev.labstk.lakepile/PileLimits.versionAhead|{}versionAhead[0]
+        final fun <get-versionAhead>(): kotlin.time/Duration // dev.labstk.lakepile/PileLimits.versionAhead.<get-versionAhead>|<get-versionAhead>(){}[0]
+
+    final fun component1(): kotlin/Int // dev.labstk.lakepile/PileLimits.component1|component1(){}[0]
+    final fun component2(): kotlin/Int // dev.labstk.lakepile/PileLimits.component2|component2(){}[0]
+    final fun component3(): kotlin/Int // dev.labstk.lakepile/PileLimits.component3|component3(){}[0]
+    final fun component4(): kotlin/Int // dev.labstk.lakepile/PileLimits.component4|component4(){}[0]
+    final fun component5(): kotlin/Int // dev.labstk.lakepile/PileLimits.component5|component5(){}[0]
+    final fun component6(): kotlin.time/Duration // dev.labstk.lakepile/PileLimits.component6|component6(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin.time/Duration = ...): dev.labstk.lakepile/PileLimits // dev.labstk.lakepile/PileLimits.copy|copy(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Int;kotlin.time.Duration){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileLimits.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileLimits.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/PileLimits.toString|toString(){}[0]
+
+    final object Companion { // dev.labstk.lakepile/PileLimits.Companion|null[0]
+        final const val MAX_BATCH_OPERATIONS // dev.labstk.lakepile/PileLimits.Companion.MAX_BATCH_OPERATIONS|{}MAX_BATCH_OPERATIONS[0]
+            final fun <get-MAX_BATCH_OPERATIONS>(): kotlin/Int // dev.labstk.lakepile/PileLimits.Companion.MAX_BATCH_OPERATIONS.<get-MAX_BATCH_OPERATIONS>|<get-MAX_BATCH_OPERATIONS>(){}[0]
+        final const val MAX_ID_BYTES // dev.labstk.lakepile/PileLimits.Companion.MAX_ID_BYTES|{}MAX_ID_BYTES[0]
+            final fun <get-MAX_ID_BYTES>(): kotlin/Int // dev.labstk.lakepile/PileLimits.Companion.MAX_ID_BYTES.<get-MAX_ID_BYTES>|<get-MAX_ID_BYTES>(){}[0]
+        final const val MAX_KEY_BYTES // dev.labstk.lakepile/PileLimits.Companion.MAX_KEY_BYTES|{}MAX_KEY_BYTES[0]
+            final fun <get-MAX_KEY_BYTES>(): kotlin/Int // dev.labstk.lakepile/PileLimits.Companion.MAX_KEY_BYTES.<get-MAX_KEY_BYTES>|<get-MAX_KEY_BYTES>(){}[0]
+        final const val MAX_RECORD_BYTES // dev.labstk.lakepile/PileLimits.Companion.MAX_RECORD_BYTES|{}MAX_RECORD_BYTES[0]
+            final fun <get-MAX_RECORD_BYTES>(): kotlin/Int // dev.labstk.lakepile/PileLimits.Companion.MAX_RECORD_BYTES.<get-MAX_RECORD_BYTES>|<get-MAX_RECORD_BYTES>(){}[0]
+
+        final val Default // dev.labstk.lakepile/PileLimits.Companion.Default|{}Default[0]
+            final fun <get-Default>(): dev.labstk.lakepile/PileLimits // dev.labstk.lakepile/PileLimits.Companion.Default.<get-Default>|<get-Default>(){}[0]
+        final val MAX_VERSION_AHEAD // dev.labstk.lakepile/PileLimits.Companion.MAX_VERSION_AHEAD|{}MAX_VERSION_AHEAD[0]
+            final fun <get-MAX_VERSION_AHEAD>(): kotlin.time/Duration // dev.labstk.lakepile/PileLimits.Companion.MAX_VERSION_AHEAD.<get-MAX_VERSION_AHEAD>|<get-MAX_VERSION_AHEAD>(){}[0]
+    }
+}
+
+final class dev.labstk.lakepile/PileObjectBuilder { // dev.labstk.lakepile/PileObjectBuilder|null[0]
+    final fun (kotlin/String).to(kotlin/Any?) // dev.labstk.lakepile/PileObjectBuilder.to|to@kotlin.String(kotlin.Any?){}[0]
+}
+
+final class dev.labstk.lakepile/PileRecord { // dev.labstk.lakepile/PileRecord|null[0]
+    constructor <init>(kotlin/String, dev.labstk.lakepile/PileValue.Object, kotlin.time/Instant, kotlin.time/Instant, dev.labstk.lakepile/HybridTimestamp, kotlin/Boolean = ...) // dev.labstk.lakepile/PileRecord.<init>|<init>(kotlin.String;dev.labstk.lakepile.PileValue.Object;kotlin.time.Instant;kotlin.time.Instant;dev.labstk.lakepile.HybridTimestamp;kotlin.Boolean){}[0]
+
+    final val createdAt // dev.labstk.lakepile/PileRecord.createdAt|{}createdAt[0]
+        final fun <get-createdAt>(): kotlin.time/Instant // dev.labstk.lakepile/PileRecord.createdAt.<get-createdAt>|<get-createdAt>(){}[0]
+    final val data // dev.labstk.lakepile/PileRecord.data|{}data[0]
+        final fun <get-data>(): dev.labstk.lakepile/PileValue.Object // dev.labstk.lakepile/PileRecord.data.<get-data>|<get-data>(){}[0]
+    final val deleted // dev.labstk.lakepile/PileRecord.deleted|{}deleted[0]
+        final fun <get-deleted>(): kotlin/Boolean // dev.labstk.lakepile/PileRecord.deleted.<get-deleted>|<get-deleted>(){}[0]
+    final val id // dev.labstk.lakepile/PileRecord.id|{}id[0]
+        final fun <get-id>(): kotlin/String // dev.labstk.lakepile/PileRecord.id.<get-id>|<get-id>(){}[0]
+    final val updatedAt // dev.labstk.lakepile/PileRecord.updatedAt|{}updatedAt[0]
+        final fun <get-updatedAt>(): kotlin.time/Instant // dev.labstk.lakepile/PileRecord.updatedAt.<get-updatedAt>|<get-updatedAt>(){}[0]
+    final val version // dev.labstk.lakepile/PileRecord.version|{}version[0]
+        final fun <get-version>(): dev.labstk.lakepile/HybridTimestamp // dev.labstk.lakepile/PileRecord.version.<get-version>|<get-version>(){}[0]
+
+    final fun component1(): kotlin/String // dev.labstk.lakepile/PileRecord.component1|component1(){}[0]
+    final fun component2(): dev.labstk.lakepile/PileValue.Object // dev.labstk.lakepile/PileRecord.component2|component2(){}[0]
+    final fun component3(): kotlin.time/Instant // dev.labstk.lakepile/PileRecord.component3|component3(){}[0]
+    final fun component4(): kotlin.time/Instant // dev.labstk.lakepile/PileRecord.component4|component4(){}[0]
+    final fun component5(): dev.labstk.lakepile/HybridTimestamp // dev.labstk.lakepile/PileRecord.component5|component5(){}[0]
+    final fun component6(): kotlin/Boolean // dev.labstk.lakepile/PileRecord.component6|component6(){}[0]
+    final fun copy(kotlin/String = ..., dev.labstk.lakepile/PileValue.Object = ..., kotlin.time/Instant = ..., kotlin.time/Instant = ..., dev.labstk.lakepile/HybridTimestamp = ..., kotlin/Boolean = ...): dev.labstk.lakepile/PileRecord // dev.labstk.lakepile/PileRecord.copy|copy(kotlin.String;dev.labstk.lakepile.PileValue.Object;kotlin.time.Instant;kotlin.time.Instant;dev.labstk.lakepile.HybridTimestamp;kotlin.Boolean){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/PileRecord.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile/PileRecord.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/PileRecord.toString|toString(){}[0]
+
+    final object Companion { // dev.labstk.lakepile/PileRecord.Companion|null[0]
+        final fun fromJson(kotlin/ByteArray): dev.labstk.lakepile/PileRecord // dev.labstk.lakepile/PileRecord.Companion.fromJson|fromJson(kotlin.ByteArray){}[0]
+        final fun fromJson(kotlin/String): dev.labstk.lakepile/PileRecord // dev.labstk.lakepile/PileRecord.Companion.fromJson|fromJson(kotlin.String){}[0]
+    }
+}
+
+final class dev.labstk.lakepile/PileValidator { // dev.labstk.lakepile/PileValidator|null[0]
+    constructor <init>(dev.labstk.lakepile/PileLimits = ...) // dev.labstk.lakepile/PileValidator.<init>|<init>(dev.labstk.lakepile.PileLimits){}[0]
+
+    final val limits // dev.labstk.lakepile/PileValidator.limits|{}limits[0]
+        final fun <get-limits>(): dev.labstk.lakepile/PileLimits // dev.labstk.lakepile/PileValidator.limits.<get-limits>|<get-limits>(){}[0]
+
+    final fun batchSize(kotlin/Int) // dev.labstk.lakepile/PileValidator.batchSize|batchSize(kotlin.Int){}[0]
+    final fun collectionName(kotlin/String) // dev.labstk.lakepile/PileValidator.collectionName|collectionName(kotlin.String){}[0]
+    final fun content(kotlin/String, kotlin/String?, dev.labstk.lakepile/PileValue.Object) // dev.labstk.lakepile/PileValidator.content|content(kotlin.String;kotlin.String?;dev.labstk.lakepile.PileValue.Object){}[0]
+    final fun lakeName(kotlin/String) // dev.labstk.lakepile/PileValidator.lakeName|lakeName(kotlin.String){}[0]
+    final fun operation(dev.labstk.lakepile/PileOperation) // dev.labstk.lakepile/PileValidator.operation|operation(dev.labstk.lakepile.PileOperation){}[0]
+    final fun recordId(kotlin/String) // dev.labstk.lakepile/PileValidator.recordId|recordId(kotlin.String){}[0]
+    final fun systemCollectionName(kotlin/String) // dev.labstk.lakepile/PileValidator.systemCollectionName|systemCollectionName(kotlin.String){}[0]
+}
+
+final class dev.labstk.lakepile/RecordDraft { // dev.labstk.lakepile/RecordDraft|null[0]
+    constructor <init>(kotlin/String, dev.labstk.lakepile/PileValue.Object) // dev.labstk.lakepile/RecordDraft.<init>|<init>(kotlin.String;dev.labstk.lakepile.PileValue.Object){}[0]
+
+    final val data // dev.labstk.lakepile/RecordDraft.data|{}data[0]
+        final fun <get-data>(): dev.labstk.lakepile/PileValue.Object // dev.labstk.lakepile/RecordDraft.data.<get-data>|<get-data>(){}[0]
+    final val id // dev.labstk.lakepile/RecordDraft.id|{}id[0]
+        final fun <get-id>(): kotlin/String // dev.labstk.lakepile/RecordDraft.id.<get-id>|<get-id>(){}[0]
+
+    final fun component1(): kotlin/String // dev.labstk.lakepile/RecordDraft.component1|component1(){}[0]
+    final fun component2(): dev.labstk.lakepile/PileValue.Object // dev.labstk.lakepile/RecordDraft.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., dev.labstk.lakepile/PileValue.Object = ...): dev.labstk.lakepile/RecordDraft // dev.labstk.lakepile/RecordDraft.copy|copy(kotlin.String;dev.labstk.lakepile.PileValue.Object){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/RecordDraft.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile/RecordDraft.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/RecordDraft.toString|toString(){}[0]
+}
+
+final class dev.labstk.lakepile/ReplicaId : kotlin/Comparable<dev.labstk.lakepile/ReplicaId> { // dev.labstk.lakepile/ReplicaId|null[0]
+    constructor <init>(kotlin/Long) // dev.labstk.lakepile/ReplicaId.<init>|<init>(kotlin.Long){}[0]
+
+    final val value // dev.labstk.lakepile/ReplicaId.value|{}value[0]
+        final fun <get-value>(): kotlin/Long // dev.labstk.lakepile/ReplicaId.value.<get-value>|<get-value>(){}[0]
+
+    final fun compareTo(dev.labstk.lakepile/ReplicaId): kotlin/Int // dev.labstk.lakepile/ReplicaId.compareTo|compareTo(dev.labstk.lakepile.ReplicaId){}[0]
+    final fun component1(): kotlin/Long // dev.labstk.lakepile/ReplicaId.component1|component1(){}[0]
+    final fun copy(kotlin/Long = ...): dev.labstk.lakepile/ReplicaId // dev.labstk.lakepile/ReplicaId.copy|copy(kotlin.Long){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/ReplicaId.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile/ReplicaId.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/ReplicaId.toString|toString(){}[0]
+
+    final object Companion { // dev.labstk.lakepile/ReplicaId.Companion|null[0]
+        final fun random(): dev.labstk.lakepile/ReplicaId // dev.labstk.lakepile/ReplicaId.Companion.random|random(){}[0]
+    }
+}
+
+sealed class dev.labstk.lakepile/LakePileException : kotlin/Exception { // dev.labstk.lakepile/LakePileException|null[0]
+    final val code // dev.labstk.lakepile/LakePileException.code|{}code[0]
+        final fun <get-code>(): kotlin/String // dev.labstk.lakepile/LakePileException.code.<get-code>|<get-code>(){}[0]
+    final val hint // dev.labstk.lakepile/LakePileException.hint|{}hint[0]
+        final fun <get-hint>(): kotlin/String? // dev.labstk.lakepile/LakePileException.hint.<get-hint>|<get-hint>(){}[0]
+    final val message // dev.labstk.lakepile/LakePileException.message|{}message[0]
+        final fun <get-message>(): kotlin/String // dev.labstk.lakepile/LakePileException.message.<get-message>|<get-message>(){}[0]
+
+    open fun toString(): kotlin/String // dev.labstk.lakepile/LakePileException.toString|toString(){}[0]
+
+    final class AlreadyExists : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.AlreadyExists|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.AlreadyExists.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class Closed : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.Closed|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.Closed.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class Conflict : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.Conflict|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.Conflict.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class Forbidden : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.Forbidden|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.Forbidden.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class InvalidArgument : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.InvalidArgument|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.InvalidArgument.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class InvalidQuery : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.InvalidQuery|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.InvalidQuery.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class KeyUnavailable : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.KeyUnavailable|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.KeyUnavailable.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class LimitExceeded : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.LimitExceeded|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.LimitExceeded.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class NotFound : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.NotFound|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.NotFound.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class StorageCorrupt : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.StorageCorrupt|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.StorageCorrupt.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class Unauthorized : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.Unauthorized|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.Unauthorized.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class Unavailable : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.Unavailable|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.Unavailable.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+
+    final class WrongKey : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.WrongKey|null[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.WrongKey.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+    }
+}
+
+final object dev.labstk.lakepile/PileValueOrder : kotlin/Comparator<dev.labstk.lakepile/PileValue?> { // dev.labstk.lakepile/PileValueOrder|null[0]
+    final fun compare(dev.labstk.lakepile/PileValue?, dev.labstk.lakepile/PileValue?): kotlin/Int // dev.labstk.lakepile/PileValueOrder.compare|compare(dev.labstk.lakepile.PileValue?;dev.labstk.lakepile.PileValue?){}[0]
+}
+
+final fun (dev.labstk.lakepile/LakePile).dev.labstk.lakepile/admin(): dev.labstk.lakepile/LakePileAdmin // dev.labstk.lakepile/admin|admin@dev.labstk.lakepile.LakePile(){}[0]
+final fun (dev.labstk.lakepile/PileRecord).dev.labstk.lakepile/toJson(kotlin/Boolean = ...): kotlin/String // dev.labstk.lakepile/toJson|toJson@dev.labstk.lakepile.PileRecord(kotlin.Boolean){}[0]
+final fun (dev.labstk.lakepile/PileValue).dev.labstk.lakepile/toJson(kotlin/Boolean = ...): kotlin/String // dev.labstk.lakepile/toJson|toJson@dev.labstk.lakepile.PileValue(kotlin.Boolean){}[0]
+final fun (dev.labstk.lakepile/PileValue).dev.labstk.lakepile/toJsonElement(kotlin/Boolean = ...): kotlinx.serialization.json/JsonElement // dev.labstk.lakepile/toJsonElement|toJsonElement@dev.labstk.lakepile.PileValue(kotlin.Boolean){}[0]
+final fun (kotlinx.serialization.json/JsonElement).dev.labstk.lakepile/toPileValue(): dev.labstk.lakepile/PileValue // dev.labstk.lakepile/toPileValue|toPileValue@kotlinx.serialization.json.JsonElement(){}[0]
+final fun dev.labstk.lakepile/compareByCodePoint(kotlin/String, kotlin/String): kotlin/Int // dev.labstk.lakepile/compareByCodePoint|compareByCodePoint(kotlin.String;kotlin.String){}[0]
+final fun dev.labstk.lakepile/pileListOf(kotlin/Array<out kotlin/Any?>...): dev.labstk.lakepile/PileValue.List // dev.labstk.lakepile/pileListOf|pileListOf(kotlin.Array<out|kotlin.Any?>...){}[0]
+final fun dev.labstk.lakepile/pileObject(kotlin/Function1<dev.labstk.lakepile/PileObjectBuilder, kotlin/Unit>): dev.labstk.lakepile/PileValue.Object // dev.labstk.lakepile/pileObject|pileObject(kotlin.Function1<dev.labstk.lakepile.PileObjectBuilder,kotlin.Unit>){}[0]

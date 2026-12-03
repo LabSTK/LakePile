@@ -6,3 +6,22 @@
 // - Show declarations: true
 
 // Library unique name: <dev.labstk.lakepile:lakepile>
+final class dev.labstk.lakepile/LakeConfig { // dev.labstk.lakepile/LakeConfig|null[0]
+    final var clock // dev.labstk.lakepile/LakeConfig.clock|{}clock[0]
+        final fun <get-clock>(): kotlin.time/Clock // dev.labstk.lakepile/LakeConfig.clock.<get-clock>|<get-clock>(){}[0]
+        final fun <set-clock>(kotlin.time/Clock) // dev.labstk.lakepile/LakeConfig.clock.<set-clock>|<set-clock>(kotlin.time.Clock){}[0]
+    final var dispatcher // dev.labstk.lakepile/LakeConfig.dispatcher|{}dispatcher[0]
+        final fun <get-dispatcher>(): kotlinx.coroutines/CoroutineDispatcher // dev.labstk.lakepile/LakeConfig.dispatcher.<get-dispatcher>|<get-dispatcher>(){}[0]
+        final fun <set-dispatcher>(kotlinx.coroutines/CoroutineDispatcher) // dev.labstk.lakepile/LakeConfig.dispatcher.<set-dispatcher>|<set-dispatcher>(kotlinx.coroutines.CoroutineDispatcher){}[0]
+    final var idGenerator // dev.labstk.lakepile/LakeConfig.idGenerator|{}idGenerator[0]
+        final fun <get-idGenerator>(): dev.labstk.lakepile/IdGenerator? // dev.labstk.lakepile/LakeConfig.idGenerator.<get-idGenerator>|<get-idGenerator>(){}[0]
+        final fun <set-idGenerator>(dev.labstk.lakepile/IdGenerator?) // dev.labstk.lakepile/LakeConfig.idGenerator.<set-idGenerator>|<set-idGenerator>(dev.labstk.lakepile.IdGenerator?){}[0]
+    final var limits // dev.labstk.lakepile/LakeConfig.limits|{}limits[0]
+        final fun <get-limits>(): dev.labstk.lakepile/PileLimits // dev.labstk.lakepile/LakeConfig.limits.<get-limits>|<get-limits>(){}[0]
+        final fun <set-limits>(dev.labstk.lakepile/PileLimits) // dev.labstk.lakepile/LakeConfig.limits.<set-limits>|<set-limits>(dev.labstk.lakepile.PileLimits){}[0]
+    final var replicaId // dev.labstk.lakepile/LakeConfig.replicaId|{}replicaId[0]
+        final fun <get-replicaId>(): dev.labstk.lakepile/ReplicaId? // dev.labstk.lakepile/LakeConfig.replicaId.<get-replicaId>|<get-replicaId>(){}[0]
+        final fun <set-replicaId>(dev.labstk.lakepile/ReplicaId?) // dev.labstk.lakepile/LakeConfig.replicaId.<set-replicaId>|<set-replicaId>(dev.labstk.lakepile.ReplicaId?){}[0]
+}
+
+final fun (dev.labstk.lakepile/LakePile.Companion).dev.labstk.lakepile/inMemory(kotlin/Function1<dev.labstk.lakepile/LakeConfig, kotlin/Unit> = ...): dev.labstk.lakepile/LakePile // dev.labstk.lakepile/inMemory|inMemory@dev.labstk.lakepile.LakePile.Companion(kotlin.Function1<dev.labstk.lakepile.LakeConfig,kotlin.Unit>){}[0]

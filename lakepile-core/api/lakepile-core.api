@@ -1,0 +1,488 @@
+public abstract interface class dev/labstk/lakepile/BatchCollection {
+	public abstract fun add (Ldev/labstk/lakepile/PileValue$Object;)Ljava/lang/String;
+	public abstract fun delete (Ljava/lang/String;)V
+	public abstract fun insert (Ldev/labstk/lakepile/RecordDraft;)V
+	public abstract fun patch (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;)V
+	public abstract fun put (Ldev/labstk/lakepile/RecordDraft;)V
+}
+
+public abstract interface class dev/labstk/lakepile/BatchScope {
+	public abstract fun collection (Ljava/lang/String;)Ldev/labstk/lakepile/BatchCollection;
+}
+
+public final class dev/labstk/lakepile/CollectionInfo {
+	public fun <init> (Ljava/lang/String;J)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()J
+	public final fun copy (Ljava/lang/String;J)Ldev/labstk/lakepile/CollectionInfo;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/CollectionInfo;Ljava/lang/String;JILjava/lang/Object;)Ldev/labstk/lakepile/CollectionInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public final fun getRecords ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/CommitInfo {
+	public fun <init> (JI)V
+	public final fun component1 ()J
+	public final fun component2 ()I
+	public final fun copy (JI)Ldev/labstk/lakepile/CommitInfo;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/CommitInfo;JIILjava/lang/Object;)Ldev/labstk/lakepile/CommitInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getChanges ()I
+	public final fun getSequence ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface annotation class dev/labstk/lakepile/ExperimentalLakePileApi : java/lang/annotation/Annotation {
+}
+
+public final class dev/labstk/lakepile/HybridLogicalClock {
+	public fun <init> (Lkotlin/time/Clock;Ldev/labstk/lakepile/ReplicaId;Ldev/labstk/lakepile/HybridTimestamp;)V
+	public synthetic fun <init> (Lkotlin/time/Clock;Ldev/labstk/lakepile/ReplicaId;Ldev/labstk/lakepile/HybridTimestamp;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getLast ()Ldev/labstk/lakepile/HybridTimestamp;
+	public final fun next ()Ldev/labstk/lakepile/HybridTimestamp;
+	public final fun observe (Ldev/labstk/lakepile/HybridTimestamp;)V
+	public final fun wallMilliseconds ()J
+}
+
+public final class dev/labstk/lakepile/HybridTimestamp : java/lang/Comparable {
+	public static final field Companion Ldev/labstk/lakepile/HybridTimestamp$Companion;
+	public fun <init> (JILdev/labstk/lakepile/ReplicaId;)V
+	public fun compareTo (Ldev/labstk/lakepile/HybridTimestamp;)I
+	public synthetic fun compareTo (Ljava/lang/Object;)I
+	public final fun component1 ()J
+	public final fun component2 ()I
+	public final fun component3 ()Ldev/labstk/lakepile/ReplicaId;
+	public final fun copy (JILdev/labstk/lakepile/ReplicaId;)Ldev/labstk/lakepile/HybridTimestamp;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/HybridTimestamp;JILdev/labstk/lakepile/ReplicaId;ILjava/lang/Object;)Ldev/labstk/lakepile/HybridTimestamp;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCounter ()I
+	public final fun getMilliseconds ()J
+	public final fun getReplica ()Ldev/labstk/lakepile/ReplicaId;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/HybridTimestamp$Companion {
+	public final fun parse (Ljava/lang/String;)Ldev/labstk/lakepile/HybridTimestamp;
+}
+
+public abstract interface class dev/labstk/lakepile/IdGenerator {
+	public static final field Companion Ldev/labstk/lakepile/IdGenerator$Companion;
+	public abstract fun nextId ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/IdGenerator$Companion {
+	public final fun counting (Ljava/lang/String;)Ldev/labstk/lakepile/IdGenerator;
+	public static synthetic fun counting$default (Ldev/labstk/lakepile/IdGenerator$Companion;Ljava/lang/String;ILjava/lang/Object;)Ldev/labstk/lakepile/IdGenerator;
+	public final fun uuidVersion7 (Lkotlin/time/Clock;)Ldev/labstk/lakepile/IdGenerator;
+	public static synthetic fun uuidVersion7$default (Ldev/labstk/lakepile/IdGenerator$Companion;Lkotlin/time/Clock;ILjava/lang/Object;)Ldev/labstk/lakepile/IdGenerator;
+}
+
+public abstract interface annotation class dev/labstk/lakepile/InternalLakePileApi : java/lang/annotation/Annotation {
+}
+
+public final class dev/labstk/lakepile/LakeInfo {
+	public fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileLimits;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ldev/labstk/lakepile/PileLimits;
+	public final fun copy (Ljava/lang/String;Ldev/labstk/lakepile/PileLimits;)Ldev/labstk/lakepile/LakeInfo;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/LakeInfo;Ljava/lang/String;Ldev/labstk/lakepile/PileLimits;ILjava/lang/Object;)Ldev/labstk/lakepile/LakeInfo;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getLimits ()Ldev/labstk/lakepile/PileLimits;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/labstk/lakepile/LakePile : java/lang/AutoCloseable {
+	public static final field Companion Ldev/labstk/lakepile/LakePile$Companion;
+	public abstract fun batch (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun close ()V
+	public abstract fun collection (Ljava/lang/String;)Ldev/labstk/lakepile/PileCollection;
+	public abstract fun collections (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun dropCollection (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/labstk/lakepile/LakePile$Companion {
+}
+
+public abstract interface class dev/labstk/lakepile/LakePileAdmin {
+	public abstract fun apply (Ljava/util/List;ZLkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun apply$default (Ldev/labstk/lakepile/LakePileAdmin;Ljava/util/List;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public final class dev/labstk/lakepile/LakePileAdmin$DefaultImpls {
+	public static synthetic fun apply$default (Ldev/labstk/lakepile/LakePileAdmin;Ljava/util/List;ZLkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+}
+
+public abstract class dev/labstk/lakepile/LakePileException : java/lang/Exception {
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCode ()Ljava/lang/String;
+	public final fun getHint ()Ljava/lang/String;
+	public final fun getMessage ()Ljava/lang/String;
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/LakePileException$AlreadyExists : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$Closed : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$Conflict : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$Forbidden : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$InvalidArgument : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$InvalidQuery : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$KeyUnavailable : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$LimitExceeded : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$NotFound : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$StorageCorrupt : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$Unauthorized : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$Unavailable : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileException$WrongKey : dev/labstk/lakepile/LakePileException {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+}
+
+public final class dev/labstk/lakepile/LakePileKt {
+	public static final fun admin (Ldev/labstk/lakepile/LakePile;)Ldev/labstk/lakepile/LakePileAdmin;
+}
+
+public abstract interface class dev/labstk/lakepile/PileCollection {
+	public abstract fun add (Ldev/labstk/lakepile/PileValue$Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun get (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun getName ()Ljava/lang/String;
+	public abstract fun insert (Ldev/labstk/lakepile/RecordDraft;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun patch (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun put (Ldev/labstk/lakepile/RecordDraft;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun putAll (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/labstk/lakepile/PileLimits {
+	public static final field Companion Ldev/labstk/lakepile/PileLimits$Companion;
+	public static final field MAX_BATCH_OPERATIONS I
+	public static final field MAX_ID_BYTES I
+	public static final field MAX_KEY_BYTES I
+	public static final field MAX_RECORD_BYTES I
+	public fun <init> ()V
+	public synthetic fun <init> (IIIIIJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IIIIIJLkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6-UwyO8pc ()J
+	public final fun copy-17CK4j0 (IIIIIJ)Ldev/labstk/lakepile/PileLimits;
+	public static synthetic fun copy-17CK4j0$default (Ldev/labstk/lakepile/PileLimits;IIIIIJILjava/lang/Object;)Ldev/labstk/lakepile/PileLimits;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getBatchOperations ()I
+	public final fun getIdBytes ()I
+	public final fun getKeyBytes ()I
+	public final fun getNestingDepth ()I
+	public final fun getRecordBytes ()I
+	public final fun getVersionAhead-UwyO8pc ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileLimits$Companion {
+	public final fun getDefault ()Ldev/labstk/lakepile/PileLimits;
+	public final fun getMAX_VERSION_AHEAD-UwyO8pc ()J
+}
+
+public final class dev/labstk/lakepile/PileObjectBuilder {
+	public final fun to (Ljava/lang/String;Ljava/lang/Object;)V
+}
+
+public abstract interface class dev/labstk/lakepile/PileOperation {
+	public abstract fun getCollection ()Ljava/lang/String;
+	public abstract fun getCreatedAt ()Lkotlin/time/Instant;
+	public abstract fun getId ()Ljava/lang/String;
+	public abstract fun getUpdatedAt ()Lkotlin/time/Instant;
+	public abstract fun getVersion ()Ldev/labstk/lakepile/HybridTimestamp;
+}
+
+public final class dev/labstk/lakepile/PileOperation$Delete : dev/labstk/lakepile/PileOperation {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/labstk/lakepile/HybridTimestamp;Lkotlin/time/Instant;Lkotlin/time/Instant;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ldev/labstk/lakepile/HybridTimestamp;
+	public final fun component4 ()Lkotlin/time/Instant;
+	public final fun component5 ()Lkotlin/time/Instant;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ldev/labstk/lakepile/HybridTimestamp;Lkotlin/time/Instant;Lkotlin/time/Instant;)Ldev/labstk/lakepile/PileOperation$Delete;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/PileOperation$Delete;Ljava/lang/String;Ljava/lang/String;Ldev/labstk/lakepile/HybridTimestamp;Lkotlin/time/Instant;Lkotlin/time/Instant;ILjava/lang/Object;)Ldev/labstk/lakepile/PileOperation$Delete;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getCollection ()Ljava/lang/String;
+	public fun getCreatedAt ()Lkotlin/time/Instant;
+	public fun getId ()Ljava/lang/String;
+	public fun getUpdatedAt ()Lkotlin/time/Instant;
+	public fun getVersion ()Ldev/labstk/lakepile/HybridTimestamp;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileOperation$Put : dev/labstk/lakepile/PileOperation {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ldev/labstk/lakepile/HybridTimestamp;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/PileValue$Object;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/String;
+	public final fun component3 ()Ldev/labstk/lakepile/HybridTimestamp;
+	public final fun component4 ()Lkotlin/time/Instant;
+	public final fun component5 ()Lkotlin/time/Instant;
+	public final fun component6 ()Ldev/labstk/lakepile/PileValue$Object;
+	public final fun copy (Ljava/lang/String;Ljava/lang/String;Ldev/labstk/lakepile/HybridTimestamp;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/PileValue$Object;)Ldev/labstk/lakepile/PileOperation$Put;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/PileOperation$Put;Ljava/lang/String;Ljava/lang/String;Ldev/labstk/lakepile/HybridTimestamp;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/PileValue$Object;ILjava/lang/Object;)Ldev/labstk/lakepile/PileOperation$Put;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun getCollection ()Ljava/lang/String;
+	public fun getCreatedAt ()Lkotlin/time/Instant;
+	public final fun getData ()Ldev/labstk/lakepile/PileValue$Object;
+	public fun getId ()Ljava/lang/String;
+	public fun getUpdatedAt ()Lkotlin/time/Instant;
+	public fun getVersion ()Ldev/labstk/lakepile/HybridTimestamp;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileRecord {
+	public static final field Companion Ldev/labstk/lakepile/PileRecord$Companion;
+	public fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ldev/labstk/lakepile/PileValue$Object;
+	public final fun component3 ()Lkotlin/time/Instant;
+	public final fun component4 ()Lkotlin/time/Instant;
+	public final fun component5 ()Ldev/labstk/lakepile/HybridTimestamp;
+	public final fun component6 ()Z
+	public final fun copy (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;Z)Ldev/labstk/lakepile/PileRecord;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/PileRecord;Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;ZILjava/lang/Object;)Ldev/labstk/lakepile/PileRecord;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCreatedAt ()Lkotlin/time/Instant;
+	public final fun getData ()Ldev/labstk/lakepile/PileValue$Object;
+	public final fun getDeleted ()Z
+	public final fun getId ()Ljava/lang/String;
+	public final fun getUpdatedAt ()Lkotlin/time/Instant;
+	public final fun getVersion ()Ldev/labstk/lakepile/HybridTimestamp;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileRecord$Companion {
+	public final fun fromJson (Ljava/lang/String;)Ldev/labstk/lakepile/PileRecord;
+	public final fun fromJson ([B)Ldev/labstk/lakepile/PileRecord;
+}
+
+public final class dev/labstk/lakepile/PileRecordKt {
+	public static final fun toJson (Ldev/labstk/lakepile/PileRecord;Z)Ljava/lang/String;
+	public static synthetic fun toJson$default (Ldev/labstk/lakepile/PileRecord;ZILjava/lang/Object;)Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileValidator {
+	public fun <init> ()V
+	public fun <init> (Ldev/labstk/lakepile/PileLimits;)V
+	public synthetic fun <init> (Ldev/labstk/lakepile/PileLimits;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun batchSize (I)V
+	public final fun collectionName (Ljava/lang/String;)V
+	public final fun content (Ljava/lang/String;Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;)V
+	public final fun getLimits ()Ldev/labstk/lakepile/PileLimits;
+	public final fun lakeName (Ljava/lang/String;)V
+	public final fun operation (Ldev/labstk/lakepile/PileOperation;)V
+	public final fun recordId (Ljava/lang/String;)V
+	public final fun systemCollectionName (Ljava/lang/String;)V
+}
+
+public abstract interface class dev/labstk/lakepile/PileValue {
+	public static final field Companion Ldev/labstk/lakepile/PileValue$Companion;
+	public static final field MAX_NESTING_DEPTH I
+}
+
+public final class dev/labstk/lakepile/PileValue$Bool : dev/labstk/lakepile/PileValue {
+	public fun <init> (Z)V
+	public final fun component1 ()Z
+	public final fun copy (Z)Ldev/labstk/lakepile/PileValue$Bool;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/PileValue$Bool;ZILjava/lang/Object;)Ldev/labstk/lakepile/PileValue$Bool;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileValue$Companion {
+	public static final field MAX_NESTING_DEPTH I
+	public final fun fromJson (Ljava/lang/String;)Ldev/labstk/lakepile/PileValue;
+	public final fun fromJson ([B)Ldev/labstk/lakepile/PileValue;
+	public final fun of (Ljava/lang/Object;)Ldev/labstk/lakepile/PileValue;
+}
+
+public final class dev/labstk/lakepile/PileValue$Float : dev/labstk/lakepile/PileValue {
+	public fun <init> (D)V
+	public final fun component1 ()D
+	public final fun copy (D)Ldev/labstk/lakepile/PileValue$Float;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/PileValue$Float;DILjava/lang/Object;)Ldev/labstk/lakepile/PileValue$Float;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()D
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileValue$Int : dev/labstk/lakepile/PileValue {
+	public fun <init> (J)V
+	public final fun component1 ()J
+	public final fun copy (J)Ldev/labstk/lakepile/PileValue$Int;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/PileValue$Int;JILjava/lang/Object;)Ldev/labstk/lakepile/PileValue$Int;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileValue$List : dev/labstk/lakepile/PileValue {
+	public fun <init> (Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getItems ()Ljava/util/List;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileValue$Null : dev/labstk/lakepile/PileValue {
+	public static final field INSTANCE Ldev/labstk/lakepile/PileValue$Null;
+	public fun equals (Ljava/lang/Object;)Z
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileValue$Object : dev/labstk/lakepile/PileValue {
+	public fun <init> (Ljava/util/Map;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun get (Ljava/lang/String;)Ldev/labstk/lakepile/PileValue;
+	public final fun getFields ()Ljava/util/Map;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileValue$Text : dev/labstk/lakepile/PileValue {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Ldev/labstk/lakepile/PileValue$Text;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/PileValue$Text;Ljava/lang/String;ILjava/lang/Object;)Ldev/labstk/lakepile/PileValue$Text;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PileValue$Time : dev/labstk/lakepile/PileValue {
+	public fun <init> (Lkotlin/time/Instant;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Lkotlin/time/Instant;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface annotation class dev/labstk/lakepile/PileValueDsl : java/lang/annotation/Annotation {
+}
+
+public final class dev/labstk/lakepile/PileValueJsonKt {
+	public static final fun toJson (Ldev/labstk/lakepile/PileValue;Z)Ljava/lang/String;
+	public static synthetic fun toJson$default (Ldev/labstk/lakepile/PileValue;ZILjava/lang/Object;)Ljava/lang/String;
+	public static final fun toJsonElement (Ldev/labstk/lakepile/PileValue;Z)Lkotlinx/serialization/json/JsonElement;
+	public static synthetic fun toJsonElement$default (Ldev/labstk/lakepile/PileValue;ZILjava/lang/Object;)Lkotlinx/serialization/json/JsonElement;
+	public static final fun toPileValue (Lkotlinx/serialization/json/JsonElement;)Ldev/labstk/lakepile/PileValue;
+}
+
+public final class dev/labstk/lakepile/PileValueKt {
+	public static final fun pileListOf ([Ljava/lang/Object;)Ldev/labstk/lakepile/PileValue$List;
+	public static final fun pileObject (Lkotlin/jvm/functions/Function1;)Ldev/labstk/lakepile/PileValue$Object;
+}
+
+public final class dev/labstk/lakepile/PileValueOrder : java/util/Comparator {
+	public static final field INSTANCE Ldev/labstk/lakepile/PileValueOrder;
+	public fun compare (Ldev/labstk/lakepile/PileValue;Ldev/labstk/lakepile/PileValue;)I
+	public synthetic fun compare (Ljava/lang/Object;Ljava/lang/Object;)I
+}
+
+public final class dev/labstk/lakepile/PileValueOrderKt {
+	public static final fun compareByCodePoint (Ljava/lang/String;Ljava/lang/String;)I
+}
+
+public final class dev/labstk/lakepile/RecordDraft {
+	public fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ldev/labstk/lakepile/PileValue$Object;
+	public final fun copy (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;)Ldev/labstk/lakepile/RecordDraft;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/RecordDraft;Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;ILjava/lang/Object;)Ldev/labstk/lakepile/RecordDraft;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getData ()Ldev/labstk/lakepile/PileValue$Object;
+	public final fun getId ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/ReplicaId : java/lang/Comparable {
+	public static final field Companion Ldev/labstk/lakepile/ReplicaId$Companion;
+	public fun <init> (J)V
+	public fun compareTo (Ldev/labstk/lakepile/ReplicaId;)I
+	public synthetic fun compareTo (Ljava/lang/Object;)I
+	public final fun component1 ()J
+	public final fun copy (J)Ldev/labstk/lakepile/ReplicaId;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/ReplicaId;JILjava/lang/Object;)Ldev/labstk/lakepile/ReplicaId;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/ReplicaId$Companion {
+	public final fun random ()Ldev/labstk/lakepile/ReplicaId;
+}
+

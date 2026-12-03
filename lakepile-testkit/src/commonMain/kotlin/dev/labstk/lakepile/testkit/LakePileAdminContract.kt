@@ -1,0 +1,250 @@
+package dev.labstk.lakepile.testkit
+
+import dev.labstk.lakepile.CollectionInfo
+import dev.labstk.lakepile.ExperimentalLakePileApi
+import dev.labstk.lakepile.HybridTimestamp
+import dev.labstk.lakepile.LakePile
+import dev.labstk.lakepile.LakePileException
+import dev.labstk.lakepile.PileLimits
+import dev.labstk.lakepile.PileOperation
+import dev.labstk.lakepile.PileValue
+import dev.labstk.lakepile.RecordDraft
+import dev.labstk.lakepile.ReplicaId
+import dev.labstk.lakepile.admin
+import dev.labstk.lakepile.pileObject
+import kotlinx.coroutines.test.TestResult
+import kotlinx.coroutines.test.TestScope
+import kotlin.random.Random
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
+import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
+
+/**
+ * What `LakePileAdmin.apply` does on every lake that has a maintenance side: changes that arrive
+ * with their version, from an import or from another copy of the lake.
+ */
+@OptIn(ExperimentalLakePileApi::class)
+public abstract class LakePileAdminContract {
+    /** Opens an empty lake built from [setup]. */
+    protected abstract fun openLake(setup: LakeSetup): LakePile
+
+    private fun withLake(
+        limits: PileLimits = PileLimits.Default,
+        test: suspend TestScope.(LakeUnderTest) -> Unit,
+    ): TestResult = lakeTest(::openLake, limits, test)
+
+    private val elsewhere = ReplicaId(7)
+    private val old = pileObject { "state" to "old" }
+    private val new = pileObject { "state" to "new" }
+
+    private fun LakeUnderTest.stamp(
+        ahead: kotlin.time.Duration = 0.seconds,
+        counter: Int = 0,
+    ): HybridTimestamp = HybridTimestamp((clock.time + ahead).toEpochMilliseconds(), counter, elsewhere)
+
+    private fun put(
+        id: String,
+        version: HybridTimestamp,
+        data: PileValue.Object,
+        collection: String = "events",
+    ): PileOperation.Put {
+        val time = Instant.fromEpochMilliseconds(version.milliseconds)
+        return PileOperation.Put(collection, id, version, time, time, data)
+    }
+
+    private fun delete(
+        id: String,
+        version: HybridTimestamp,
+    ): PileOperation.Delete {
+        val time = Instant.fromEpochMilliseconds(version.milliseconds)
+        return PileOperation.Delete("events", id, version, time, time)
+    }
+
+    @Test
+    public fun applyStoresARecordWithTheVersionAndTimesItCarries(): TestResult =
+        withLake { under ->
+            val version = under.stamp((-1).minutes)
+            val created = Instant.parse("2025-06-01T00:00:00Z")
+            val updated = Instant.parse("2025-06-02T00:00:00Z")
+
+            val commit = under.lake.admin().apply(listOf(PileOperation.Put("events", "one", version, created, updated, new)))
+
+            val stored = under.lake.collection("events").get("one")
+            assertEquals(1, commit.changes)
+            assertEquals(new, stored?.data)
+            assertEquals(version, stored?.version)
+            assertEquals(created, stored?.createdAt)
+            assertEquals(updated, stored?.updatedAt)
+        }
+
+    @Test
+    public fun ofTwoVersionsOfARecordTheLargerOneStaysInWhateverOrderTheyArrive(): TestResult =
+        withLake { under ->
+            val older = put("one", under.stamp((-2).minutes), old)
+            val newer = put("one", under.stamp((-1).minutes), new)
+            val admin = under.lake.admin()
+
+            admin.apply(listOf(newer))
+            val commit = admin.apply(listOf(older))
+
+            assertEquals(0, commit.changes)
+            assertEquals(
+                new,
+                under.lake
+                    .collection("events")
+                    .get("one")
+                    ?.data,
+            )
+            assertEquals(0, admin.apply(listOf(newer, older, newer)).changes, "the same changes again change nothing")
+        }
+
+    @Test
+    public fun aDeletionKeepsAnOlderVersionFromComingBack(): TestResult =
+        withLake { under ->
+            val admin = under.lake.admin()
+            admin.apply(listOf(delete("one", under.stamp((-1).minutes))))
+
+            admin.apply(listOf(put("one", under.stamp((-2).minutes), old)))
+
+            assertNull(under.lake.collection("events").get("one"))
+            assertEquals(listOf(CollectionInfo("events", 0)), under.lake.collections())
+            admin.apply(listOf(put("one", under.stamp(), new)))
+            assertEquals(
+                new,
+                under.lake
+                    .collection("events")
+                    .get("one")
+                    ?.data,
+            )
+        }
+
+    @Test
+    public fun aLocalWriteAfterApplyHasALargerVersionThanWhatWasApplied(): TestResult =
+        withLake { under ->
+            val ahead = under.stamp(4.minutes, counter = 9)
+            under.lake.admin().apply(listOf(put("one", ahead, old)))
+
+            val written = under.lake.collection("events").put(RecordDraft("one", new))
+
+            assertTrue(written.version > ahead, "the local write must win over what it replaced")
+            assertEquals(
+                new,
+                under.lake
+                    .collection("events")
+                    .get("one")
+                    ?.data,
+            )
+        }
+
+    @Test
+    public fun aVersionTooFarAheadOfTheClockIsRefusedAndNothingIsApplied(): TestResult =
+        withLake { under ->
+            val fine = put("fine", under.stamp(5.minutes), new)
+            val tooFar = put("too-far", under.stamp(5.minutes + 1.seconds), new)
+
+            val failure = assertFailsWith<LakePileException.InvalidArgument> { under.lake.admin().apply(listOf(fine, tooFar)) }
+
+            assertEquals("invalid_argument", failure.code)
+            assertTrue("'too-far'" in failure.message, "the message names the record: ${failure.message}")
+            assertNull(under.lake.collection("events").get("fine"))
+            assertEquals(
+                1,
+                under.lake
+                    .admin()
+                    .apply(listOf(fine))
+                    .changes,
+            )
+        }
+
+    @Test
+    public fun aVersionFromTheFutureIsAcceptedOnlyWhenAskedFor(): TestResult =
+        withLake { under ->
+            val farAhead = put("one", under.stamp(600.minutes), new)
+
+            val commit = under.lake.admin().apply(listOf(farAhead), acceptVersionsFromTheFuture = true)
+
+            assertEquals(1, commit.changes)
+            assertEquals(
+                new,
+                under.lake
+                    .collection("events")
+                    .get("one")
+                    ?.data,
+            )
+        }
+
+    @Test
+    public fun theLakesClockNeverMovesFurtherAheadThanTheBoundThroughApply(): TestResult =
+        withLake { under ->
+            checkProperty(seed = 7, arb = PileArbs.seed(), iterations = 100) { seed ->
+                val random = Random(seed)
+                val ahead = random.nextLong(-600_000, 1_200_000)
+                val version = HybridTimestamp(under.clock.time.toEpochMilliseconds() + ahead, random.nextInt(0, 65_536), elsewhere)
+                runCatching { under.lake.admin().apply(listOf(put("record${random.nextInt(3)}", version, new))) }
+
+                val written = under.lake.collection("events").put(RecordDraft("local", old))
+
+                val bound = under.clock.time.toEpochMilliseconds() + 5.minutes.inWholeMilliseconds
+                assertTrue(
+                    written.version.milliseconds <= bound + 1,
+                    "a write after applying a version $ahead ms ahead is stamped ${written.version.milliseconds - bound} ms past the bound",
+                )
+                under.clock.advance(random.nextLong(0, 2000).milliseconds)
+            }
+        }
+
+    @Test
+    public fun whatIsAppliedPassesTheSameChecksAsEveryOtherWrite(): TestResult =
+        withLake(PileLimits(recordBytes = 64, batchOperations = 2)) { under ->
+            val admin = under.lake.admin()
+            val version = under.stamp()
+            val large = pileObject { "text" to "a".repeat(100) }
+
+            assertFailsWith<LakePileException.InvalidArgument> { admin.apply(listOf(put("one", version, new, collection = "_cache"))) }
+            assertFailsWith<LakePileException.InvalidArgument> { admin.apply(listOf(put("one", version, new, collection = "a/b"))) }
+            assertFailsWith<LakePileException.InvalidArgument> { admin.apply(listOf(put("", version, new))) }
+            assertFailsWith<LakePileException.LimitExceeded> { admin.apply(listOf(put("one", version, large))) }
+            assertFailsWith<LakePileException.LimitExceeded> { admin.apply(List(3) { put("record$it", version, new) }) }
+
+            assertEquals(emptyList(), under.lake.collections())
+        }
+
+    @Test
+    public fun anySetOfChangesEndsInTheSameStateInWhateverOrderAndHoweverOftenItIsApplied(): TestResult =
+        withLake { under ->
+            under.clock.time = Instant.fromEpochMilliseconds(1_700_000_000_000L)
+            var round = 0
+            checkProperty(seed = 11, arb = PileArbs.operations(), iterations = 60) { operations ->
+                round++
+                val random = Random(round)
+                val first = operations.map { it.inRound(round, "a") }
+                val second = (operations + operations.shuffled(random).take(5)).shuffled(random).map { it.inRound(round, "b") }
+
+                under.lake.admin().apply(first)
+                for (operation in second) under.lake.admin().apply(listOf(operation))
+
+                for (collection in listOf("collection0", "collection1")) {
+                    for (record in 0 until 4) {
+                        val a = under.lake.collection("$collection-$round-a").get("record$record")
+                        val b = under.lake.collection("$collection-$round-b").get("record$record")
+                        assertEquals(a, b, "record$record of $collection after ${operations.size} changes")
+                    }
+                }
+            }
+        }
+
+    private fun PileOperation.inRound(
+        round: Int,
+        side: String,
+    ): PileOperation =
+        when (this) {
+            is PileOperation.Put -> copy(collection = "$collection-$round-$side")
+            is PileOperation.Delete -> copy(collection = "$collection-$round-$side")
+        }
+}
