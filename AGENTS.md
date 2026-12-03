@@ -177,10 +177,15 @@ found: a decision record in `docs/adr/`, the changelog, or the completion notes 
 
 Development happens in local `0.x` versions. They promise nothing, and nothing is published.
 
-- A phase becomes a minor version (`0.N.0`), cut by the session that built it once its own
-  checks pass. It does not wait for the review.
-- What the review or the owner's testing finds is fixed in patch versions (`0.N.1`, ...), test
-  first: for each finding a test that fails because of it, then the fix.
+- The plan groups its phases into milestones. The minor number counts the milestones that are
+  finished: all the work towards the first one is `0.1.x`, towards the second `0.2.x`, and so on.
+- Every phase and every round of fixes or adjustments becomes the next patch version (`0.1.2`,
+  `0.1.3`, ...). A phase's version is cut by the session that built it once its own checks pass.
+  It does not wait for the review.
+- What the review or the owner's testing finds is fixed test first: for each finding a test
+  that fails because of it, then the fix.
+- The minor number changes only when the owner says that a milestone is complete. That version
+  is the next `0.N.0`. No session decides this by itself.
 - A version is: the same `version` in `gradle.properties` and `lakepile-android/gradle.properties`
   (always changed together), an entry in `CHANGELOG.md`, a local commit on `main`, and
   `./gradlew publishToMavenLocal`.
