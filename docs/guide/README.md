@@ -1,7 +1,11 @@
 # LakePile guide
 
-LakePile is not released yet, and there is nothing to use so far. This guide grows with the
-library: each phase that adds something a user can call adds its page here first.
+LakePile is not released yet. This guide grows with the library: each phase that adds something
+a user can call adds its page here first.
+
+| Page | What it shows |
+|---|---|
+| [Store anything, without a class](store-anything.md) | A lake in memory: storing, reading, changing and deleting records, and what a failure looks like |
 
 ## How this guide is kept true
 

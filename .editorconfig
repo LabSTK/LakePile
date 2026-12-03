@@ -16,3 +16,7 @@ max_line_length = 140
 ktlint_code_style = ktlint_official
 # A package's placeholder file holds only a comment that says what the package is for.
 ktlint_standard_no-empty-file = disabled
+
+# The examples of the guide are shown to readers as they are, so a short object stays on one line.
+[lakepile-testkit/src/jvmTest/kotlin/dev/labstk/lakepile/guide/*.kt]
+ktlint_standard_statement-wrapping = disabled

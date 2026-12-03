@@ -26,14 +26,7 @@ class StoreAnythingExample {
             val lake = LakePile.inMemory()
             val events = lake.collection("events")
 
-            val saved =
-                events.add(
-                    pileObject {
-                        "type" to "fuel"
-                        "litres" to 41.2
-                        "odometer" to 48_210
-                    },
-                )
+            val saved = events.add(pileObject { "type" to "fuel"; "litres" to 41.2; "odometer" to 48_210 })
             val found = events.get(saved.id)
             // snippet:end store-anything
 
@@ -52,26 +45,10 @@ class StoreAnythingExample {
             val added = events.add(pileObject { "type" to "fuel" })
 
             // insert: a new record under your id. It never overwrites.
-            events.insert(
-                RecordDraft(
-                    "trip-1",
-                    pileObject {
-                        "type" to "trip"
-                        "kilometers" to 12
-                    },
-                ),
-            )
+            events.insert(RecordDraft("trip-1", pileObject { "type" to "trip"; "kilometers" to 12 }))
 
             // put: creates the record or replaces it.
-            events.put(
-                RecordDraft(
-                    "trip-1",
-                    pileObject {
-                        "type" to "trip"
-                        "kilometers" to 15
-                    },
-                ),
-            )
+            events.put(RecordDraft("trip-1", pileObject { "type" to "trip"; "kilometers" to 15 }))
             // snippet:end add-insert-put
 
             // snippet:start insert-fails
@@ -94,26 +71,10 @@ class StoreAnythingExample {
         runTest {
             val lake = LakePile.inMemory()
             val events = lake.collection("events")
-            events.put(
-                RecordDraft(
-                    "trip-1",
-                    pileObject {
-                        "type" to "trip"
-                        "kilometers" to 15
-                        "note" to "draft"
-                    },
-                ),
-            )
+            events.put(RecordDraft("trip-1", pileObject { "type" to "trip"; "kilometers" to 15; "note" to "draft" }))
             // snippet:start patch-delete
             // patch: changes the fields you name. A field set to null is removed.
-            val patched =
-                events.patch(
-                    "trip-1",
-                    pileObject {
-                        "kilometers" to 16
-                        "note" to null
-                    },
-                )
+            val patched = events.patch("trip-1", pileObject { "kilometers" to 16; "note" to null })
 
             events.delete("trip-1")
             // snippet:end patch-delete
@@ -137,11 +98,7 @@ class StoreAnythingExample {
     @Test
     fun `a value is written as JSON and read back`() {
         // snippet:start json
-        val value =
-            pileObject {
-                "type" to "run"
-                "tags" to listOf("easy", "morning")
-            }
+        val value = pileObject { "type" to "run"; "tags" to listOf("easy", "morning") }
 
         val json = value.toJson() // {"type":"run","tags":["easy","morning"]}
         val same = PileValue.fromJson(json)

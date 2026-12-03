@@ -1,0 +1,145 @@
+# Store anything, without a class
+
+A lake holds collections of records. A record is JSON-like: text, numbers, times, lists and
+nested objects. You do not declare what a record looks like before you store one.
+
+This page uses a lake in memory, which needs nothing but one line. It is gone when the process
+ends, which makes it right for tests and for trying things out. A lake that is kept on disk, and
+one on a server, are used in exactly the same way; they arrive in later versions.
+
+## The dependency
+
+```text
+dependencies {
+    implementation("dev.labstk.lakepile:lakepile:0.1.2")
+}
+```
+
+LakePile is not published yet. The `0.x` versions are in Maven Local on the machine that built
+them (`./gradlew publishToMavenLocal`), so a project that tries one needs `mavenLocal()` among
+its repositories.
+
+## Store a record and read it back
+
+<!-- snippet: StoreAnythingExample.kt#store-anything -->
+```kotlin
+val lake = LakePile.inMemory()
+val events = lake.collection("events")
+
+val saved = events.add(pileObject { "type" to "fuel"; "litres" to 41.2; "odometer" to 48_210 })
+val found = events.get(saved.id)
+```
+<!-- /snippet -->
+
+`pileObject { }` builds the content. A value is `null`, a `Boolean`, a whole or fractional
+number, a `String`, a `kotlin.time.Instant`, a list of those, or another `pileObject { }`.
+
+What comes back is a `PileRecord`: your content in `data`, and what the lake knows about the
+record in `id`, `createdAt`, `updatedAt` and `version`. The lake sets all four. A time of your
+own, such as when a trip took place, is a field in your content.
+
+Every call that reads or writes is a `suspend` function, and is safe to call from the main
+thread.
+
+## add, insert and put
+
+They differ in what happens when the id already exists.
+
+<!-- snippet: StoreAnythingExample.kt#add-insert-put -->
+```kotlin
+// add: always a new record, with an id from the lake.
+val added = events.add(pileObject { "type" to "fuel" })
+
+// insert: a new record under your id. It never overwrites.
+events.insert(RecordDraft("trip-1", pileObject { "type" to "trip"; "kilometers" to 12 }))
+
+// put: creates the record or replaces it.
+events.put(RecordDraft("trip-1", pileObject { "type" to "trip"; "kilometers" to 15 }))
+```
+<!-- /snippet -->
+
+| Call | The id is free | The id is taken |
+|---|---|---|
+| `add` | creates the record | never happens: the lake makes a new id every time |
+| `insert` | creates the record | the same content again changes nothing; other content fails with `already_exists` |
+| `put` | creates the record | replaces the record |
+
+No call overwrites silently. `insert` is the one to use when the same request may arrive twice:
+repeating it is harmless.
+
+## When something fails
+
+Every failure is a `LakePileException` with a `code` for your program, a `message` for you, and
+often a `hint` that says what to do.
+
+<!-- snippet: StoreAnythingExample.kt#insert-fails -->
+```kotlin
+val failure =
+    runCatching {
+        events.insert(RecordDraft("trip-1", pileObject { "type" to "something else" }))
+    }.exceptionOrNull() as LakePileException
+
+println(failure.code) // already_exists
+println(failure.hint) // Use put to replace the record, or patch to change some of its fields.
+```
+<!-- /snippet -->
+
+A message names the collection and the id. It never contains the content of a record.
+
+## Change and delete
+
+<!-- snippet: StoreAnythingExample.kt#patch-delete -->
+```kotlin
+// patch: changes the fields you name. A field set to null is removed.
+val patched = events.patch("trip-1", pileObject { "kilometers" to 16; "note" to null })
+
+events.delete("trip-1")
+```
+<!-- /snippet -->
+
+`patch` follows JSON merge patch (RFC 7396): objects are merged field by field, anything else is
+replaced, and `null` removes a field. To store a field that holds `null`, use `put`.
+
+## Several changes as one
+
+<!-- snippet: StoreAnythingExample.kt#batch -->
+```kotlin
+// batch: all of it happens, or none of it.
+lake.batch {
+    collection("events").put(RecordDraft("trip-2", pileObject { "type" to "trip" }))
+    collection("vehicles").put(RecordDraft("car", pileObject { "odometer" to 48_225 }))
+}
+```
+<!-- /snippet -->
+
+If one change of a batch fails, none of them happens.
+
+## Records as JSON
+
+<!-- snippet: StoreAnythingExample.kt#json -->
+```kotlin
+val value = pileObject { "type" to "run"; "tags" to listOf("easy", "morning") }
+
+val json = value.toJson() // {"type":"run","tags":["easy","morning"]}
+val same = PileValue.fromJson(json)
+```
+<!-- /snippet -->
+
+A whole number and a fractional one stay apart: `1` is read as a whole number and `1.0` as a
+fractional one. A time is written as `{"@time":"2026-11-22T10:00:00.000Z"}`, so that it is read
+back as a time and not as text.
+
+## Printing a record
+
+`println(record)` prints the id, the times and the number of fields, and not the content, so a
+record that ends up in a log by accident gives nothing away. Print `record.data` when the content
+is what you want to see.
+
+## Limits
+
+A lake refuses what is too large, with the code `limit_exceeded`, and the message says which
+limit and how to raise it. By default a record is at most 1 MiB as JSON, nested at most 64 levels
+deep, and its id at most 256 bytes. A collection name has 1 to 128 characters: letters, digits,
+`_`, `.` and `-`.
+
+The exact rules are in [the data model](../spec/data-model.md).

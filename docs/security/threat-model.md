@@ -6,7 +6,7 @@ control stands today. Every phase that adds an asset, an input or a trust bounda
 file, and the status column with it.
 
 **Read the status column before relying on anything here.** LakePile is not released, and as of
-version 0.1.1 almost every control below is planned and not yet built. "Planned" means exactly
+version 0.1.2 most controls below are planned and not yet built. "Planned" means exactly
 that: the control does not exist.
 
 ## What is protected
@@ -26,15 +26,15 @@ that: the control does not exist.
 |---|---|---|---|---|
 | T1 | Someone with a lost or stolen device, a disk image or an extracted backup wants to read the lake | Opt-in authenticated encryption at rest with the key in the platform key store; owner-only file permissions; iOS file protection class set on the lake directory | P05, P08 | Planned |
 | T2 | Another local user or app reads or replaces lake files | Directory created `0700`, files `0600` on POSIX; on Windows an ACL that grants access to the owning user only, with inheritance from the parent switched off; app-private storage on mobile; no temporary files outside the lake directory; exclusive lock file | P05 | Planned |
-| T3 | A corrupt or deliberately crafted lake directory, write-ahead log, segment or NDJSON import is opened | Magic and version checks; every length and offset validated against the file size and a limit before allocation; checksums on every frame and block; authenticated encryption detects tampering when enabled; depth-limited decoding; fuzz targets for every reader | P05–P08 | Planned. The fuzz harness that the readers' targets will use is in place (0.1.0), and a planted bug proves on every slow run that it sees the code it fuzzes (0.1.1); there is no reader yet |
+| T3 | A corrupt or deliberately crafted lake directory, write-ahead log, segment or NDJSON import is opened | Magic and version checks; every length and offset validated against the file size and a limit before allocation; checksums on every frame and block; authenticated encryption detects tampering when enabled; depth-limited decoding; fuzz targets for every reader | P05–P08 | Planned. The fuzz harness that the readers' targets will use is in place (0.1.0), and a planted bug proves on every slow run that it sees the code it fuzzes (0.1.1); the first readers are there (0.1.2): the readers of JSON values and of records, each with its own fuzz target. There is no reader of files yet |
 | T4 | A network attacker reads or alters traffic between client and server | TLS. The client refuses `http://` for non-loopback hosts unless `allowInsecureHttp` is set. The server listens on loopback unless TLS is configured or the same explicit option is set (the container image binds inside the container instead and says that the publish flag decides). The library never offers a switch to disable certificate validation | P09, P10 | Planned |
 | T5 | A caller without a valid credential, or with too few rights, uses the API | OAuth 2.0 client credentials: short-lived opaque access tokens checked on every route except health and the two OAuth endpoints (token and revoke), which authenticate the client itself; scopes per operation and lake (`query:<lake>`, write-only `ingest:<lake>`, `create:<lake>`, `admin`), where the lake may be a prefix pattern; a token never carries more than its client was granted; deny by default; constant-time comparison of hashes; no default credential; immediate revocation; throttling of failed authentication; an authorisation test matrix over every route | P09 | Planned |
-| T6 | An authenticated caller exhausts the server: huge bodies, deep nesting, expensive queries, many connections | Limits on body, record, depth, text length, rows, memory and time per query; streaming parsers; rate limits per client; bounded subscriptions; no regular expressions in DamQL | P02, P03, P04, P09, P11 | Planned |
-| T7 | Injection: user input changes the meaning of a query, or a name escapes its directory | Query parameters (`:name`) are bound as values and never spliced into text; no API builds a query by string concatenation; lake and collection names are validated against a strict grammar before any file path is built | P02, P03, P09 | Planned |
+| T6 | An authenticated caller exhausts the server: huge bodies, deep nesting, expensive queries, many connections | Limits on body, record, depth, text length, rows, memory and time per query; streaming parsers; rate limits per client; bounded subscriptions; no regular expressions in DamQL | P02, P03, P04, P09, P11 | Partly in place (0.1.2): the limits on what is written to a lake (record size, nesting, field names, ids, batch size), each with a test that exceeds it; see "Values and records" below. There is no server and no query yet |
+| T7 | Injection: user input changes the meaning of a query, or a name escapes its directory | Query parameters (`:name`) are bound as values and never spliced into text; no API builds a query by string concatenation; lake and collection names are validated against a strict grammar before any file path is built | P02, P03, P09 | Partly in place (0.1.2): collection and lake names are checked against the grammar before anything else uses them. No file path is built yet, and there is no query yet |
 | T8 | A caller entitled to one lake reaches another lake's data (including one user reaching another user's lake in a multi-user application) | One directory and one engine instance per lake; lake grants checked on every request, whether access came from a built-in access token or from the host application's `AccessResolver`; a delegated token is narrowed to one user's lake; deny by default; cross-lake tests | P09 | Planned |
-| T9 | Secrets or personal data leak through logs, error messages, `toString`, crash reports or metrics | No payloads or credentials in logs at any level by default; redacting `toString` on client secrets, tokens, keys and configuration; problem responses carry codes and safe messages only; metrics carry counts and timings | all | Planned. Nothing that holds a secret or a payload exists yet |
+| T9 | Secrets or personal data leak through logs, error messages, `toString`, crash reports or metrics | No payloads or credentials in logs at any level by default; redacting `toString` on client secrets, tokens, keys and configuration; problem responses carry codes and safe messages only; metrics carry counts and timings | all | Partly in place (0.1.2): no failure message contains the content of a record, and `toString` of a record, a draft and an operation prints no content (tests pin both). Nothing that holds a credential exists yet, and the library writes no log |
 | T10 | Supply chain: a malicious or vulnerable dependency, a compromised build, a tampered release | Minimal dependencies with a written admission rule; Gradle dependency verification; CI actions pinned by commit; least-privilege CI tokens; vulnerability and secret scanning; SBOM; signed artifacts and build provenance for JARs and the container image | P00, P15 | Partly in place (0.1.0): Gradle dependency verification, with the limits listed below. There is no CI and no release yet, so the controls for them do not exist |
-| T11 | A replicating client pushes operations it is not entitled to, or poisons clocks | Server validates every pushed operation against grants, limits and a clock bound; stale-resurrection rule | P16 | Planned |
+| T11 | A replicating client pushes operations it is not entitled to, or poisons clocks | Server validates every pushed operation against grants, limits and a clock bound; stale-resurrection rule | P16 | Partly in place (0.1.2): the clock bound on operations that arrive with a version (`LakePileAdmin.apply`). There is no replication and no server yet |
 | T12 | The web dashboard is used to steal a token or run script from stored data | All values rendered as text, never as HTML; the dashboard takes a short-lived access token, never a client secret, and keeps it in memory only; strict Content-Security-Policy; dashboard off by default | P10 | Planned |
 | T13 | Data cached on a device from a server is read by the wrong person: a later user of the device or app, or someone whose access was revoked | The cache is a local lake (owner-only files, optional encryption, kept out of device backups on Android); every entry bound to the server lake's id and the account, automatically; cleared and purged from the files on sign-out; locked after `unauthorized` or `forbidden`; `maxStale` bounds how long it is readable offline; size cap | P12 | Planned |
 
@@ -62,7 +62,43 @@ These limits are part of the design. They will be stated in the user documentati
 - Revocation and server-side deletion while a device is offline. A cached remote lake keeps
   serving what it already holds until it next reaches the server or the entry passes `maxStale`.
 
-## The build and its dependencies, as of 0.1.1
+## Values and records, as of 0.1.2
+
+The first inputs of the library itself: values and records handed to a lake through the Kotlin
+API, and JSON text read into values and records. The lake that exists is the one in memory.
+
+| Input | Who controls it | Controls | Tests |
+|---|---|---|---|
+| JSON text, as a string or as UTF-8 bytes (`PileValue.fromJson`, `PileRecord.fromJson`) | Anyone: it is the form in which data will arrive over HTTP and from an import | A reader written for hostile input. Nesting is cut off at 128 levels and a number at 1024 characters, before anything is built from them. The same key twice, half a surrogate pair, a whole number beyond 64 bits, NaN and bytes that are not valid UTF-8 are refused, never repaired. The only exception thrown is a `LakePileException`, and no message repeats the input | `PileValueJsonTest`, `PileRecordJsonTest`; fuzz targets `PileValueJsonFuzzTest` and `PileRecordJsonFuzzTest`, each run for thirty minutes without a finding |
+| The content of a record | The application, and through it often its users | One place checks every write (`PileValidator`), whichever call it comes through: size as JSON (1 MiB), nesting depth (64), length of a field name (1 KiB), text that is valid, all within hard maxima. A value cannot be changed after it was checked: values are immutable and copy what they are made from | `PileValidatorTest`; the limit tests of `LakePileContract`, which every lake runs |
+| Collection names and record ids | The application; later, callers of a server | A name is checked against a small grammar before anything else touches it: no separator, no `..`, no leading `_` or `.`. An id is any text up to 256 bytes; it is never used as part of a path | `PileValidatorTest`, `LakePileContract` |
+| Operations that arrive with a version (`LakePileAdmin.apply`) | Whoever supplies an import or, later, another copy of the lake | The same checks as every other write. A version more than five minutes ahead of the lake's clock is refused and nothing of the call is applied; the switch that turns this off is named `acceptVersionsFromTheFuture` | `LakePileAdminContract`, including a property test that the lake's clock is never moved past the bound |
+
+What holds, and where it stops:
+
+- **Failure is closed.** A write that fails a check changes nothing, and neither does a batch in
+  which one change fails. The contract suite tests it for every way in.
+- **Ids made by the lake cannot be guessed.** They are UUIDs of version 7 with 74 random bits
+  from the Kotlin standard library's `Uuid.random()`, which is documented to draw from the
+  platform's cryptographic source (on the JVM it uses `java.security.SecureRandom`; what it uses
+  on iOS was taken from the documentation and not checked in the source). LakePile implements
+  no random generator of its own. An application can inject another id generator;
+  `IdGenerator.counting` is for tests and says in its documentation that its ids can be guessed.
+- **An id is not a secret.** Ids and collection names appear in failure messages, and the first
+  48 bits of a generated id are the time it was made.
+- **`PileValue.toString` prints the content**, on purpose: it is the application's own data.
+  The types that keep content out of their `toString` are `PileRecord`, `RecordDraft` and
+  `PileOperation.Put`.
+- **Not covered: memory.** A lake in memory holds what it is given; nothing bounds the number of
+  records. Reading JSON builds the whole value in memory, so the caller bounds the size of the
+  text it hands over. A server will bound request bodies (P09).
+- **Not covered: crafted field names on iOS.** An object keeps its fields in a hash map. On the
+  JVM a map survives many names with the same hash; the Kotlin/Native map does not degrade as
+  gracefully, so an object with very many crafted names could cost quadratic time to read there.
+  The size of the text bounds it. Nothing is exposed to hostile JSON on iOS yet.
+- **Not covered: the lake in memory has no protection at rest**, because nothing is at rest.
+
+## The build and its dependencies, as of 0.1.2
 
 What T10's one existing control does, and where it stops:
 
@@ -104,6 +140,11 @@ What T10's one existing control does, and where it stops:
   it is the program that would do the verifying. Install a JDK 25 from a source you trust
   before the first build, and Gradle downloads nothing. The same holds for the copy of the file
   in `lakepile-android/`.
+- **Test-only dependencies (0.1.2).** `kotest-property`, used for property tests, brings about
+  sixty artifacts of its own into the build (among them a terminal library, an XML library and
+  JNA). None of them is in a published artifact: they are on the test classpath of this build
+  only, and each is pinned by checksum like everything else. They widen what a developer's
+  machine runs during tests.
 - **Not covered: what Kotlin/Native downloads itself.** The Kotlin/Native compiler fetches its
   own dependencies (LLVM, system roots) into `~/.konan` outside Gradle's dependency resolution.
   Dependency verification does not see them.
