@@ -184,6 +184,11 @@ Development happens in local `0.x` versions. They promise nothing, and nothing i
   It does not wait for the review.
 - What the review or the owner's testing finds is fixed test first: for each finding a test
   that fails because of it, then the fix.
+- A small change that leaves the behaviour of the libraries, the server program and the build
+  as it was gets no version: wording in a document or in these instructions, a comment,
+  formatting, a rename inside internal code. It is committed and nothing else: the `version`
+  stays, and `CHANGELOG.md` gets no entry. When in doubt whether a change is that small, ask
+  the owner.
 - The minor number changes only when the owner says that a milestone is complete. That version
   is the next `0.N.0`. No session decides this by itself.
 - A version is: the same `version` in `gradle.properties` and `lakepile-android/gradle.properties`
