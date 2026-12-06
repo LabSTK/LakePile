@@ -1,6 +1,6 @@
 package dev.labstk.lakepile
 
-import dev.labstk.lakepile.testkit.PileArbs
+import dev.labstk.lakepile.testkit.PileGenerators
 import dev.labstk.lakepile.testkit.checkProperty
 import dev.labstk.lakepile.testkit.nextPileValue
 import kotlinx.coroutines.test.TestResult
@@ -94,7 +94,7 @@ class PileValueOrderTest {
     @Test
     fun theOrderIsATotalOrderOverAnyValues(): TestResult =
         runTest {
-            checkProperty(seed = 4, arb = PileArbs.seed(), iterations = 3000) { seed ->
+            checkProperty(seed = 4, generator = PileGenerators.seed(), iterations = 3000) { seed ->
                 val random = Random(seed)
 
                 fun draw(): PileValue? = if (random.nextInt(12) == 0) null else random.nextPileValue(2)

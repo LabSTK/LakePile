@@ -1,6 +1,6 @@
 package dev.labstk.lakepile
 
-import dev.labstk.lakepile.testkit.PileArbs
+import dev.labstk.lakepile.testkit.PileGenerators
 import dev.labstk.lakepile.testkit.checkProperty
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
@@ -276,7 +276,7 @@ class PileValueJsonTest {
     @Test
     fun anyValueWrittenAsJsonIsReadBackAsTheSameValue(): TestResult =
         runTest {
-            checkProperty(seed = 1, arb = PileArbs.value(depth = 4), iterations = 1000) { value ->
+            checkProperty(seed = 1, generator = PileGenerators.value(depth = 4), iterations = 1000) { value ->
                 val json = value.toJson()
 
                 assertEquals(value, PileValue.fromJson(json), json)
@@ -293,7 +293,7 @@ class PileValueJsonTest {
             assertEquals("9999-12-31T23:59:59.999Z", formatTime(Instant.fromEpochMilliseconds(MAX_TIME_MILLISECONDS)))
             assertEquals("1969-12-31T23:59:59.999Z", formatTime(Instant.fromEpochMilliseconds(-1)))
             assertEquals("2024-02-29T12:30:45.007Z", formatTime(Instant.parse("2024-02-29T12:30:45.007891Z")))
-            checkProperty(seed = 2, arb = PileArbs.time(), iterations = 2000) { time ->
+            checkProperty(seed = 2, generator = PileGenerators.time(), iterations = 2000) { time ->
                 val text = formatTime(time)
 
                 assertEquals(24, text.length)

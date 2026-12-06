@@ -1,6 +1,6 @@
 package dev.labstk.lakepile
 
-import dev.labstk.lakepile.testkit.PileArbs
+import dev.labstk.lakepile.testkit.PileGenerators
 import dev.labstk.lakepile.testkit.checkProperty
 import dev.labstk.lakepile.testkit.nextPileObject
 import dev.labstk.lakepile.testkit.nextTime
@@ -98,7 +98,7 @@ class PileRecordJsonTest {
     @Test
     fun anyRecordIsOneLineOfJsonAndIsReadBackAsTheSameRecord(): TestResult =
         runTest {
-            checkProperty(seed = 9, arb = PileArbs.seed(), iterations = 500) { seed ->
+            checkProperty(seed = 9, generator = PileGenerators.seed(), iterations = 500) { seed ->
                 val random = Random(seed)
                 val drawn =
                     PileRecord(

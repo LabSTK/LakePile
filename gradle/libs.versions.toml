@@ -14,8 +14,6 @@ ktlint = "1.8.0"
 dokka = "2.3.0"
 jazzer = "0.30.0"
 bouncycastle = "1.87"
-# Property tests only: the generators and the shared suites in lakepile-testkit.
-kotest = "6.2.7"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
@@ -28,7 +26,6 @@ kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-c
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
 
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
-kotest-property = { module = "io.kotest:kotest-property", version.ref = "kotest" }
 jazzer-junit = { module = "com.code-intelligence:jazzer-junit", version.ref = "jazzer" }
 
 # LakePile's own artifact, as an external user depends on it. The separate lakepile-android build

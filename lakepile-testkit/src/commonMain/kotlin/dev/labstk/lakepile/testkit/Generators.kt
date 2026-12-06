@@ -4,11 +4,7 @@ import dev.labstk.lakepile.HybridTimestamp
 import dev.labstk.lakepile.PileOperation
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.ReplicaId
-import io.kotest.common.ExperimentalKotest
-import io.kotest.property.Arb
-import io.kotest.property.PropTestConfig
-import io.kotest.property.arbitrary.arbitrary
-import io.kotest.property.checkAll
+import kotlinx.coroutines.CancellationException
 import kotlin.random.Random
 import kotlin.time.Instant
 
@@ -145,34 +141,52 @@ public fun Random.nextOperations(count: Int = 20): List<PileOperation> {
     }
 }
 
-/** Generators for property tests. */
-public object PileArbs {
+/** Generators for property tests: each draws one value from the random source it is given. */
+public object PileGenerators {
     /** Any value. */
-    public fun value(depth: Int = 3): Arb<PileValue> = arbitrary { it.random.nextPileValue(depth) }
+    public fun value(depth: Int = 3): (Random) -> PileValue = { it.nextPileValue(depth) }
 
     /** Any object. */
-    public fun content(depth: Int = 3): Arb<PileValue.Object> = arbitrary { it.random.nextPileObject(depth) }
+    public fun content(depth: Int = 3): (Random) -> PileValue.Object = { it.nextPileObject(depth) }
 
     /** Changes that compete for the same few records. */
-    public fun operations(count: Int = 20): Arb<List<PileOperation>> = arbitrary { it.random.nextOperations(count) }
+    public fun operations(count: Int = 20): (Random) -> List<PileOperation> = { it.nextOperations(count) }
 
     /** A time in the years 0000 to 9999, in whole milliseconds. */
-    public fun time(): Arb<Instant> = arbitrary { it.random.nextTime() }
+    public fun time(): (Random) -> Instant = { it.nextTime() }
 
     /** A seed for a test that draws its own values. */
-    public fun seed(): Arb<Long> = arbitrary { it.random.nextLong() }
+    public fun seed(): (Random) -> Long = { it.nextLong() }
 }
 
 /**
- * Checks [property] for [iterations] values of [arb], starting from [seed], so that every run
- * tries the same values. A failure reports the seed and the value.
+ * Checks [property] for [iterations] values drawn by [generator]. The values depend on [seed]
+ * alone, so every run tries the same ones.
+ *
+ * Each round draws its value from a random source of its own. The first round's is seeded with
+ * [seed] itself; a failure names the round, the value and the seed of that round, so that
+ * `checkProperty(seed = <that seed>, iterations = 1)` runs the failing round alone.
  */
-@OptIn(ExperimentalKotest::class)
 public suspend fun <A> checkProperty(
     seed: Long,
-    arb: Arb<A>,
+    generator: (Random) -> A,
     iterations: Int = 300,
     property: suspend (A) -> Unit,
 ) {
-    checkAll(PropTestConfig(seed = seed, iterations = iterations), arb) { value -> property(value) }
+    val seedsOfLaterRounds = Random(seed)
+    repeat(iterations) { round ->
+        val seedOfRound = if (round == 0) seed else seedsOfLaterRounds.nextLong()
+        val value = generator(Random(seedOfRound))
+        try {
+            property(value)
+        } catch (cancellation: CancellationException) {
+            throw cancellation
+        } catch (failure: Throwable) {
+            throw AssertionError(
+                "The property failed in round ${round + 1} of $iterations, for the value <$value>: ${failure.message} " +
+                    "To run this round alone: checkProperty(seed = $seedOfRound, iterations = 1).",
+                failure,
+            )
+        }
+    }
 }

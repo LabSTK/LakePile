@@ -2,7 +2,7 @@ package dev.labstk.lakepile.engine
 
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.pileObject
-import dev.labstk.lakepile.testkit.PileArbs
+import dev.labstk.lakepile.testkit.PileGenerators
 import dev.labstk.lakepile.testkit.checkProperty
 import dev.labstk.lakepile.testkit.nextPileObject
 import dev.labstk.lakepile.toJson
@@ -38,7 +38,7 @@ class MergePatchTest {
     @Test
     fun patchingEqualsTheAlgorithmOfTheStandardForAnyTargetAndPatch(): TestResult =
         runTest {
-            checkProperty(seed = 3, arb = PileArbs.seed()) { seed ->
+            checkProperty(seed = 3, generator = PileGenerators.seed()) { seed ->
                 val random = Random(seed)
                 val target = random.nextPileObject(3)
                 val patch = random.nextPileObject(3)

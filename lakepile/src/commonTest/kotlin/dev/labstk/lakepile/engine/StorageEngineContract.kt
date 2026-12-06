@@ -5,7 +5,7 @@ import dev.labstk.lakepile.PileOperation
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.ReplicaId
 import dev.labstk.lakepile.pileObject
-import dev.labstk.lakepile.testkit.PileArbs
+import dev.labstk.lakepile.testkit.PileGenerators
 import dev.labstk.lakepile.testkit.checkProperty
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -258,7 +258,7 @@ internal abstract class StorageEngineContract {
     fun anySetOfOperationsEndsInTheSameStateInWhateverOrderAndHoweverOftenItIsCommitted(): TestResult =
         runTest {
             var round = 0
-            checkProperty(seed = 5, arb = PileArbs.operations(30)) { operations ->
+            checkProperty(seed = 5, generator = PileGenerators.operations(30)) { operations ->
                 round++
                 val random = Random(round)
                 val oneCommit = newEngine()

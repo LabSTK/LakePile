@@ -15,7 +15,6 @@ kotlin {
             // The shared suites are test classes, and the modules that run them need these too.
             api(kotlin("test"))
             api(libs.kotlinx.coroutines.test)
-            api(libs.kotest.property)
         }
         jvmMain.dependencies {
             // In a main source set the JVM flavour of kotlin-test has to be named.

@@ -1,6 +1,6 @@
 package dev.labstk.lakepile
 
-import dev.labstk.lakepile.testkit.PileArbs
+import dev.labstk.lakepile.testkit.PileGenerators
 import dev.labstk.lakepile.testkit.TestClock
 import dev.labstk.lakepile.testkit.checkProperty
 import kotlinx.coroutines.test.TestResult
@@ -75,7 +75,7 @@ class HybridTimestampTest {
             assertTrue(HybridTimestamp(2, 0, ReplicaId(1)) > HybridTimestamp(1, 9, ReplicaId(9)))
             assertTrue(HybridTimestamp(1, 2, ReplicaId(1)) > HybridTimestamp(1, 1, ReplicaId(9)))
             assertTrue(HybridTimestamp(1, 1, ReplicaId(-1)) > HybridTimestamp(1, 1, ReplicaId(1)), "a replica id has no sign")
-            checkProperty(seed = 6, arb = PileArbs.seed(), iterations = 2000) { seed ->
+            checkProperty(seed = 6, generator = PileGenerators.seed(), iterations = 2000) { seed ->
                 val random = Random(seed)
 
                 fun draw() =
@@ -96,7 +96,7 @@ class HybridTimestampTest {
     @Test
     fun theClockHandsOutEverLargerStampsWhateverTheWallClockDoes(): TestResult =
         runTest {
-            checkProperty(seed = 8, arb = PileArbs.seed(), iterations = 300) { seed ->
+            checkProperty(seed = 8, generator = PileGenerators.seed(), iterations = 300) { seed ->
                 val random = Random(seed)
                 val wall = TestClock(Instant.fromEpochMilliseconds(1_700_000_000_000L))
                 val clock = HybridLogicalClock(wall, replica)

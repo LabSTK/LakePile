@@ -222,7 +222,7 @@ public abstract class LakePileAdminContract {
     @Test
     public fun theLakesClockNeverMovesFurtherAheadThanTheBoundThroughApply(): TestResult =
         withLake { under ->
-            checkProperty(seed = 7, arb = PileArbs.seed(), iterations = 100) { seed ->
+            checkProperty(seed = 7, generator = PileGenerators.seed(), iterations = 100) { seed ->
                 val random = Random(seed)
                 val ahead = random.nextLong(-600_000, 1_200_000)
                 val version = HybridTimestamp(under.clock.time.toEpochMilliseconds() + ahead, random.nextInt(0, 65_536), elsewhere)
@@ -260,7 +260,7 @@ public abstract class LakePileAdminContract {
         withLake { under ->
             under.clock.time = Instant.fromEpochMilliseconds(1_700_000_000_000L)
             var round = 0
-            checkProperty(seed = 11, arb = PileArbs.operations(), iterations = 60) { operations ->
+            checkProperty(seed = 11, generator = PileGenerators.operations(), iterations = 60) { operations ->
                 round++
                 val random = Random(round)
                 val first = operations.map { it.inRound(round, "a") }
