@@ -6,7 +6,7 @@ control stands today. Every phase that adds an asset, an input or a trust bounda
 file, and the status column with it.
 
 **Read the status column before relying on anything here.** LakePile is not released, and as of
-version 0.1.2 most controls below are planned and not yet built. "Planned" means exactly
+version 0.1.3 most controls below are planned and not yet built. "Planned" means exactly
 that: the control does not exist.
 
 ## What is protected
@@ -62,17 +62,17 @@ These limits are part of the design. They will be stated in the user documentati
 - Revocation and server-side deletion while a device is offline. A cached remote lake keeps
   serving what it already holds until it next reaches the server or the entry passes `maxStale`.
 
-## Values and records, as of 0.1.2
+## Values and records, as of 0.1.3
 
 The first inputs of the library itself: values and records handed to a lake through the Kotlin
 API, and JSON text read into values and records. The lake that exists is the one in memory.
 
 | Input | Who controls it | Controls | Tests |
 |---|---|---|---|
-| JSON text, as a string or as UTF-8 bytes (`PileValue.fromJson`, `PileRecord.fromJson`) | Anyone: it is the form in which data will arrive over HTTP and from an import | A reader written for hostile input. Nesting is cut off at 128 levels and a number at 1024 characters, before anything is built from them. The same key twice, half a surrogate pair, a whole number beyond 64 bits, NaN and bytes that are not valid UTF-8 are refused, never repaired. The only exception thrown is a `LakePileException`, and no message repeats the input | `PileValueJsonTest`, `PileRecordJsonTest`; fuzz targets `PileValueJsonFuzzTest` and `PileRecordJsonFuzzTest`, each run for thirty minutes without a finding |
-| The content of a record | The application, and through it often its users | One place checks every write (`PileValidator`), whichever call it comes through: size as JSON (1 MiB), nesting depth (64), length of a field name (1 KiB), text that is valid, all within hard maxima. A value cannot be changed after it was checked: values are immutable and copy what they are made from | `PileValidatorTest`; the limit tests of `LakePileContract`, which every lake runs |
-| Collection names and record ids | The application; later, callers of a server | A name is checked against a small grammar before anything else touches it: no separator, no `..`, no leading `_` or `.`. An id is any text up to 256 bytes; it is never used as part of a path | `PileValidatorTest`, `LakePileContract` |
-| Operations that arrive with a version (`LakePileAdmin.apply`) | Whoever supplies an import or, later, another copy of the lake | The same checks as every other write. A version more than five minutes ahead of the lake's clock is refused and nothing of the call is applied; the switch that turns this off is named `acceptVersionsFromTheFuture` | `LakePileAdminContract`, including a property test that the lake's clock is never moved past the bound |
+| JSON text, as a string or as UTF-8 bytes (`PileValue.fromJson`, `PileRecord.fromJson`) | Anyone: it is the form in which data will arrive over HTTP and from an import | A reader written for hostile input. Nesting is cut off at 128 levels and a number at 1024 characters, before anything is built from them. The same key twice, half a surrogate pair, a whole number beyond 64 bits, NaN and bytes that are not valid UTF-8 are refused, never repaired. The only exception thrown is a `LakePileException`, and no message repeats the input. A `JsonElement` handed over in place of text is checked for its nesting before anything walks it (0.1.3) | `PileValueJsonTest`, `PileRecordJsonTest`; fuzz targets `PileValueJsonFuzzTest` and `PileRecordJsonFuzzTest`, each fuzzed for a minute in every `slowCheck`. The long runs of 0.1.2: `PileValueJsonFuzzTest` for thirty minutes (69 million runs), `PileRecordJsonFuzzTest` for about nine minutes (10.6 million runs), when the owner stopped it; neither had a finding |
+| The content of a record | The application, and through it often its users | One place checks every write (`PileValidator`), whichever call it comes through: size as JSON (1 MiB), nesting depth (64), length of a field name (1 KiB), text that is valid, all within hard maxima. A value cannot be changed after it was checked: values are immutable and copy what they are made from, and the fields and items they hand out have no way to change them, whatever they are cast to, also from Java (0.1.3) | `PileValidatorTest`; the limit tests of `LakePileContract`, which every lake runs |
+| Collection names and record ids | The application; later, callers of a server | A name is checked against a small grammar before anything else touches it: no separator, no `..`, no leading `_` or `.`. An id is any text up to 256 bytes; it is never used as part of a path. In a failure message and in `toString` it is cut to 40 characters and shown without control characters, line separators and direction marks, so that an id cannot forge a line in a log (0.1.3) | `PileValidatorTest`, `LakePileContract` |
+| Operations that arrive with a version (`LakePileAdmin.apply`) | Whoever supplies an import or, later, another copy of the lake | The same checks as every other write. A version more than five minutes ahead of the lake's clock is refused and nothing of the call is applied; the switch that turns this off is named `acceptVersionsFromTheFuture`. With the switch or without, no version lies after the year 9999: such a stamp cannot be made, so one stamp can no longer leave a lake unable to write (0.1.3) | `LakePileAdminContract`, including a property test that the lake's clock is never moved past the bound |
 
 What holds, and where it stops:
 
@@ -80,8 +80,9 @@ What holds, and where it stops:
   which one change fails. The contract suite tests it for every way in.
 - **Ids made by the lake cannot be guessed.** They are UUIDs of version 7 with 74 random bits
   from the Kotlin standard library's `Uuid.random()`, which is documented to draw from the
-  platform's cryptographic source (on the JVM it uses `java.security.SecureRandom`; what it uses
-  on iOS was taken from the documentation and not checked in the source). LakePile implements
+  platform's cryptographic source (on the JVM it uses `java.security.SecureRandom`; for Apple
+  targets the documentation of `Uuid.random()` in the Kotlin/Native 2.4.21 sources names
+  `arc4random_buf`, and the C++ behind it was not read). LakePile implements
   no random generator of its own. An application can inject another id generator;
   `IdGenerator.counting` is for tests and says in its documentation that its ids can be guessed.
 - **An id is not a secret.** Ids and collection names appear in failure messages, and the first
@@ -97,8 +98,19 @@ What holds, and where it stops:
   gracefully, so an object with very many crafted names could cost quadratic time to read there.
   The size of the text bounds it. Nothing is exposed to hostile JSON on iOS yet.
 - **Not covered: the lake in memory has no protection at rest**, because nothing is at rest.
+- **Not covered: the times an operation brings with it.** `LakePileAdmin.apply` checks the
+  version of an operation against the clock. Its `createdAt` and `updatedAt` are taken as they
+  are, within the years 0000 to 9999. An import can therefore bring in a record whose times make
+  no sense (updated before it was created, or far in the future), and a later write through the
+  lake then moves its `updatedAt` backwards. Open with the owner since the review of 0.1.2,
+  together with the question of which times a record has.
+- **Not covered: runtimes other than the ones the tests run on.** The JVM tests run on Java 25
+  and the common tests on the iOS simulator. The libraries are compiled for JVM 11 and are meant
+  for Android too, and nothing runs them there yet. One difference is known: the digits of a
+  fractional number in JSON (`docs/spec/data-model.md` §3, ADR 0005). Open with the owner: a
+  second run of the tests on an older Java.
 
-## The build and its dependencies, as of 0.1.2
+## The build and its dependencies, as of 0.1.3
 
 What T10's one existing control does, and where it stops:
 
@@ -140,11 +152,11 @@ What T10's one existing control does, and where it stops:
   it is the program that would do the verifying. Install a JDK 25 from a source you trust
   before the first build, and Gradle downloads nothing. The same holds for the copy of the file
   in `lakepile-android/`.
-- **Test-only dependencies (0.1.2).** `kotest-property`, used for property tests, brings about
-  sixty artifacts of its own into the build (among them a terminal library, an XML library and
-  JNA). None of them is in a published artifact: they are on the test classpath of this build
-  only, and each is pinned by checksum like everything else. They widen what a developer's
-  machine runs during tests.
+- **Test-only dependencies.** 0.1.2 ran its property tests on `kotest-property`, which brought
+  about sixty artifacts of its own onto the test classpath (among them a terminal library, an
+  XML library and JNA). 0.1.3 runs them on a runner of its own in `lakepile-testkit` (ADR 0006).
+  Those artifacts are gone from the build, and their 55 components from the verification
+  metadata.
 - **Not covered: what Kotlin/Native downloads itself.** The Kotlin/Native compiler fetches its
   own dependencies (LLVM, system roots) into `~/.konan` outside Gradle's dependency resolution.
   Dependency verification does not see them.

@@ -11,7 +11,7 @@ one on a server, are used in exactly the same way; they arrive in later versions
 
 ```text
 dependencies {
-    implementation("dev.labstk.lakepile:lakepile:0.1.2")
+    implementation("dev.labstk.lakepile:lakepile:0.1.3")
 }
 ```
 
@@ -155,7 +155,8 @@ back as a time and not as text.
 
 `println(record)` prints the id, the times and the number of fields, and not the content, so a
 record that ends up in a log by accident gives nothing away. Print `record.data` when the content
-is what you want to see.
+is what you want to see. A long id is cut to 40 characters there, and a line break in an id is
+shown as `?`; `record.id` has the id as it is.
 
 ## Limits
 
@@ -163,5 +164,15 @@ A lake refuses what is too large, with the code `limit_exceeded`, and the messag
 limit and how to raise it. By default a record is at most 1 MiB as JSON, nested at most 64 levels
 deep, and its id at most 256 bytes. A collection name has 1 to 128 characters: letters, digits,
 `_`, `.` and `-`.
+
+A limit is raised where the lake is opened:
+
+<!-- snippet: StoreAnythingExample.kt#limits -->
+```kotlin
+val lake = LakePile.inMemory { limits = PileLimits(recordBytes = 4 * 1024 * 1024) }
+```
+<!-- /snippet -->
+
+Every limit has a maximum that no lake goes beyond; for the size of a record it is 16 MiB.
 
 The exact rules are in [the data model](../spec/data-model.md).

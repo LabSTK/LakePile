@@ -4,7 +4,7 @@ This is the normative description of what a record is, as built. Where it and th
 one of them has a bug. It covers values, their order, their JSON form, records, operations,
 version stamps, and the limits on what a lake accepts.
 
-Status: version 0.1.2. Everything here can still change between `0.x` versions.
+Status: version 0.1.3. Everything here can still change between `0.x` versions.
 
 ## 1. Values
 
@@ -23,7 +23,8 @@ The content of a record is a tree of values. There are eight kinds, and no other
 
 Rules that hold for every value, wherever it comes from:
 
-- A value is immutable. A `List` and an `Object` copy what they are made from.
+- A value is immutable. A `List` and an `Object` copy what they are made from, and the items and
+  fields they hand out cannot be changed: not through a cast, and not from Java.
 - No value is nested more than **128** levels deep. A scalar has depth 0; a list or an object
   has the depth of its deepest item plus one. Making a deeper value fails with `limit_exceeded`.
 - Making a `Float` from NaN or an infinity, or a `Time` outside its range, fails with
@@ -66,8 +67,12 @@ JSON is the form in which values travel: export and import, and the HTTP API.
 - In a string, `"`, `\`, line feed, carriage return and tab are written as `\"`, `\\`, `\n`,
   `\r`, `\t`; every other character below U+0020, and half of a surrogate pair, as `\uXXXX`
   with lowercase hex digits. Everything else is written as it is.
-- A `Float` is written in the shortest form that reads back as the same number. Large and small
-  ones use an exponent (`1.0E300`).
+- A `Float` is written so that it reads back as exactly the same number, with a fraction, and
+  with an exponent when it is large or small (`1.0E300`). The digits are the ones the runtime
+  gives (Kotlin's `Double.toString`). Most runtimes give the shortest text that reads back as
+  the number; some give a longer one for a few numbers: Java before version 19 writes `2.0E23`
+  as `1.9999999999999998E23`. The number is the same on every runtime. Its text, and with it
+  the size of a record as §7 measures it, can differ by a few bytes (ADR 0005).
 - A `Time` is written in UTC with exactly three fraction digits.
 - **The key escape.** A field named `@time` or `@end`, and any field whose name starts with
   `@@`, is written with one more `@` in front: `@@time`, `@@end`, `@@@x`. Every other name is
@@ -92,6 +97,8 @@ The reader accepts JSON as RFC 8259 defines it, and in addition:
 - A string with half of a surrogate pair, written directly or as `\uXXXX`, is refused.
 - Text nested more than 128 levels deep is refused with `limit_exceeded`, and so is a number
   written with more than 1024 characters.
+- A kotlinx.serialization `JsonElement` is read by the same rules. One nested more than 128
+  levels deep is refused with `limit_exceeded` before anything walks it.
 - Given as bytes, the text must be valid UTF-8. Bytes that are not (a cut-off sequence, an
   overlong form, an encoded surrogate, a value above U+10FFFF) are refused. Nothing is replaced.
 - A byte order mark, a comment, a trailing comma, a single-quoted string, `NaN`, `Infinity`, a
@@ -130,6 +137,13 @@ A record is:
 - **An id the lake makes** is a UUID of version 7 (RFC 9562) in its usual text form. Its first
   48 bits are the lake's clock in milliseconds; its 74 random bits come from the platform's
   cryptographic random source. Ids made in the same millisecond are in no particular order.
+- **Printing.** `toString` of a record, of a draft and of an operation gives the id, the times
+  and the version, and the number of fields in place of the content. The id is cut to 40
+  characters, and every character that could start a new line or change the direction of the
+  text around it is shown as `?`: a control character (U+0000 to U+001F, U+007F to U+009F), a
+  line or paragraph separator, a direction mark (U+202A to U+202E, U+2066 to U+2069) and each
+  half of a surrogate pair, so a character outside the basic plane is shown as `??`. A failure
+  message shows an id the same way.
 
 ### The JSON form of a record
 
@@ -184,7 +198,7 @@ A version stamp is the reading of a hybrid logical clock:
 
 | Part | Size | Meaning |
 |---|---|---|
-| `milliseconds` | 48 bits, unsigned | wall-clock time, in milliseconds since 1970-01-01T00:00:00Z |
+| `milliseconds` | 48 bits, unsigned, at most 253402300799999 | wall-clock time, in milliseconds since 1970-01-01T00:00:00Z. The largest value is 9999-12-31T23:59:59.999Z, the last `Time` there is, so the time of a version is always a time a record can have (ADR 0007) |
 | `counter` | 16 bits, unsigned | distinguishes stamps within one millisecond |
 | `replica` | 64 bits, unsigned | the copy of the lake that made the stamp; random, fixed when the lake is created |
 
@@ -192,14 +206,15 @@ Order: by `milliseconds`, then `counter`, then `replica`, each as an unsigned nu
 
 **Text form:** `mmmmmmmmmmmm-cccc-rrrrrrrrrrrrrrrr`: twelve, four and sixteen lowercase hex digits,
 34 characters. The texts sort, as plain strings, in the order of the stamps. Reading accepts
-exactly this form.
+exactly this form, and refuses `milliseconds` beyond their largest value.
 
 **The clock.** For each stamp it hands out, with `wall` the wall clock (kept within 0 and the
 largest value of `milliseconds`):
 
 1. If `wall` is later than the last stamp's `milliseconds`: the stamp is (`wall`, 0).
 2. Otherwise, if the counter is below 65535: (the last `milliseconds`, counter + 1).
-3. Otherwise: (the last `milliseconds` + 1, 0).
+3. Otherwise: (the last `milliseconds` + 1, 0). When the last `milliseconds` is already the
+   largest value, there is no later stamp, and the clock fails with `conflict`.
 
 When the clock is shown a stamp from another replica, it moves its last (`milliseconds`,
 `counter`) up to that stamp's if those are later. So every stamp is larger than all the clock
@@ -224,15 +239,16 @@ Every value that enters a lake passes the same checks, through whichever way it 
 - A limit is set when the lake is opened, between 1 (one second for `versionAhead`) and its hard
   maximum. A lake reports its limits.
 - The size of a record is measured on its JSON, not on what it takes in a file, so that a
-  client in any language can work it out, and so that it is the same for a lake in memory, on
-  disk and on a server.
+  client in any language can work it out, and so that it does not depend on how a lake keeps its
+  records. Two runtimes can differ in it by the few bytes by which they differ in writing a
+  fractional number (§3).
 - A name starting with `_` belongs to LakePile. No application can use one: such a collection
   is not listed and is reached only from inside the library.
 - **Lake names** follow the rule for collection names, and must not be a device name of Windows:
   `CON`, `PRN`, `AUX`, `NUL`, `COM1` to `COM9`, `LPT1` to `LPT9`, in any letter case, with or
   without an extension.
-- A failure names the collection and the record id. It never repeats the content of a record,
-  nor a field name.
+- A failure names the collection and the record id, the id as §4 prints it. It never repeats
+  the content of a record, nor a field name.
 
 ## 8. What each write does with an id that exists
 
@@ -245,4 +261,5 @@ Every value that enters a lake passes the same checks, through whichever way it 
 | `delete` | nothing changes; returns `false` | deletes it; returns `true` |
 
 "Taken" means a record that is not deleted. `batch` and `putAll` make several of these changes
-as one: if one of them fails, none happens.
+as one: if one of them fails, none happens. A batch takes changes only while its block runs:
+once the block has ended, the batch and every collection taken from it fail with `conflict`.

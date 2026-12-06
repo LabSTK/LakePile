@@ -2,6 +2,7 @@ package dev.labstk.lakepile.guide
 
 import dev.labstk.lakepile.LakePile
 import dev.labstk.lakepile.LakePileException
+import dev.labstk.lakepile.PileLimits
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.RecordDraft
 import dev.labstk.lakepile.inMemory
@@ -110,6 +111,17 @@ class StoreAnythingExample {
                 lake.close()
                 events.get("trip-2")
             }
+        }
+
+    @Test
+    fun `a limit is raised where the lake is opened`() =
+        runTest {
+            // snippet:start limits
+            val lake = LakePile.inMemory { limits = PileLimits(recordBytes = 4 * 1024 * 1024) }
+            // snippet:end limits
+
+            assertEquals(4 * 1024 * 1024, lake.info().limits.recordBytes)
+            lake.close()
         }
 
     @Test

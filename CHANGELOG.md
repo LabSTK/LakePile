@@ -6,6 +6,63 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.3 (2026-12-06)
+
+Fixes for what the review of 0.1.2 found. Still a lake in memory, with no queries and no files.
+
+### Fixed
+
+- A version stamp cannot lie after the year 9999. One such stamp, applied with
+  `acceptVersionsFromTheFuture`, left a lake unable to write anything from then on: every record
+  got a time no record can have. Such a stamp can no longer be made
+  (`docs/adr/0007-a-version-stamp-ends-with-the-year-9999.md`).
+- An id is printed safely. `toString` of a record, a draft and an operation, and every failure
+  message, showed an id as it was, so an id with a line break could forge a line in a log. An id
+  is now cut to 40 characters and shown with `?` for control characters, line separators and
+  direction marks. `PileOperation.Delete` has a `toString` of its own for this.
+- `JsonElement.toPileValue()` fails with `limit_exceeded` for an element nested more than 128
+  levels deep. It used to exhaust the stack on an element built in code.
+- A value cannot be changed through a cast. `fields` of an object and `items` of a list handed
+  out the collections they hold, so a cast, or any Java code, could change a record that a lake
+  had already checked and stored.
+- A collection of a `batch { }` that is used after the batch has ended fails with `conflict`. It
+  used to do nothing, without saying so.
+- `PileValue.of`, and so `pileObject { }` and `pileListOf`, take `IntArray`, `LongArray`,
+  `ShortArray`, `ByteArray`, `DoubleArray`, `FloatArray` and `BooleanArray`, as the documentation
+  said they did.
+- The hints of the limits show the line that raises one:
+  `limits = PileLimits(recordBytes = …)`. The guide shows it too.
+
+### Changed
+
+- Property tests run on a runner of LakePile's own, `checkProperty` in `lakepile-testkit`.
+  `kotest-property` and the 55 components it brought into the verification metadata are gone
+  (`docs/adr/0006-property-tests-run-on-a-runner-of-our-own.md`).
+- On the JVM the functions that open a lake are in the class `OpenLakeKt`, which was
+  `LakePileFactoryKt`. Kotlin code is not affected.
+
+### Tests added for what was right and untested
+
+- The clock steps past a stamp of its own millisecond that has a larger counter. Without that, a
+  write would get a smaller version than the change it replaces, and be dropped.
+- A collection of LakePile's own (`_cache`) is reached only through `SystemAccess` and is never
+  listed.
+- A deletion carries the creation time of the record it deletes.
+
+### Corrected in the documents
+
+- The threat model said that both fuzz targets of 0.1.2 ran for thirty minutes. The target for
+  records ran for about nine, until the owner stopped it.
+- The specification said that a fractional number is written to JSON in its shortest form. That
+  is what Java 19 and later do. Older Java writes a few numbers longer (`2.0E23` as
+  `1.9999999999999998E23`), and the libraries run there too. The number read back is the same;
+  the text, and the measured size of a record, can differ by a few bytes
+  (`docs/adr/0005-a-fractional-number-is-written-as-the-runtime-writes-it.md`).
+- The threat model names two limits it did not state: the times that an operation handed to
+  `apply` brings with it are not checked, and the tests run on Java 25 and the iOS simulator
+  only, although the libraries are compiled for JVM 11 and meant for Android too. Both are open
+  with the owner.
+
 ## 0.1.2 (2026-12-03)
 
 The first version with a lake in it: values, records, the calls that write and read them, and a
