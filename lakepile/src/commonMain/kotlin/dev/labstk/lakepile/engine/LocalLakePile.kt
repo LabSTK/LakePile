@@ -20,6 +20,7 @@ import dev.labstk.lakepile.PileValidator
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.RecordDraft
 import dev.labstk.lakepile.ReplicaId
+import dev.labstk.lakepile.printable
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -90,9 +91,13 @@ internal class LocalLakePile(
 
     override suspend fun batch(block: BatchScope.() -> Unit): CommitInfo =
         write {
-            val changes = ArrayList<Change>()
-            Batch(changes).block()
-            changes
+            val batch = Batch()
+            try {
+                batch.block()
+            } finally {
+                batch.end()
+            }
+            batch.changes
         }.commit
 
     override suspend fun info(): LakeInfo {
@@ -123,7 +128,7 @@ internal class LocalLakePile(
         val latestAccepted = hybridClock.wallMilliseconds() + limits.versionAhead.inWholeMilliseconds
         val tooFar = operations.firstOrNull { it.version.milliseconds > latestAccepted } ?: return
         throw LakePileException.InvalidArgument(
-            "The version of record '${tooFar.id}' in collection '${tooFar.collection}' is more than " +
+            "The version of record '${printable(tooFar.id)}' in collection '${tooFar.collection}' is more than " +
                 "${limits.versionAhead} ahead of this lake's clock.",
             "Check the clock of the machine the change comes from. To restore data that a wrong clock stamped, " +
                 "pass acceptVersionsFromTheFuture = true.",
@@ -240,7 +245,8 @@ internal class LocalLakePile(
                     validator.content(change.collection, null, change.data)
                     if (current != null) {
                         throw LakePileException.AlreadyExists(
-                            "The id generator of this lake made the id '${change.id}', which already exists in collection '${change.collection}'.",
+                            "The id generator of this lake made the id '${printable(change.id)}', " +
+                                "which already exists in collection '${change.collection}'.",
                             "An id generator has to return an id that was never used before.",
                         )
                     }
@@ -255,7 +261,7 @@ internal class LocalLakePile(
                         current.data == change.data -> results.add(current)
 
                         else -> throw LakePileException.AlreadyExists(
-                            "Record '${change.id}' already exists in collection '${change.collection}', with other content.",
+                            "Record '${printable(change.id)}' already exists in collection '${change.collection}', with other content.",
                             "Use put to replace the record, or patch to change some of its fields.",
                         )
                     }
@@ -269,7 +275,9 @@ internal class LocalLakePile(
                 is Change.Patch -> {
                     if (current == null) {
                         throw LakePileException.NotFound(
-                            "Record '${change.id}' does not exist in collection '${change.collection}', so it cannot be patched.",
+                            "Record '${printable(
+                                change.id,
+                            )}' does not exist in collection '${change.collection}', so it cannot be patched.",
                             "Use put to create a record or to replace one.",
                         )
                     }
@@ -368,23 +376,44 @@ internal class LocalLakePile(
         private suspend fun single(change: () -> Change): PileRecord = write { listOf(change()) }.results.single()!!
     }
 
-    private inner class Batch(
-        private val changes: MutableList<Change>,
-    ) : BatchScope {
+    /** The changes of one `batch { }`, collected while its block runs. Once the block has ended nothing can be added. */
+    private inner class Batch : BatchScope {
+        val changes = ArrayList<Change>()
+
+        @Volatile
+        private var ended = false
+
+        fun end() {
+            ended = true
+        }
+
+        private fun ensureRunning() {
+            if (ended) {
+                throw LakePileException.Conflict(
+                    "This batch has ended, and nothing can be added to it any more.",
+                    "Make every change of a batch inside the block of batch { }.",
+                )
+            }
+        }
+
         override fun collection(name: String): BatchCollection {
+            ensureRunning()
             validator.collectionName(name)
             return object : BatchCollection {
                 override fun add(data: PileValue.Object): String {
+                    ensureRunning()
                     val id = idGenerator.nextId()
                     changes.add(Change.Add(name, id, data))
                     return id
                 }
 
                 override fun insert(draft: RecordDraft) {
+                    ensureRunning()
                     changes.add(Change.Insert(name, draft.id, draft.data))
                 }
 
                 override fun put(draft: RecordDraft) {
+                    ensureRunning()
                     changes.add(Change.Put(name, draft.id, draft.data))
                 }
 
@@ -392,10 +421,12 @@ internal class LocalLakePile(
                     id: String,
                     mergePatch: PileValue.Object,
                 ) {
+                    ensureRunning()
                     changes.add(Change.Patch(name, id, mergePatch))
                 }
 
                 override fun delete(id: String) {
+                    ensureRunning()
                     changes.add(Change.Delete(name, id))
                 }
             }

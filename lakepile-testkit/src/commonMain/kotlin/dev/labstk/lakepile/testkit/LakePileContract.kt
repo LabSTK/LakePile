@@ -1,5 +1,7 @@
 package dev.labstk.lakepile.testkit
 
+import dev.labstk.lakepile.BatchCollection
+import dev.labstk.lakepile.BatchScope
 import dev.labstk.lakepile.CollectionInfo
 import dev.labstk.lakepile.LakePile
 import dev.labstk.lakepile.LakePileException
@@ -401,6 +403,29 @@ public abstract class LakePileContract {
         }
 
     @Test
+    public fun aCollectionOfABatchCannotBeUsedAfterTheBatchHasEnded(): TestResult =
+        withLake { under ->
+            var keptCollection: BatchCollection? = null
+            var keptScope: BatchScope? = null
+            under.lake.batch {
+                keptScope = this
+                keptCollection = collection("events")
+            }
+
+            val failure = assertFailsWith<LakePileException.Conflict> { keptCollection!!.put(RecordDraft("late", walk)) }
+
+            assertEquals("conflict", failure.code)
+            assertEquals("This batch has ended, and nothing can be added to it any more.", failure.message)
+            assertEquals("Make every change of a batch inside the block of batch { }.", failure.hint)
+            assertFailsWith<LakePileException.Conflict> { keptCollection!!.add(walk) }
+            assertFailsWith<LakePileException.Conflict> { keptCollection!!.insert(RecordDraft("late", walk)) }
+            assertFailsWith<LakePileException.Conflict> { keptCollection!!.patch("late", walk) }
+            assertFailsWith<LakePileException.Conflict> { keptCollection!!.delete("late") }
+            assertFailsWith<LakePileException.Conflict> { keptScope!!.collection("events") }
+            assertEquals(emptyList(), under.lake.collections())
+        }
+
+    @Test
     public fun anEmptyBatchChangesNothing(): TestResult =
         withLake { under ->
             assertEquals(0, under.lake.batch { }.changes)
@@ -447,6 +472,19 @@ public abstract class LakePileContract {
         }
 
     @Test
+    public fun aFailureShowsAnIdWithoutItsLineBreaks(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            events.put(RecordDraft("one\nforged line", run))
+
+            val exists = assertFailsWith<LakePileException.AlreadyExists> { events.insert(RecordDraft("one\nforged line", walk)) }
+            val missing = assertFailsWith<LakePileException.NotFound> { events.patch("gone\r\nforged line", walk) }
+
+            assertEquals("Record 'one?forged line' already exists in collection 'events', with other content.", exists.message)
+            assertEquals("Record 'gone??forged line' does not exist in collection 'events', so it cannot be patched.", missing.message)
+        }
+
+    @Test
     public fun anIdLongerThanTheLimitIsRefused(): TestResult =
         withLake(PileLimits(idBytes = 8)) { under ->
             val events = under.lake.collection("events")
@@ -474,7 +512,8 @@ public abstract class LakePileContract {
             assertEquals("limit_exceeded", failure.code)
             assertEquals("Record 'big' in collection 'events' is 65 bytes as JSON; the limit is 64 bytes.", failure.message)
             assertEquals(
-                "Keep large content somewhere else and store a reference to it, or raise the limit recordBytes when opening the lake.",
+                "Keep large content somewhere else and store a reference to it, " +
+                    "or raise the limit where the lake is opened: limits = PileLimits(recordBytes = …).",
                 failure.hint,
             )
             assertFailsWith<LakePileException.LimitExceeded> { events.add(tooLarge) }

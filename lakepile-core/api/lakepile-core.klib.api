@@ -525,3 +525,4 @@ final fun (kotlinx.serialization.json/JsonElement).dev.labstk.lakepile/toPileVal
 final fun dev.labstk.lakepile/compareByCodePoint(kotlin/String, kotlin/String): kotlin/Int // dev.labstk.lakepile/compareByCodePoint|compareByCodePoint(kotlin.String;kotlin.String){}[0]
 final fun dev.labstk.lakepile/pileListOf(kotlin/Array<out kotlin/Any?>...): dev.labstk.lakepile/PileValue.List // dev.labstk.lakepile/pileListOf|pileListOf(kotlin.Array<out|kotlin.Any?>...){}[0]
 final fun dev.labstk.lakepile/pileObject(kotlin/Function1<dev.labstk.lakepile/PileObjectBuilder, kotlin/Unit>): dev.labstk.lakepile/PileValue.Object // dev.labstk.lakepile/pileObject|pileObject(kotlin.Function1<dev.labstk.lakepile.PileObjectBuilder,kotlin.Unit>){}[0]
+final fun dev.labstk.lakepile/printable(kotlin/String, kotlin/Int = ...): kotlin/String // dev.labstk.lakepile/printable|printable(kotlin.String;kotlin.Int){}[0]

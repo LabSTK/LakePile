@@ -83,6 +83,9 @@ class PileValidatorTest {
         val failure = assertFailsWith<LakePileException.InvalidArgument> { validator.collectionName("bad\u0007\nname " + "x".repeat(500)) }
 
         assertEquals("'bad??name xxxxxxxxxxxxxxxxxxxxxxxxxxxxxx…' is not a valid collection name.", failure.message)
+        val separators =
+            assertFailsWith<LakePileException.InvalidArgument> { validator.collectionName("a\u0085b\u2028c\u2029d\u202Ee\u2067f") }
+        assertEquals("'a?b?c?d?e?f' is not a valid collection name.", separators.message, "line separators and direction marks")
     }
 
     @Test

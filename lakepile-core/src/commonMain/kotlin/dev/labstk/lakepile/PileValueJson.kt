@@ -62,4 +62,23 @@ public fun PileValue.toJsonElement(plain: Boolean = false): JsonElement =
  * The value this kotlinx.serialization [JsonElement] stands for, by the same rules as
  * [PileValue.fromJson], and with the same failures.
  */
-public fun JsonElement.toPileValue(): PileValue = PileValue.fromJson(toString())
+public fun JsonElement.toPileValue(): PileValue {
+    // Printing an element walks it as deep as it is nested, so the depth is checked first.
+    refuseNestingDeeperThan(PileValue.MAX_NESTING_DEPTH, this)
+    return PileValue.fromJson(toString())
+}
+
+/** Fails with `limit_exceeded` when [element] has arrays and objects nested more than [levels] deep. Goes no deeper itself. */
+private fun refuseNestingDeeperThan(
+    levels: Int,
+    element: JsonElement,
+) {
+    val children: Collection<JsonElement> =
+        when (element) {
+            is JsonArray -> element
+            is JsonObject -> element.values
+            else -> return
+        }
+    if (levels == 0) throw nestingTooDeep()
+    for (child in children) refuseNestingDeeperThan(levels - 1, child)
+}

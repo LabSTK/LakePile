@@ -486,3 +486,8 @@ public final class dev/labstk/lakepile/ReplicaId$Companion {
 	public final fun random ()Ldev/labstk/lakepile/ReplicaId;
 }
 
+public final class dev/labstk/lakepile/Utf8Kt {
+	public static final fun printable (Ljava/lang/String;I)Ljava/lang/String;
+	public static synthetic fun printable$default (Ljava/lang/String;IILjava/lang/Object;)Ljava/lang/String;
+}
+

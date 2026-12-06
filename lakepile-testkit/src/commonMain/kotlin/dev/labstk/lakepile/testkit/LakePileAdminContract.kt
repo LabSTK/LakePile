@@ -152,6 +152,9 @@ public abstract class LakePileAdminContract {
 
             assertEquals("invalid_argument", failure.code)
             assertTrue("'too-far'" in failure.message, "the message names the record: ${failure.message}")
+            val forged = put("too\nfar", under.stamp(6.minutes), new)
+            val shown = assertFailsWith<LakePileException.InvalidArgument> { under.lake.admin().apply(listOf(forged)) }
+            assertTrue("'too?far'" in shown.message, "the message shows the id without its line break: ${shown.message}")
             assertNull(under.lake.collection("events").get("fine"))
             assertEquals(
                 1,
@@ -160,6 +163,43 @@ public abstract class LakePileAdminContract {
                     .apply(listOf(fine))
                     .changes,
             )
+        }
+
+    @Test
+    public fun aLocalWriteAfterApplyingAVersionOfTheSameMillisecondHasALargerVersion(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            events.put(RecordDraft("warm-up", old)) // the lake's clock now stands at this millisecond
+            val sameMillisecond = under.stamp(counter = 500)
+            under.lake.admin().apply(listOf(put("one", sameMillisecond, old)))
+
+            val written = events.put(RecordDraft("one", new))
+
+            assertTrue(written.version > sameMillisecond, "the local write must win over what it replaced")
+            assertEquals(new, events.get("one")?.data)
+        }
+
+    @Test
+    public fun noVersionLiesAfterTheLastTimeARecordCanHaveAndTheLakeStaysWritable(): TestResult =
+        withLake { under ->
+            val lastMillisecond = 253_402_300_799_999L // 9999-12-31T23:59:59.999Z
+            assertFailsWith<LakePileException.InvalidArgument> { HybridTimestamp(lastMillisecond + 1, 0, elsewhere) }
+            assertFailsWith<LakePileException.InvalidArgument> { HybridTimestamp(0xFFFF_FFFF_FFFFL, 0, elsewhere) }
+            val atTheEnd = put("restored", HybridTimestamp(lastMillisecond, 0, elsewhere), old)
+            under.lake.admin().apply(listOf(atTheEnd), acceptVersionsFromTheFuture = true)
+
+            val written = under.lake.collection("events").put(RecordDraft("local", new))
+
+            assertTrue(written.version > atTheEnd.version)
+            assertEquals(Instant.fromEpochMilliseconds(lastMillisecond), written.updatedAt)
+            assertEquals(
+                new,
+                under.lake
+                    .collection("events")
+                    .get("local")
+                    ?.data,
+            )
+            assertTrue(under.lake.collection("events").delete("local"))
         }
 
     @Test

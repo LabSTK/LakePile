@@ -4,7 +4,7 @@ import dev.labstk.lakepile.testkit.LakePileAdminContract
 import dev.labstk.lakepile.testkit.LakePileContract
 import dev.labstk.lakepile.testkit.LakeSetup
 
-private fun openInMemory(setup: LakeSetup): LakePile =
+internal fun openInMemory(setup: LakeSetup): LakePile =
     LakePile.inMemory {
         limits = setup.limits
         clock = setup.clock

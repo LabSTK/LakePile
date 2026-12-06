@@ -25,7 +25,7 @@ public class PileValidator(
     /** Checks the name of a collection that an application may use. */
     public fun collectionName(name: String) {
         if (!isName(name)) {
-            throw LakePileException.InvalidArgument("'${shortened(name)}' is not a valid collection name.", NAME_HINT)
+            throw LakePileException.InvalidArgument("'${printable(name)}' is not a valid collection name.", NAME_HINT)
         }
     }
 
@@ -36,7 +36,7 @@ public class PileValidator(
     public fun systemCollectionName(name: String) {
         if (name.length > LONGEST_NAME || !name.startsWith('_') || !isName(name.substring(1))) {
             throw LakePileException.InvalidArgument(
-                "'${shortened(name)}' is not a valid name for a collection of LakePile's own.",
+                "'${printable(name)}' is not a valid name for a collection of LakePile's own.",
                 "Such a name is '_' followed by letters, digits, '_', '.' and '-'.",
             )
         }
@@ -49,11 +49,11 @@ public class PileValidator(
      */
     public fun lakeName(name: String) {
         if (!isName(name)) {
-            throw LakePileException.InvalidArgument("'${shortened(name)}' is not a valid lake name.", NAME_HINT)
+            throw LakePileException.InvalidArgument("'${printable(name)}' is not a valid lake name.", NAME_HINT)
         }
         if (name.substringBefore('.').uppercase() in WINDOWS_DEVICE_NAMES) {
             throw LakePileException.InvalidArgument(
-                "'${shortened(name)}' cannot be a lake name: Windows keeps that name for a device.",
+                "'${printable(name)}' cannot be a lake name: Windows keeps that name for a device.",
                 "Choose another name. A lake's name becomes a directory name, and has to work on every system.",
             )
         }
@@ -85,11 +85,11 @@ public class PileValidator(
         id: String?,
         data: PileValue.Object,
     ) {
-        val what = if (id == null) "A new record for collection '$collection'" else "Record '${shortened(id)}' in collection '$collection'"
+        val what = if (id == null) "A new record for collection '$collection'" else "Record '${printable(id)}' in collection '$collection'"
         if (nestingDepth(data) > limits.nestingDepth) {
             throw LakePileException.LimitExceeded(
                 "$what is nested more than ${limits.nestingDepth} levels deep.",
-                "Flatten the structure, or raise the limit nestingDepth when opening the lake.",
+                "Flatten the structure, or raise the limit where the lake is opened: limits = PileLimits(nestingDepth = …).",
             )
         }
         checkText(what, data)
@@ -98,7 +98,8 @@ public class PileValidator(
         if (sink.bytes > limits.recordBytes) {
             throw LakePileException.LimitExceeded(
                 "$what is ${sink.bytes} bytes as JSON; the limit is ${limits.recordBytes} bytes.",
-                "Keep large content somewhere else and store a reference to it, or raise the limit recordBytes when opening the lake.",
+                "Keep large content somewhere else and store a reference to it, " +
+                    "or raise the limit where the lake is opened: limits = PileLimits(recordBytes = …).",
             )
         }
     }
@@ -129,7 +130,7 @@ public class PileValidator(
                     if (bytes > limits.keyBytes) {
                         throw LakePileException.LimitExceeded(
                             "$what has a field name of $bytes bytes; the limit is ${limits.keyBytes} bytes.",
-                            "Use a shorter field name, or raise the limit keyBytes when opening the lake.",
+                            "Use a shorter field name, or raise the limit where the lake is opened: limits = PileLimits(keyBytes = …).",
                         )
                     }
                     checkText(what, item)

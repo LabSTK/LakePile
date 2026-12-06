@@ -91,8 +91,8 @@ public sealed interface PileValue {
     public class List(
         items: kotlin.collections.List<PileValue>,
     ) : PileValue {
-        /** The values, in order. A copy of what was given. */
-        public val items: kotlin.collections.List<PileValue> = items.toList()
+        /** The values, in order. A copy of what was given, which cannot be changed, also not through a cast or from Java. */
+        public val items: kotlin.collections.List<PileValue> = ReadOnlyItems(items.toList())
 
         internal val depth: kotlin.Int = nestingDepthOf(this.items)
 
@@ -113,8 +113,11 @@ public sealed interface PileValue {
     public class Object(
         fields: Map<String, PileValue>,
     ) : PileValue {
-        /** The fields, in the order they were given. A copy of what was given. */
-        public val fields: Map<String, PileValue> = LinkedHashMap(fields)
+        /**
+         * The fields, in the order they were given. A copy of what was given, which cannot be
+         * changed, also not through a cast or from Java.
+         */
+        public val fields: Map<String, PileValue> = ReadOnlyFields(LinkedHashMap(fields))
 
         internal val depth: kotlin.Int = nestingDepthOf(this.fields.values)
 
@@ -139,7 +142,8 @@ public sealed interface PileValue {
         /**
          * The value for a Kotlin value: `null`, a `Boolean`, a whole number (`Byte`, `Short`, `Int`,
          * `Long`), a fractional number (`Float`, `Double`), a `String`, an [Instant], a list or an
-         * array of these, a `Map` with `String` keys, or a [PileValue] itself.
+         * array of these (an `Array`, or an array of numbers or Booleans such as `IntArray`), a
+         * `Map` with `String` keys, or a [PileValue] itself.
          *
          * Anything else fails with `invalid_argument`.
          */
@@ -236,6 +240,34 @@ public sealed interface PileValue {
                     List(value.map { convert(it, depth + 1) })
                 }
 
+                is IntArray -> {
+                    List(value.map { Int(it.toLong()) })
+                }
+
+                is LongArray -> {
+                    List(value.map { Int(it) })
+                }
+
+                is ShortArray -> {
+                    List(value.map { Int(it.toLong()) })
+                }
+
+                is ByteArray -> {
+                    List(value.map { Int(it.toLong()) })
+                }
+
+                is DoubleArray -> {
+                    List(value.map { Float(it) })
+                }
+
+                is FloatArray -> {
+                    List(value.map { Float(it.toDouble()) })
+                }
+
+                is BooleanArray -> {
+                    List(value.map { Bool(it) })
+                }
+
                 else -> {
                     throw LakePileException.InvalidArgument(
                         "A value of type ${value::class.simpleName ?: "unknown"} cannot be stored.",
@@ -297,6 +329,56 @@ internal fun truncateToMilliseconds(instant: Instant): Instant {
     if (seconds < MIN_TIME_MILLISECONDS / 1000 || seconds > MAX_TIME_MILLISECONDS / 1000) throw timeOutOfRange()
     val milliseconds = seconds * 1000 + instant.nanosecondsOfSecond / 1_000_000
     return Instant.fromEpochMilliseconds(milliseconds)
+}
+
+/** The items of a list as a list that cannot be changed: it has no way to change it, whatever it is cast to. */
+private class ReadOnlyItems(
+    private val items: List<PileValue>,
+) : AbstractList<PileValue>() {
+    override val size: Int get() = items.size
+
+    override fun get(index: Int): PileValue = items[index]
+}
+
+/**
+ * The fields of an object as a map that cannot be changed. The map, its keys, its values, its
+ * entries and each entry have no way to change anything, whatever they are cast to.
+ */
+private class ReadOnlyFields(
+    private val fields: Map<String, PileValue>,
+) : AbstractMap<String, PileValue>() {
+    override val entries: Set<Map.Entry<String, PileValue>> =
+        object : AbstractSet<Map.Entry<String, PileValue>>() {
+            override val size: Int get() = fields.size
+
+            override fun iterator(): Iterator<Map.Entry<String, PileValue>> {
+                val inside = fields.entries.iterator()
+                return object : Iterator<Map.Entry<String, PileValue>> {
+                    override fun hasNext(): Boolean = inside.hasNext()
+
+                    override fun next(): Map.Entry<String, PileValue> = inside.next().let { ReadOnlyField(it.key, it.value) }
+                }
+            }
+        }
+
+    override val size: Int get() = fields.size
+
+    // The two below would otherwise search the entries one by one.
+    override fun get(key: String): PileValue? = fields[key]
+
+    override fun containsKey(key: String): Boolean = fields.containsKey(key)
+}
+
+private class ReadOnlyField(
+    override val key: String,
+    override val value: PileValue,
+) : Map.Entry<String, PileValue> {
+    override fun equals(other: Any?): Boolean = other is Map.Entry<*, *> && other.key == key && other.value == value
+
+    // As every entry of a map hashes, so that the hash of the fields is that of any equal map.
+    override fun hashCode(): Int = key.hashCode() xor value.hashCode()
+
+    override fun toString(): String = "$key=$value"
 }
 
 private fun nestingDepthOf(children: Collection<PileValue>): Int {

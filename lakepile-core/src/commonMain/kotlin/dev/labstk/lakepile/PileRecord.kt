@@ -28,9 +28,13 @@ public data class PileRecord(
         truncateToMilliseconds(updatedAt)
     }
 
-    /** The id, the times, the version and the number of fields. Never the content. */
+    /**
+     * The id, the times, the version and the number of fields. Never the content. An id is cut
+     * to 40 characters and shown without its control characters; [id] has it as it is.
+     */
+    @OptIn(InternalLakePileApi::class)
     override fun toString(): String =
-        "PileRecord(id=$id, createdAt=${formatTime(createdAt)}, updatedAt=${formatTime(updatedAt)}, " +
+        "PileRecord(id=${printable(id)}, createdAt=${formatTime(createdAt)}, updatedAt=${formatTime(updatedAt)}, " +
             "version=$version, deleted=$deleted, fields=${data.fields.size})"
 
     /** Reading a record back from JSON. */
@@ -85,6 +89,7 @@ public data class RecordDraft(
     /** The content. */
     val data: PileValue.Object,
 ) {
-    /** The id and the number of fields. Never the content. */
-    override fun toString(): String = "RecordDraft(id=$id, fields=${data.fields.size})"
+    /** The id, cut and without control characters as in [PileRecord.toString], and the number of fields. Never the content. */
+    @OptIn(InternalLakePileApi::class)
+    override fun toString(): String = "RecordDraft(id=${printable(id)}, fields=${data.fields.size})"
 }

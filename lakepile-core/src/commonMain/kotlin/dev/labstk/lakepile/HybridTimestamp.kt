@@ -37,7 +37,10 @@ public data class ReplicaId(
  * changed the same record, the version with the larger stamp wins.
  */
 public data class HybridTimestamp(
-    /** Milliseconds since 1970-01-01T00:00:00Z, in 48 bits. */
+    /**
+     * Milliseconds since 1970-01-01T00:00:00Z. They fit in 48 bits and end with the year 9999,
+     * so the time of a version is always a time a record can have.
+     */
     val milliseconds: Long,
     /** Counts the stamps handed out within one millisecond, in 16 bits. */
     val counter: Int,
@@ -47,7 +50,8 @@ public data class HybridTimestamp(
     init {
         if (milliseconds !in 0..MAX_MILLISECONDS || counter !in 0..MAX_COUNTER) {
             throw LakePileException.InvalidArgument(
-                "A version stamp has milliseconds in 48 bits and a counter in 16 bits; this one is outside that.",
+                "A version stamp has milliseconds from 1970 to the end of the year 9999 and a counter in 16 bits; " +
+                    "this one is outside that.",
             )
         }
     }
@@ -67,11 +71,14 @@ public data class HybridTimestamp(
 
     /** Reading a stamp back from its text. */
     public companion object {
-        internal const val MAX_MILLISECONDS: Long = 0xFFFF_FFFF_FFFFL
+        internal const val MAX_MILLISECONDS: Long = MAX_TIME_MILLISECONDS
         internal const val MAX_COUNTER: Int = 0xFFFF
         private const val TEXT_LENGTH = 34
 
-        /** Reads the text form that [toString] writes. Anything else fails with `invalid_argument`. */
+        /**
+         * Reads the text form that [toString] writes. Anything else fails with `invalid_argument`,
+         * and so does a stamp after the year 9999.
+         */
         public fun parse(text: String): HybridTimestamp {
             if (text.length == TEXT_LENGTH && text[12] == '-' && text[17] == '-') {
                 val milliseconds = unhex(text, 0, 12)

@@ -37,17 +37,40 @@ internal fun utf8Length(text: String): Int {
     return bytes
 }
 
-/** [text] cut to [length] characters for an error message, with a mark when something was cut. */
-internal fun shortened(
+/**
+ * [text] as it can be printed in a message or a log without harm: cut to [length] characters,
+ * with a mark when something was cut, and with `?` in place of every character that could start
+ * a new line or change the direction of the text around it.
+ */
+@InternalLakePileApi
+public fun printable(
     text: String,
     length: Int = 40,
 ): String {
-    val printable = StringBuilder()
+    val result = StringBuilder()
     for (character in text) {
-        if (printable.length == length) return "$printable…"
-        printable.append(if (character.code < 0x20 || character.isSurrogate() || character.code == 0x7F) '?' else character)
+        if (result.length == length) return "$result…"
+        result.append(if (isSafeToPrint(character)) character else '?')
     }
-    return printable.toString()
+    return result.toString()
+}
+
+private fun isSafeToPrint(character: Char): Boolean {
+    val code = character.code
+    return when {
+        code < 0x20 -> false
+
+        // DEL and the second block of control characters, with NEL (next line) among them.
+        code in 0x7F..0x9F -> false
+
+        // Line separator, paragraph separator, and the marks that embed or override text direction.
+        code in 0x2028..0x202E -> false
+
+        // The marks that isolate text direction.
+        code in 0x2066..0x2069 -> false
+
+        else -> !character.isSurrogate()
+    }
 }
 
 /** The text that [bytes] are as UTF-8. Bytes that are not valid UTF-8 are refused, never replaced. */

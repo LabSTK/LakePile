@@ -4,6 +4,9 @@ import dev.labstk.lakepile.testkit.PileArbs
 import dev.labstk.lakepile.testkit.checkProperty
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.runTest
+import kotlinx.serialization.json.JsonArray
+import kotlinx.serialization.json.JsonElement
+import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -239,6 +242,25 @@ class PileValueJsonTest {
         assertFailsWith<LakePileException.LimitExceeded> { PileValue.fromJson("[".repeat(200_000)) }
         assertFailsWith<LakePileException.LimitExceeded> { PileValue.fromJson("{\"a\":".repeat(200_000)) }
         assertFailsWith<LakePileException.LimitExceeded> { PileValue.fromJson("1".repeat(1025) + ".0") }
+    }
+
+    @Test
+    fun aJsonElementNestedDeeperThanAnyLakeAllowsIsRefusedBeforeItCanExhaustTheStack() {
+        fun nested(
+            depth: Int,
+            inObjects: Boolean = false,
+        ): JsonElement {
+            var element: JsonElement = JsonPrimitive(1)
+            repeat(depth) { element = if (inObjects) JsonObject(mapOf("a" to element)) else JsonArray(listOf(element)) }
+            return element
+        }
+
+        assertIs<PileValue.List>(nested(128).toPileValue())
+        assertIs<PileValue.Object>(nested(128, inObjects = true).toPileValue())
+        for (tooDeep in listOf(nested(129), nested(129, inObjects = true), nested(100_000), nested(100_000, inObjects = true))) {
+            val failure = assertFailsWith<LakePileException.LimitExceeded> { tooDeep.toPileValue() }
+            assertEquals("A value is nested more than 128 levels deep.", failure.message)
+        }
     }
 
     @Test

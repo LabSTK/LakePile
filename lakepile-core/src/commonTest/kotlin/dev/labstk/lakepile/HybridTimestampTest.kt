@@ -25,7 +25,7 @@ class HybridTimestampTest {
 
         assertEquals("0193582a6b2e-00ff-0123456789abcdef", stamp.toString())
         assertEquals(stamp, HybridTimestamp.parse("0193582a6b2e-00ff-0123456789abcdef"))
-        assertEquals("ffffffffffff-ffff-ffffffffffffffff", HybridTimestamp(0xFFFF_FFFF_FFFFL, 0xFFFF, ReplicaId(-1)).toString())
+        assertEquals("e677d21fdbff-ffff-ffffffffffffffff", HybridTimestamp(MAX_TIME_MILLISECONDS, 0xFFFF, ReplicaId(-1)).toString())
         assertEquals("ffffffffffffffff", ReplicaId(-1).toString())
     }
 
@@ -41,6 +41,8 @@ class HybridTimestampTest {
                 "0193582a6b2g-00ff-0123456789abcdef",
                 "-193582a6b2e-00ff-0123456789abcdef",
                 "0193582a6b2e-00ff-0123456789abcde ",
+                "e677d21fdc00-0000-0123456789abcdef", // one millisecond after the year 9999
+                "ffffffffffff-0000-0123456789abcdef",
             )
         for (text in refused) {
             val failure = assertFailsWith<LakePileException.InvalidArgument>("the text <$text>") { HybridTimestamp.parse(text) }
@@ -49,11 +51,22 @@ class HybridTimestampTest {
     }
 
     @Test
-    fun aStampOutsideItsBitsCannotBeMade() {
+    fun aStampOutsideItsRangeCannotBeMade() {
+        HybridTimestamp(0, 0, replica)
+        HybridTimestamp(MAX_TIME_MILLISECONDS, 0xFFFF, replica)
+
         assertFailsWith<LakePileException.InvalidArgument> { HybridTimestamp(-1, 0, replica) }
         assertFailsWith<LakePileException.InvalidArgument> { HybridTimestamp(0x1_0000_0000_0000L, 0, replica) }
         assertFailsWith<LakePileException.InvalidArgument> { HybridTimestamp(0, -1, replica) }
         assertFailsWith<LakePileException.InvalidArgument> { HybridTimestamp(0, 0x1_0000, replica) }
+        val failure =
+            assertFailsWith<LakePileException.InvalidArgument>("a stamp after the last time a record can have") {
+                HybridTimestamp(MAX_TIME_MILLISECONDS + 1, 0, replica)
+            }
+        assertEquals(
+            "A version stamp has milliseconds from 1970 to the end of the year 9999 and a counter in 16 bits; this one is outside that.",
+            failure.message,
+        )
     }
 
     @Test
@@ -67,7 +80,7 @@ class HybridTimestampTest {
 
                 fun draw() =
                     HybridTimestamp(
-                        (random.nextLong(0, 3) * 0x7FFF_FFFF_FFFFL + random.nextLong(0, 3)).coerceAtMost(0xFFFF_FFFF_FFFFL),
+                        (random.nextLong(0, 3) * 0x7FFF_FFFF_FFFFL + random.nextLong(0, 3)).coerceAtMost(MAX_TIME_MILLISECONDS),
                         (random.nextInt(0, 3) * 0x7FFF + random.nextInt(0, 3)).coerceAtMost(0xFFFF),
                         ReplicaId(if (random.nextBoolean()) random.nextLong() else random.nextLong(-2, 3)),
                     )
@@ -143,5 +156,36 @@ class HybridTimestampTest {
         assertEquals(HybridTimestamp(5001, 0, replica), restored.next())
         wall.time = Instant.fromEpochMilliseconds(-5)
         assertEquals(HybridTimestamp(0, 0, replica), HybridLogicalClock(wall, replica).next(), "a wall clock before 1970 counts as 1970")
+    }
+
+    @OptIn(InternalLakePileApi::class)
+    @Test
+    fun theClockStepsPastAStampOfItsOwnMillisecondThatHasALargerCounter() {
+        val wall = TestClock(Instant.fromEpochMilliseconds(1000))
+        val clock = HybridLogicalClock(wall, replica)
+        assertEquals(HybridTimestamp(1000, 0, replica), clock.next())
+
+        clock.observe(HybridTimestamp(1000, 7, ReplicaId(9)))
+
+        assertEquals(HybridTimestamp(1000, 8, replica), clock.next(), "the next stamp is larger than the one the clock was shown")
+        clock.observe(HybridTimestamp(1000, 3, ReplicaId(9)))
+        assertEquals(HybridTimestamp(1000, 9, replica), clock.next(), "a smaller counter changes nothing")
+    }
+
+    @OptIn(InternalLakePileApi::class)
+    @Test
+    fun theClockStopsAtTheLastStampThereIsAndNeverLeavesTheRangeOfATime() {
+        val wall = TestClock(Instant.fromEpochMilliseconds(1000))
+        val atTheEnd = HybridLogicalClock(wall, replica, last = HybridTimestamp(MAX_TIME_MILLISECONDS, 0xFFFE, replica))
+
+        assertEquals(HybridTimestamp(MAX_TIME_MILLISECONDS, 0xFFFF, replica), atTheEnd.next())
+        val failure = assertFailsWith<LakePileException.Conflict> { atTheEnd.next() }
+        assertEquals("conflict", failure.code)
+        wall.time = Instant.fromEpochMilliseconds(Long.MAX_VALUE)
+        assertEquals(
+            MAX_TIME_MILLISECONDS,
+            HybridLogicalClock(wall, replica).next().milliseconds,
+            "a wall clock after 9999 counts as its end",
+        )
     }
 }

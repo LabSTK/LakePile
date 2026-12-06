@@ -2,9 +2,12 @@ package dev.labstk.lakepile
 
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertFails
 import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /** Protects what a value is: how it is made, that it cannot change, and what can never be one. */
@@ -25,6 +28,14 @@ class PileValueTest {
         assertEquals(PileValue.Time(time), PileValue.of(time))
         assertEquals(PileValue.List(listOf(PileValue.Int(1), PileValue.Text("a"))), PileValue.of(listOf(1, "a")))
         assertEquals(PileValue.List(listOf(PileValue.Int(1))), PileValue.of(arrayOf(1)))
+        assertEquals(pileListOf(1, 2), PileValue.of(intArrayOf(1, 2)))
+        assertEquals(pileListOf(1, 2), PileValue.of(longArrayOf(1, 2)))
+        assertEquals(pileListOf(1, 2), PileValue.of(shortArrayOf(1, 2)))
+        assertEquals(pileListOf(1, 2), PileValue.of(byteArrayOf(1, 2)))
+        assertEquals(pileListOf(0.5, 8.4), PileValue.of(doubleArrayOf(0.5, 8.4)))
+        assertEquals(pileListOf(0.5), PileValue.of(floatArrayOf(0.5f)))
+        assertEquals(pileListOf(true, false), PileValue.of(booleanArrayOf(true, false)))
+        assertEquals(pileObject { "numbers" to pileListOf(1, 2) }, pileObject { "numbers" to intArrayOf(1, 2) })
         assertEquals(PileValue.Object(mapOf("a" to PileValue.Int(1))), PileValue.of(mapOf("a" to 1)))
         assertEquals(PileValue.Text("kept"), PileValue.of(PileValue.Text("kept")))
     }
@@ -75,6 +86,26 @@ class PileValueTest {
 
         assertEquals(setOf("a"), objectValue.fields.keys)
         assertEquals(1, listValue.items.size)
+    }
+
+    @Test
+    fun aValueCannotBeChangedThroughACastOfItsFieldsOrItems() {
+        val objectValue = pileObject { "a" to 1 }
+        val listValue = pileListOf(1, 2)
+
+        assertFails("put into the fields") { (objectValue.fields as MutableMap<String, PileValue>)["b"] = PileValue.Int(2) }
+        assertFails("remove a key") { (objectValue.fields.keys as MutableSet<String>).remove("a") }
+        assertFails("clear the values") { (objectValue.fields.values as MutableCollection<PileValue>).clear() }
+        assertFails("clear the entries") { (objectValue.fields.entries as MutableSet<Map.Entry<String, PileValue>>).clear() }
+        assertFails("set the value of an entry") {
+            (objectValue.fields.entries.first() as MutableMap.MutableEntry<String, PileValue>).setValue(PileValue.Null)
+        }
+        assertFails("add an item") { (listValue.items as MutableList<PileValue>).add(PileValue.Int(3)) }
+        assertFails("set an item") { (listValue.items as MutableList<PileValue>)[0] = PileValue.Int(3) }
+
+        assertEquals(pileObject { "a" to 1 }, objectValue)
+        assertEquals(pileListOf(1, 2), listValue)
+        assertEquals("""{"a":1}""", objectValue.toJson())
     }
 
     @Test
@@ -156,6 +187,25 @@ class PileValueTest {
             PileOperation.Put("events", "one", version, time, time, secret).toString(),
         )
         assertEquals("""{"password":"the-secret"}""", secret.toString())
+        val forged = "one\n2026-01-01 ERROR forged line that goes on and on"
+        assertEquals(
+            "PileRecord(id=one?2026-01-01 ERROR forged line that go…, createdAt=2026-11-22T10:00:00.000Z, " +
+                "updatedAt=2026-11-22T10:00:00.000Z, version=000000000001-0002-0000000000000003, deleted=false, fields=1)",
+            PileRecord(forged, secret, time, time, version).toString(),
+        )
+        assertEquals("RecordDraft(id=one?2026-01-01 ERROR forged line that go…, fields=1)", RecordDraft(forged, secret).toString())
+        for (operation in listOf(
+            PileOperation.Put("events", forged, version, time, time, secret),
+            PileOperation.Delete("events", forged, version, time, time),
+        )) {
+            assertFalse('\n' in operation.toString(), "an operation prints the line break of an id: $operation")
+            assertTrue("id=one?2026-01-01 ERROR forged line that go…" in operation.toString(), operation.toString())
+        }
+        assertEquals(
+            "Delete(collection=events, id=one, version=000000000001-0002-0000000000000003, " +
+                "createdAt=2026-11-22T10:00:00.000Z, updatedAt=2026-11-22T10:00:00.000Z)",
+            PileOperation.Delete("events", "one", version, time, time).toString(),
+        )
         assertEquals("""{"password":"the-secret"}""", record.data.toString())
     }
 }

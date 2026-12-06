@@ -80,7 +80,11 @@ public interface PileCollection {
     public suspend fun clear(): Long
 }
 
-/** The changes of one [LakePile.batch]. Nothing is written until the block has ended. */
+/**
+ * The changes of one [LakePile.batch]. Nothing is written until the block has ended. Once it has,
+ * this scope and every collection taken from it fail with `conflict`: a change made then would
+ * belong to no batch.
+ */
 @PileValueDsl
 public interface BatchScope {
     /** The collection named [name], for changes that are part of this batch. */

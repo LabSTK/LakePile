@@ -11,7 +11,7 @@ public final class dev/labstk/lakepile/LakeConfig {
 	public final fun setReplicaId (Ldev/labstk/lakepile/ReplicaId;)V
 }
 
-public final class dev/labstk/lakepile/LakePileFactoryKt {
+public final class dev/labstk/lakepile/OpenLakeKt {
 	public static final fun inMemory (Ldev/labstk/lakepile/LakePile$Companion;Lkotlin/jvm/functions/Function1;)Ldev/labstk/lakepile/LakePile;
 	public static synthetic fun inMemory$default (Ldev/labstk/lakepile/LakePile$Companion;Lkotlin/jvm/functions/Function1;ILjava/lang/Object;)Ldev/labstk/lakepile/LakePile;
 }

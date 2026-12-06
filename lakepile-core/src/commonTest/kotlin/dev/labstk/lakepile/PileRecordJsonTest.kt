@@ -108,7 +108,7 @@ class PileRecordJsonTest {
                         updatedAt = random.nextTime(),
                         version =
                             HybridTimestamp(
-                                random.nextLong(0, 0xFFFF_FFFF_FFFFL),
+                                random.nextLong(0, MAX_TIME_MILLISECONDS + 1),
                                 random.nextInt(0, 65_536),
                                 ReplicaId(random.nextLong()),
                             ),

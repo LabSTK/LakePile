@@ -37,9 +37,13 @@ public sealed interface PileOperation {
             truncateToMilliseconds(updatedAt)
         }
 
-        /** Everything but the content, of which only the number of fields is printed. */
+        /**
+         * Everything but the content, of which only the number of fields is printed. The
+         * collection and the id are cut and shown without control characters.
+         */
+        @OptIn(InternalLakePileApi::class)
         override fun toString(): String =
-            "Put(collection=$collection, id=$id, version=$version, createdAt=${formatTime(createdAt)}, " +
+            "Put(collection=${printable(collection)}, id=${printable(id)}, version=$version, createdAt=${formatTime(createdAt)}, " +
                 "updatedAt=${formatTime(updatedAt)}, fields=${data.fields.size})"
     }
 
@@ -55,5 +59,11 @@ public sealed interface PileOperation {
             truncateToMilliseconds(createdAt)
             truncateToMilliseconds(updatedAt)
         }
+
+        /** The collection and the id, cut and shown without control characters, the version and the times. */
+        @OptIn(InternalLakePileApi::class)
+        override fun toString(): String =
+            "Delete(collection=${printable(collection)}, id=${printable(id)}, version=$version, " +
+                "createdAt=${formatTime(createdAt)}, updatedAt=${formatTime(updatedAt)})"
     }
 }
