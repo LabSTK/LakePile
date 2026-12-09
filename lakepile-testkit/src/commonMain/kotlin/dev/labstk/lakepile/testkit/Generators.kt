@@ -3,6 +3,7 @@ package dev.labstk.lakepile.testkit
 import dev.labstk.lakepile.HybridTimestamp
 import dev.labstk.lakepile.PileOperation
 import dev.labstk.lakepile.PileValue
+import dev.labstk.lakepile.Query
 import dev.labstk.lakepile.ReplicaId
 import kotlinx.coroutines.CancellationException
 import kotlin.random.Random
@@ -84,14 +85,14 @@ public fun Random.nextPileObject(depth: Int = 3): PileValue.Object {
     return PileValue.Object(fields)
 }
 
-private fun Random.nextWholeNumber(): Long =
+internal fun Random.nextWholeNumber(): Long =
     when (nextInt(3)) {
         0 -> INTERESTING_WHOLE_NUMBERS[nextInt(INTERESTING_WHOLE_NUMBERS.size)]
         1 -> nextLong(-1000, 1000)
         else -> nextLong()
     }
 
-private fun Random.nextFraction(): Double {
+internal fun Random.nextFraction(): Double {
     when (nextInt(3)) {
         0 -> return INTERESTING_FRACTIONS[nextInt(INTERESTING_FRACTIONS.size)]
         1 -> return nextDouble(-1000.0, 1000.0)
@@ -102,7 +103,7 @@ private fun Random.nextFraction(): Double {
     }
 }
 
-private fun Random.nextText(): String =
+internal fun Random.nextText(): String =
     if (nextBoolean()) {
         INTERESTING_TEXTS[nextInt(INTERESTING_TEXTS.size)]
     } else {
@@ -154,6 +155,9 @@ public object PileGenerators {
 
     /** A time in the years 0000 to 9999, in whole milliseconds. */
     public fun time(): (Random) -> Instant = { it.nextTime() }
+
+    /** Any query that can be made, also one that makes no sense: see [nextQuery]. */
+    public fun query(): (Random) -> Query = { it.nextQuery() }
 
     /** A seed for a test that draws its own values. */
     public fun seed(): (Random) -> Long = { it.nextLong() }
