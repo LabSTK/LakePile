@@ -496,6 +496,38 @@ sealed interface dev.labstk.lakepile/Stage { // dev.labstk.lakepile/Stage|null[0
     }
 }
 
+final class dev.labstk.lakepile.damql/FilterParseResult { // dev.labstk.lakepile.damql/FilterParseResult|null[0]
+    constructor <init>(dev.labstk.lakepile/Expr?, kotlin.collections/List<dev.labstk.lakepile/Diagnostic>) // dev.labstk.lakepile.damql/FilterParseResult.<init>|<init>(dev.labstk.lakepile.Expr?;kotlin.collections.List<dev.labstk.lakepile.Diagnostic>){}[0]
+
+    final val diagnostics // dev.labstk.lakepile.damql/FilterParseResult.diagnostics|{}diagnostics[0]
+        final fun <get-diagnostics>(): kotlin.collections/List<dev.labstk.lakepile/Diagnostic> // dev.labstk.lakepile.damql/FilterParseResult.diagnostics.<get-diagnostics>|<get-diagnostics>(){}[0]
+    final val expression // dev.labstk.lakepile.damql/FilterParseResult.expression|{}expression[0]
+        final fun <get-expression>(): dev.labstk.lakepile/Expr? // dev.labstk.lakepile.damql/FilterParseResult.expression.<get-expression>|<get-expression>(){}[0]
+
+    final fun component1(): dev.labstk.lakepile/Expr? // dev.labstk.lakepile.damql/FilterParseResult.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<dev.labstk.lakepile/Diagnostic> // dev.labstk.lakepile.damql/FilterParseResult.component2|component2(){}[0]
+    final fun copy(dev.labstk.lakepile/Expr? = ..., kotlin.collections/List<dev.labstk.lakepile/Diagnostic> = ...): dev.labstk.lakepile.damql/FilterParseResult // dev.labstk.lakepile.damql/FilterParseResult.copy|copy(dev.labstk.lakepile.Expr?;kotlin.collections.List<dev.labstk.lakepile.Diagnostic>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile.damql/FilterParseResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile.damql/FilterParseResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile.damql/FilterParseResult.toString|toString(){}[0]
+}
+
+final class dev.labstk.lakepile.damql/ParseResult { // dev.labstk.lakepile.damql/ParseResult|null[0]
+    constructor <init>(dev.labstk.lakepile/Query?, kotlin.collections/List<dev.labstk.lakepile/Diagnostic>) // dev.labstk.lakepile.damql/ParseResult.<init>|<init>(dev.labstk.lakepile.Query?;kotlin.collections.List<dev.labstk.lakepile.Diagnostic>){}[0]
+
+    final val diagnostics // dev.labstk.lakepile.damql/ParseResult.diagnostics|{}diagnostics[0]
+        final fun <get-diagnostics>(): kotlin.collections/List<dev.labstk.lakepile/Diagnostic> // dev.labstk.lakepile.damql/ParseResult.diagnostics.<get-diagnostics>|<get-diagnostics>(){}[0]
+    final val query // dev.labstk.lakepile.damql/ParseResult.query|{}query[0]
+        final fun <get-query>(): dev.labstk.lakepile/Query? // dev.labstk.lakepile.damql/ParseResult.query.<get-query>|<get-query>(){}[0]
+
+    final fun component1(): dev.labstk.lakepile/Query? // dev.labstk.lakepile.damql/ParseResult.component1|component1(){}[0]
+    final fun component2(): kotlin.collections/List<dev.labstk.lakepile/Diagnostic> // dev.labstk.lakepile.damql/ParseResult.component2|component2(){}[0]
+    final fun copy(dev.labstk.lakepile/Query? = ..., kotlin.collections/List<dev.labstk.lakepile/Diagnostic> = ...): dev.labstk.lakepile.damql/ParseResult // dev.labstk.lakepile.damql/ParseResult.copy|copy(dev.labstk.lakepile.Query?;kotlin.collections.List<dev.labstk.lakepile.Diagnostic>){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile.damql/ParseResult.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile.damql/ParseResult.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile.damql/ParseResult.toString|toString(){}[0]
+}
+
 final class dev.labstk.lakepile/Aggregate { // dev.labstk.lakepile/Aggregate|null[0]
     constructor <init>(kotlin/String?, kotlin/String, kotlin.collections/List<dev.labstk.lakepile/Expr>) // dev.labstk.lakepile/Aggregate.<init>|<init>(kotlin.String?;kotlin.String;kotlin.collections.List<dev.labstk.lakepile.Expr>){}[0]
 
@@ -1087,6 +1119,11 @@ sealed class dev.labstk.lakepile/LakePileException : kotlin/Exception { // dev.l
     final class WrongKey : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.WrongKey|null[0]
         constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.WrongKey.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
     }
+}
+
+final object dev.labstk.lakepile.damql/DamQL { // dev.labstk.lakepile.damql/DamQL|null[0]
+    final fun parse(kotlin/String, dev.labstk.lakepile/QueryParams? = ..., dev.labstk.lakepile/QueryLimits = ...): dev.labstk.lakepile.damql/ParseResult // dev.labstk.lakepile.damql/DamQL.parse|parse(kotlin.String;dev.labstk.lakepile.QueryParams?;dev.labstk.lakepile.QueryLimits){}[0]
+    final fun parseFilter(kotlin/String, dev.labstk.lakepile/QueryParams? = ..., dev.labstk.lakepile/QueryLimits = ...): dev.labstk.lakepile.damql/FilterParseResult // dev.labstk.lakepile.damql/DamQL.parseFilter|parseFilter(kotlin.String;dev.labstk.lakepile.QueryParams?;dev.labstk.lakepile.QueryLimits){}[0]
 }
 
 final object dev.labstk.lakepile/PileValueOrder : kotlin/Comparator<dev.labstk.lakepile/PileValue?> { // dev.labstk.lakepile/PileValueOrder|null[0]

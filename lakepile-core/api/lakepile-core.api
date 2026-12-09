@@ -997,3 +997,37 @@ public final class dev/labstk/lakepile/Utf8Kt {
 	public static synthetic fun printable$default (Ljava/lang/String;IILjava/lang/Object;)Ljava/lang/String;
 }
 
+public final class dev/labstk/lakepile/damql/DamQL {
+	public static final field INSTANCE Ldev/labstk/lakepile/damql/DamQL;
+	public final fun parse (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;)Ldev/labstk/lakepile/damql/ParseResult;
+	public static synthetic fun parse$default (Ldev/labstk/lakepile/damql/DamQL;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;ILjava/lang/Object;)Ldev/labstk/lakepile/damql/ParseResult;
+	public final fun parseFilter (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;)Ldev/labstk/lakepile/damql/FilterParseResult;
+	public static synthetic fun parseFilter$default (Ldev/labstk/lakepile/damql/DamQL;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;ILjava/lang/Object;)Ldev/labstk/lakepile/damql/FilterParseResult;
+}
+
+public final class dev/labstk/lakepile/damql/FilterParseResult {
+	public fun <init> (Ldev/labstk/lakepile/Expr;Ljava/util/List;)V
+	public final fun component1 ()Ldev/labstk/lakepile/Expr;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ldev/labstk/lakepile/Expr;Ljava/util/List;)Ldev/labstk/lakepile/damql/FilterParseResult;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/damql/FilterParseResult;Ldev/labstk/lakepile/Expr;Ljava/util/List;ILjava/lang/Object;)Ldev/labstk/lakepile/damql/FilterParseResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDiagnostics ()Ljava/util/List;
+	public final fun getExpression ()Ldev/labstk/lakepile/Expr;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/damql/ParseResult {
+	public fun <init> (Ldev/labstk/lakepile/Query;Ljava/util/List;)V
+	public final fun component1 ()Ldev/labstk/lakepile/Query;
+	public final fun component2 ()Ljava/util/List;
+	public final fun copy (Ldev/labstk/lakepile/Query;Ljava/util/List;)Ldev/labstk/lakepile/damql/ParseResult;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/damql/ParseResult;Ldev/labstk/lakepile/Query;Ljava/util/List;ILjava/lang/Object;)Ldev/labstk/lakepile/damql/ParseResult;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDiagnostics ()Ljava/util/List;
+	public final fun getQuery ()Ldev/labstk/lakepile/Query;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+

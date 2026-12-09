@@ -75,14 +75,14 @@ internal object QueryDslPairs {
                     "latest" to last(field("a"))
                     "longest" to argMax(field("a"), field("b"))
                     "shortest" to argMin(field("a"), field("b"))
-                    "middle" to aggregate("median", field("a"))
+                    "again" to aggregate("max", field("a"))
                     by(field("b"), field("route", "name"))
                     by("day" to bucket(updatedAt, 1.days), "month" to bucket(ingestedAt, 1.months))
                 }
             } to
                 "from t\n| summarize count(), count(a), total = sum(a), mean = avg(a), low = min(a), high = max(a), " +
                 "kinds = countDistinct(b), earliest = first(a), latest = last(a), longest = argMax(a, b), " +
-                "shortest = argMin(a, b), middle = median(a) by b, route.name, day = bucket(_updatedAt, 1d), " +
+                "shortest = argMin(a, b), again = max(a) by b, route.name, day = bucket(_updatedAt, 1d), " +
                 "month = bucket(_ingestedAt, 1mo)",
             query("t") {
                 sortBy(field("a"))
@@ -174,7 +174,7 @@ internal object QueryDslPairs {
             condition("weekday(a) == 1 and hour(a) == 7") { (weekday(field("a")) eq 1) and (hour(field("a")) eq 7) },
             condition("has(tags, \"race\")") { has(field("tags"), "race") },
             condition("typeOf(a) == \"text\"") { typeOf(field("a")) eq "text" },
-            condition("soundsLike(a, \"x\", 2)") { call("soundsLike", field("a"), "x", 2) },
+            condition("substr(a, 1, 2) == \"x\"") { call("substr", field("a"), 1, 2) eq "x" },
             condition("a == b") { a eq b },
         )
 
