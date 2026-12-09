@@ -5,6 +5,7 @@ public final class dev/labstk/lakepile/Aggregate {
 	public final fun getFunction ()Ljava/lang/String;
 	public final fun getName ()Ljava/lang/String;
 	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public abstract interface class dev/labstk/lakepile/BatchCollection {
@@ -46,6 +47,19 @@ public final class dev/labstk/lakepile/CommitInfo {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getChanges ()I
 	public final fun getSequence ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/DamqlText {
+	public fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ldev/labstk/lakepile/QueryParams;
+	public final fun copy (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;)Ldev/labstk/lakepile/DamqlText;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/DamqlText;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;ILjava/lang/Object;)Ldev/labstk/lakepile/DamqlText;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getParams ()Ldev/labstk/lakepile/QueryParams;
+	public final fun getText ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
@@ -92,6 +106,7 @@ public final class dev/labstk/lakepile/Expr$Call : dev/labstk/lakepile/Expr {
 	public final fun getArguments ()Ljava/util/List;
 	public final fun getName ()Ljava/lang/String;
 	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/labstk/lakepile/Expr$Duration : dev/labstk/lakepile/Expr {
@@ -126,6 +141,7 @@ public final class dev/labstk/lakepile/Expr$Field : dev/labstk/lakepile/Expr {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getPath ()Ljava/util/List;
 	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/labstk/lakepile/Expr$Literal : dev/labstk/lakepile/Expr {
@@ -655,6 +671,9 @@ public final class dev/labstk/lakepile/Query {
 	public final fun getTimeZone ()Ljava/lang/String;
 	public fun hashCode ()I
 	public final fun isRecordPreserving ()Z
+	public final fun toDamql (Z)Ldev/labstk/lakepile/DamqlText;
+	public static synthetic fun toDamql$default (Ldev/labstk/lakepile/Query;ZILjava/lang/Object;)Ldev/labstk/lakepile/DamqlText;
+	public fun toString ()Ljava/lang/String;
 	public final fun validate (Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;Z)Ljava/util/List;
 	public static synthetic fun validate$default (Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;ZILjava/lang/Object;)Ljava/util/List;
 }
@@ -768,6 +787,7 @@ public final class dev/labstk/lakepile/Stage$Distinct : dev/labstk/lakepile/Stag
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getColumns ()Ljava/util/List;
 	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/labstk/lakepile/Stage$Extend : dev/labstk/lakepile/Stage {
@@ -775,6 +795,7 @@ public final class dev/labstk/lakepile/Stage$Extend : dev/labstk/lakepile/Stage 
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getColumns ()Ljava/util/List;
 	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/labstk/lakepile/Stage$Limit : dev/labstk/lakepile/Stage {
@@ -796,6 +817,7 @@ public final class dev/labstk/lakepile/Stage$Project : dev/labstk/lakepile/Stage
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getColumns ()Ljava/util/List;
 	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/labstk/lakepile/Stage$Sort : dev/labstk/lakepile/Stage {
@@ -803,6 +825,7 @@ public final class dev/labstk/lakepile/Stage$Sort : dev/labstk/lakepile/Stage {
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getKeys ()Ljava/util/List;
 	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/labstk/lakepile/Stage$Summarize : dev/labstk/lakepile/Stage {
@@ -812,6 +835,7 @@ public final class dev/labstk/lakepile/Stage$Summarize : dev/labstk/lakepile/Sta
 	public final fun getAggregates ()Ljava/util/List;
 	public final fun getBy ()Ljava/util/List;
 	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/labstk/lakepile/Stage$Where : dev/labstk/lakepile/Stage {

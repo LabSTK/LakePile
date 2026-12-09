@@ -25,6 +25,9 @@ public sealed interface Expr {
             checkLiteral(value)
             checkDepth(depth)
         }
+
+        /** The expression as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
     }
 
     /**
@@ -49,6 +52,9 @@ public sealed interface Expr {
 
         /** A hash that agrees with [equals]. */
         override fun hashCode(): Int = path.hashCode()
+
+        /** The expression as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
     }
 
     /** A parameter: a value that is given by [name] when the query runs. Written `:name`. */
@@ -59,6 +65,9 @@ public sealed interface Expr {
         init {
             checkParameterName(name)
         }
+
+        /** The expression as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
     }
 
     /**
@@ -90,6 +99,9 @@ public sealed interface Expr {
 
         /** A hash that agrees with [equals]. */
         override fun hashCode(): Int = 31 * name.hashCode() + arguments.hashCode()
+
+        /** The expression as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
     }
 
     /**
@@ -107,6 +119,9 @@ public sealed interface Expr {
         init {
             checkDuration(amount)
         }
+
+        /** The expression as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
 
         /** The units of a duration, with the letters each is written with. */
         public enum class Unit(
@@ -161,6 +176,9 @@ public sealed interface Expr {
         init {
             checkLocalTime(year, month, day, hour, minute, second, millisecond)
         }
+
+        /** The expression as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
     }
 }
 

@@ -55,11 +55,28 @@ public class Query(
         recordsOnly: Boolean = false,
     ): List<Diagnostic> = validateQuery(this, params, limits, recordsOnly)
 
+    /**
+     * The query as DamQL text: the one canonical text of this query, which reads back as the
+     * same query. This is the form in which a query travels.
+     *
+     * By default every literal is lifted out of the text into a parameter named `literal1`,
+     * `literal2`, …, so that no value of the query is in the text. With [inlineLiterals] the
+     * values are written in place: for showing the query to a person, never for sending it.
+     * Default `false`.
+     */
+    public fun toDamql(inlineLiterals: Boolean = false): DamqlText = printQuery(this, inlineLiterals)
+
     /** Two queries are equal when they have the same source, equal stages and the same time zone. */
     override fun equals(other: Any?): Boolean = other is Query && other.from == from && other.stages == stages && other.timeZone == timeZone
 
     /** A hash that agrees with [equals]. */
     override fun hashCode(): Int = 31 * (31 * from.hashCode() + stages.hashCode()) + timeZone.hashCode()
+
+    /**
+     * The query as DamQL text, with a parameter name in place of each value: the text of
+     * [toDamql]. No value is printed, so a query can be logged.
+     */
+    override fun toString(): String = toDamql().text
 }
 
 /** One step of a query. Each stage takes the rows of the one before it. */
@@ -68,7 +85,10 @@ public sealed interface Stage {
     public data class Where(
         /** The condition. */
         val condition: Expr,
-    ) : Stage
+    ) : Stage {
+        /** The stage as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
+    }
 
     /** Adds columns to each row, or replaces columns of the same name. Every column has a name. */
     public class Extend(
@@ -87,6 +107,9 @@ public sealed interface Stage {
 
         /** A hash that agrees with [equals]. */
         override fun hashCode(): Int = columns.hashCode()
+
+        /** The stage as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
     }
 
     /** Keeps only these columns in each row. */
@@ -105,6 +128,9 @@ public sealed interface Stage {
 
         /** A hash that agrees with [equals]. */
         override fun hashCode(): Int = columns.hashCode()
+
+        /** The stage as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
     }
 
     /**
@@ -130,6 +156,9 @@ public sealed interface Stage {
 
         /** A hash that agrees with [equals]. */
         override fun hashCode(): Int = 31 * aggregates.hashCode() + by.hashCode()
+
+        /** The stage as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
     }
 
     /** Puts the rows in the order of the [keys]: by the first key, then by the second where the first is equal, and so on. */
@@ -148,6 +177,9 @@ public sealed interface Stage {
 
         /** A hash that agrees with [equals]. */
         override fun hashCode(): Int = keys.hashCode()
+
+        /** The stage as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
     }
 
     /** Skips [offset] rows, then keeps the next [count]. */
@@ -160,6 +192,9 @@ public sealed interface Stage {
         init {
             checkLimit(count, offset)
         }
+
+        /** The stage as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
     }
 
     /** Keeps one row for each different combination of the [columns], with these columns only. */
@@ -178,6 +213,9 @@ public sealed interface Stage {
 
         /** A hash that agrees with [equals]. */
         override fun hashCode(): Int = columns.hashCode()
+
+        /** The stage as DamQL text, with a parameter name in place of each value. No value is printed. */
+        override fun toString(): String = printed(this)
     }
 }
 
@@ -221,6 +259,9 @@ public class Aggregate(
 
     /** A hash that agrees with [equals]. */
     override fun hashCode(): Int = 31 * (31 * name.hashCode() + function.hashCode()) + arguments.hashCode()
+
+    /** The aggregate as DamQL text, with a parameter name in place of each value. No value is printed. */
+    override fun toString(): String = printed(this)
 }
 
 /** One key of a `sort` stage. */

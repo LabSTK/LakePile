@@ -48,7 +48,7 @@ record's content, except that five names belong to the record itself:
 | `_data` | the whole content of the record, an `Object` |
 
 A field of the content that has one of these five names is reached through `_data`:
-`_data["_id"]`. No other name is special. In particular `data` is an ordinary field name.
+`_data._id`. No other name is special. In particular `data` is an ordinary field name.
 
 A stage that names its columns (`extend`, `project`, `summarize`, `distinct`) may use any name
 for one, these five included. After `project`, `summarize` or `distinct` a row has exactly the

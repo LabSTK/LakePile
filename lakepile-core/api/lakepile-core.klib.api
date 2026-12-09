@@ -101,6 +101,7 @@ sealed interface dev.labstk.lakepile/Expr { // dev.labstk.lakepile/Expr|null[0]
 
         final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/Expr.Call.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // dev.labstk.lakepile/Expr.Call.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/Expr.Call.toString|toString(){}[0]
     }
 
     final class Duration : dev.labstk.lakepile/Expr { // dev.labstk.lakepile/Expr.Duration|null[0]
@@ -145,6 +146,7 @@ sealed interface dev.labstk.lakepile/Expr { // dev.labstk.lakepile/Expr|null[0]
 
         final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/Expr.Field.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // dev.labstk.lakepile/Expr.Field.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/Expr.Field.toString|toString(){}[0]
     }
 
     final class Literal : dev.labstk.lakepile/Expr { // dev.labstk.lakepile/Expr.Literal|null[0]
@@ -411,6 +413,7 @@ sealed interface dev.labstk.lakepile/Stage { // dev.labstk.lakepile/Stage|null[0
 
         final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/Stage.Distinct.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // dev.labstk.lakepile/Stage.Distinct.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/Stage.Distinct.toString|toString(){}[0]
     }
 
     final class Extend : dev.labstk.lakepile/Stage { // dev.labstk.lakepile/Stage.Extend|null[0]
@@ -421,6 +424,7 @@ sealed interface dev.labstk.lakepile/Stage { // dev.labstk.lakepile/Stage|null[0
 
         final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/Stage.Extend.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // dev.labstk.lakepile/Stage.Extend.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/Stage.Extend.toString|toString(){}[0]
     }
 
     final class Limit : dev.labstk.lakepile/Stage { // dev.labstk.lakepile/Stage.Limit|null[0]
@@ -447,6 +451,7 @@ sealed interface dev.labstk.lakepile/Stage { // dev.labstk.lakepile/Stage|null[0
 
         final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/Stage.Project.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // dev.labstk.lakepile/Stage.Project.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/Stage.Project.toString|toString(){}[0]
     }
 
     final class Sort : dev.labstk.lakepile/Stage { // dev.labstk.lakepile/Stage.Sort|null[0]
@@ -457,6 +462,7 @@ sealed interface dev.labstk.lakepile/Stage { // dev.labstk.lakepile/Stage|null[0
 
         final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/Stage.Sort.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // dev.labstk.lakepile/Stage.Sort.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/Stage.Sort.toString|toString(){}[0]
     }
 
     final class Summarize : dev.labstk.lakepile/Stage { // dev.labstk.lakepile/Stage.Summarize|null[0]
@@ -469,6 +475,7 @@ sealed interface dev.labstk.lakepile/Stage { // dev.labstk.lakepile/Stage|null[0
 
         final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/Stage.Summarize.equals|equals(kotlin.Any?){}[0]
         final fun hashCode(): kotlin/Int // dev.labstk.lakepile/Stage.Summarize.hashCode|hashCode(){}[0]
+        final fun toString(): kotlin/String // dev.labstk.lakepile/Stage.Summarize.toString|toString(){}[0]
     }
 
     final class Where : dev.labstk.lakepile/Stage { // dev.labstk.lakepile/Stage.Where|null[0]
@@ -497,6 +504,7 @@ final class dev.labstk.lakepile/Aggregate { // dev.labstk.lakepile/Aggregate|nul
 
     final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/Aggregate.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // dev.labstk.lakepile/Aggregate.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/Aggregate.toString|toString(){}[0]
 }
 
 final class dev.labstk.lakepile/CollectionInfo { // dev.labstk.lakepile/CollectionInfo|null[0]
@@ -529,6 +537,22 @@ final class dev.labstk.lakepile/CommitInfo { // dev.labstk.lakepile/CommitInfo|n
     final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/CommitInfo.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // dev.labstk.lakepile/CommitInfo.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // dev.labstk.lakepile/CommitInfo.toString|toString(){}[0]
+}
+
+final class dev.labstk.lakepile/DamqlText { // dev.labstk.lakepile/DamqlText|null[0]
+    constructor <init>(kotlin/String, dev.labstk.lakepile/QueryParams) // dev.labstk.lakepile/DamqlText.<init>|<init>(kotlin.String;dev.labstk.lakepile.QueryParams){}[0]
+
+    final val params // dev.labstk.lakepile/DamqlText.params|{}params[0]
+        final fun <get-params>(): dev.labstk.lakepile/QueryParams // dev.labstk.lakepile/DamqlText.params.<get-params>|<get-params>(){}[0]
+    final val text // dev.labstk.lakepile/DamqlText.text|{}text[0]
+        final fun <get-text>(): kotlin/String // dev.labstk.lakepile/DamqlText.text.<get-text>|<get-text>(){}[0]
+
+    final fun component1(): kotlin/String // dev.labstk.lakepile/DamqlText.component1|component1(){}[0]
+    final fun component2(): dev.labstk.lakepile/QueryParams // dev.labstk.lakepile/DamqlText.component2|component2(){}[0]
+    final fun copy(kotlin/String = ..., dev.labstk.lakepile/QueryParams = ...): dev.labstk.lakepile/DamqlText // dev.labstk.lakepile/DamqlText.copy|copy(kotlin.String;dev.labstk.lakepile.QueryParams){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/DamqlText.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile/DamqlText.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/DamqlText.toString|toString(){}[0]
 }
 
 final class dev.labstk.lakepile/Diagnostic { // dev.labstk.lakepile/Diagnostic|null[0]
@@ -751,6 +775,8 @@ final class dev.labstk.lakepile/Query { // dev.labstk.lakepile/Query|null[0]
 
     final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/Query.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // dev.labstk.lakepile/Query.hashCode|hashCode(){}[0]
+    final fun toDamql(kotlin/Boolean = ...): dev.labstk.lakepile/DamqlText // dev.labstk.lakepile/Query.toDamql|toDamql(kotlin.Boolean){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/Query.toString|toString(){}[0]
     final fun validate(dev.labstk.lakepile/QueryParams? = ..., dev.labstk.lakepile/QueryLimits = ..., kotlin/Boolean = ...): kotlin.collections/List<dev.labstk.lakepile/Diagnostic> // dev.labstk.lakepile/Query.validate|validate(dev.labstk.lakepile.QueryParams?;dev.labstk.lakepile.QueryLimits;kotlin.Boolean){}[0]
 }
 

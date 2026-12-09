@@ -55,7 +55,8 @@ public fun printable(
     return result.toString()
 }
 
-private fun isSafeToPrint(character: Char): Boolean {
+/** Whether [character] can stand in a message or a printed query without starting a line or turning the text around it. */
+internal fun isSafeToPrint(character: Char): Boolean {
     val code = character.code
     return when {
         code < 0x20 -> false
