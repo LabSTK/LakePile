@@ -6,6 +6,55 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.4 (2026-12-09)
+
+A record has three times, and the library tests run a second time on Java 17. Still a lake in
+memory, with no queries and no files.
+
+### Added
+
+- A record has three times (`docs/adr/0008-a-record-has-three-times.md`):
+  `createdAt`, when the data was made, at its source; `ingestedAt`, when this lake first stored
+  the record; `updatedAt`, when this version was written. `PileRecord` has the new field
+  `ingestedAt`, and so has the JSON form of a record, between `createdAt` and `updatedAt`.
+  `PileRecord.fromJson` refuses a record without it.
+- A write may say when its data was made: `events.add(content, createdAt = …)` and
+  `RecordDraft(id, content, createdAt = …)` for `insert`, `put` and `putAll`, also inside a
+  `batch { }`. It is optional, and `events.add(content)` works as before. A given time is kept in
+  whole milliseconds. One that is more than five minutes ahead of the lake's clock fails with
+  `invalid_argument`; there is no bound on how old it may be.
+- `ingestedAt` is set by each lake for itself and kept through every later version of the
+  record. No write and no operation carries it: a record that arrives through
+  `LakePileAdmin.apply` gets the clock of the lake it arrives in. `ingestedAt` minus `createdAt`
+  is how long the data took to reach the lake.
+- `slowCheck` runs the fast JVM tests of the libraries once more on Java 17, when one is
+  installed, and says so when none is. `-Plakepile.olderJava=11` picks another version
+  (`docs/adr/0009-the-library-tests-run-again-on-java-17.md`).
+
+### Changed
+
+- **Renamed in the public API:** the limit `PileLimits.versionAhead` is `aheadOfClock`, and
+  `PileLimits.MAX_VERSION_AHEAD` is `MAX_AHEAD_OF_CLOCK`. It now bounds every time that comes
+  from outside: the version of an applied operation, and a `createdAt`.
+- **Changed in the public API:** `PileRecord` has a seventh constructor parameter, `ingestedAt`,
+  after `createdAt`. `PileCollection.add` and `BatchCollection.add` have the optional parameter
+  `createdAt`, so an implementation of these interfaces has to take it.
+- `createdAt` of a new record is the clock of the device, as the design said. It used to be the
+  time in the version stamp, which never goes backwards: after a change had arrived whose version
+  was four minutes ahead, every record added in the next four minutes got the same `createdAt`.
+  `updatedAt` is still the time in the version stamp, and so is `ingestedAt`.
+- `put` replaces the `createdAt` of an existing record when the draft gives one, and keeps it
+  when the draft gives none. `ingestedAt` always stays.
+- `insert` of the same content again changes nothing only when the draft gives no `createdAt`,
+  or the one the record has. With another `createdAt` it fails with `already_exists`.
+- `LakePileAdmin.apply` refuses an operation whose `updatedAt` is not the time in its version,
+  and one whose `createdAt` is more than five minutes ahead of the lake's clock. The first is
+  refused always; `acceptVersionsFromTheFuture` lifts the second together with the bound on the
+  version. Before, both times were taken as they came, and a later write could move `updatedAt`
+  backwards.
+- `toString` of a record prints `ingestedAt`; `toString` of a draft prints `createdAt` when
+  there is one.
+
 ## 0.1.3 (2026-12-06)
 
 Fixes for what the review of 0.1.2 found. Still a lake in memory, with no queries and no files.

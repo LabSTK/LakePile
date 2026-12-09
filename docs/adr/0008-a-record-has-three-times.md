@@ -51,7 +51,12 @@ What follows from these:
 - The limit that was `versionAhead` is `aheadOfClock`: it bounds every time that comes from
   outside.
 - A storage engine is told the time of each commit, and gives it to every record the commit
-  brings that the engine does not hold already.
+  brings that the engine does not hold already, or holds only as a deletion.
+- A write reads the device's clock once. That reading is the `createdAt` of its new records and
+  what its version stamps are made from, so a new record on a clock that runs forward has the
+  same millisecond in all three times.
+- `put` with a `createdAt` replaces the one the record has. `insert` of the same content is the
+  same request only when it gives no `createdAt` or the one the record has.
 
 ## Consequences
 
