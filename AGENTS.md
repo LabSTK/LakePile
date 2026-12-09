@@ -33,7 +33,7 @@ feature that cannot be made both safe and simple is left out.
 | Command | When |
 |---|---|
 | `./gradlew check` | After every change. The fast check: JVM tests, formatting, public API dumps, module rules, guide snippets |
-| `./gradlew slowCheck` | Before a phase or a fix is called done. Everything in `check`, then tests tagged `slow`, a fuzzing run of every target, the test that the fuzzer finds a planted bug, and the tests on the iOS simulator |
+| `./gradlew slowCheck` | Before a phase or a fix is called done. Everything in `check`, then tests tagged `slow`, the JVM tests of the libraries once more on Java 17, a fuzzing run of every target, the test that the fuzzer finds a planted bug, and the tests on the iOS simulator |
 | `./gradlew spotlessApply` | Fixes what the formatting check reports |
 | `./gradlew updateKotlinAbi` | After a deliberate change to public API: rewrites the dumps in `<module>/api/` |
 | `./gradlew updateGuideSnippets` | After changing an example that a guide page shows |
@@ -43,6 +43,11 @@ feature that cannot be made both safe and simple is left out.
 
 The iOS simulator tests need a Mac. On another system `slowCheck` skips them and says so; the
 work is then not done until `slowCheck` has passed on a Mac, and the notes say where it ran.
+
+The run on Java 17 needs a Java 17 installed on the machine; the build downloads none. Without
+one `slowCheck` skips that run and says so; the work is then not done until `slowCheck` has
+passed on a machine with a Java 17, and the notes say where it ran. `-Plakepile.olderJava=11`
+runs it on another version.
 
 Everything must work on Windows, macOS and Linux: no shell script without a Gradle or Kotlin
 equivalent, no path built by joining strings with `/`, and line endings as `.gitattributes` pins
@@ -256,4 +261,7 @@ committing it: every added line is something the build will trust from then on.
 
 Gradle runs on Java 25 (`gradle/gradle-daemon-jvm.properties`). Install a JDK 25 before the
 first build: without one, Gradle downloads one itself. The libraries are compiled for JVM 11 and
-the server program for JVM 21. Tests and fuzz targets run on the Java that runs Gradle.
+the server program for JVM 21. Tests and fuzz targets run on the Java that runs Gradle. In
+`slowCheck` the fast JVM tests of the libraries run a second time on Java 17, when one is
+installed
+([docs/adr/0009-the-library-tests-run-again-on-java-17.md](docs/adr/0009-the-library-tests-run-again-on-java-17.md)).

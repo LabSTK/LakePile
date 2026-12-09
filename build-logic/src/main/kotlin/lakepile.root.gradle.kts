@@ -1,6 +1,7 @@
 // The root project: what belongs to the repository as a whole and to no single module.
 import dev.labstk.lakepile.buildlogic.SLOW_CHECK_TASK_NAME
 import dev.labstk.lakepile.buildlogic.configureFormatting
+import dev.labstk.lakepile.buildlogic.findOlderJava
 import dev.labstk.lakepile.buildlogic.guide.CheckGuideSnippetsTask
 import dev.labstk.lakepile.buildlogic.guide.UpdateGuideSnippetsTask
 import dev.labstk.lakepile.buildlogic.switchProperty
@@ -53,10 +54,20 @@ val isMacOs = providers.systemProperty("os.name").map { it.startsWith("Mac", ign
 
 tasks.register(SLOW_CHECK_TASK_NAME) {
     group = LifecycleBasePlugin.VERIFICATION_GROUP
-    description = "The slow run, before a phase is done: check, slow tests, fuzzing and the iOS simulator tests."
+    description =
+        "The slow run, before a phase is done: check, slow tests, the tests on an older Java, fuzzing and the iOS simulator tests."
     dependsOn("check")
     val runsSimulatorTests = isMacOs
+    val olderJava = findOlderJava()
+    val olderJavaVersion = olderJava.version
+    val runsOnOlderJava = olderJava.launcher != null
     doLast {
+        if (!runsOnOlderJava) {
+            logger.warn(
+                "slowCheck: the tests on Java $olderJavaVersion were SKIPPED, because no Java $olderJavaVersion is installed on this " +
+                    "machine. The work is not done until slowCheck has passed on a machine that has one.",
+            )
+        }
         if (!runsSimulatorTests.get()) {
             logger.warn(
                 "slowCheck: the iOS simulator tests were SKIPPED, because they need macOS. " +

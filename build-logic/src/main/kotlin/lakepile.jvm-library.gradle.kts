@@ -1,6 +1,7 @@
 // Kotlin JVM library with the same settings as the multiplatform libraries.
 import dev.labstk.lakepile.buildlogic.catalogLibrary
 import dev.labstk.lakepile.buildlogic.configureFormatting
+import dev.labstk.lakepile.buildlogic.configureOlderJavaTest
 import dev.labstk.lakepile.buildlogic.configureTestSpeeds
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 
@@ -37,6 +38,14 @@ configureFormatting()
 configureTestSpeeds(
     fastTestTaskName = "test",
     slowTestTaskName = "slowTest",
+    testClasses = sourceSets.test.map { it.output.classesDirs },
+    testRuntimeClasspath = sourceSets.test.map { it.runtimeClasspath },
+)
+
+// The same fast tests once more on an older Java, in the slow run: the libraries are compiled for Java 11.
+configureOlderJavaTest(
+    olderJavaTestTaskName = "testOnOlderJava",
+    fastTestTaskName = "test",
     testClasses = sourceSets.test.map { it.output.classesDirs },
     testRuntimeClasspath = sourceSets.test.map { it.runtimeClasspath },
 )

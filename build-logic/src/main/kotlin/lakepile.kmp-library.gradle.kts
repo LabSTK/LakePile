@@ -1,6 +1,7 @@
 // Kotlin Multiplatform library: jvm (Android, desktop and server use this artifact), iosArm64, iosSimulatorArm64.
 import dev.labstk.lakepile.buildlogic.catalogLibrary
 import dev.labstk.lakepile.buildlogic.configureFormatting
+import dev.labstk.lakepile.buildlogic.configureOlderJavaTest
 import dev.labstk.lakepile.buildlogic.configureTestSpeeds
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
@@ -53,6 +54,14 @@ val slowCheck =
         testClasses = jvmTestCompilation.map { it.output.classesDirs },
         testRuntimeClasspath = jvmTestCompilation.map { it.runtimeDependencyFiles + it.output.allOutputs },
     )
+
+// The same fast tests once more on an older Java, in the slow run: the libraries are compiled for Java 11.
+configureOlderJavaTest(
+    olderJavaTestTaskName = "jvmTestOnOlderJava",
+    fastTestTaskName = "jvmTest",
+    testClasses = jvmTestCompilation.map { it.output.classesDirs },
+    testRuntimeClasspath = jvmTestCompilation.map { it.runtimeDependencyFiles + it.output.allOutputs },
+)
 
 // The Kotlin plugin makes `check` run the tests of every target, the iOS simulator included.
 // The simulator belongs to the slow run, so `check` keeps the JVM tests only.

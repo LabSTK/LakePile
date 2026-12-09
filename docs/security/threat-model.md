@@ -62,7 +62,7 @@ These limits are part of the design. They will be stated in the user documentati
 - Revocation and server-side deletion while a device is offline. A cached remote lake keeps
   serving what it already holds until it next reaches the server or the entry passes `maxStale`.
 
-## Values and records, as of 0.1.3
+## Values and records, as of 0.1.4
 
 The first inputs of the library itself: values and records handed to a lake through the Kotlin
 API, and JSON text read into values and records. The lake that exists is the one in memory.
@@ -104,13 +104,15 @@ What holds, and where it stops:
   `ingestedAt`, which is the lake's own. With `acceptVersionsFromTheFuture` a `createdAt` may lie
   anywhere up to the year 9999. And `ingestedAt` and `updatedAt` are only as right as the clock
   of the device the lake runs on: they never go backwards, and nothing more is promised.
-- **Not covered: runtimes other than the ones the tests run on.** The JVM tests run on Java 25
-  and the common tests on the iOS simulator. The libraries are compiled for JVM 11 and are meant
-  for Android too, and nothing runs them there yet. One difference is known: the digits of a
-  fractional number in JSON (`docs/spec/data-model.md` §3, ADR 0005). Open with the owner: a
-  second run of the tests on an older Java.
+- **Partly covered: runtimes other than the one the build runs on.** The JVM tests run on
+  Java 25 and, since 0.1.4, in `slowCheck` a second time on Java 17 (ADR 0009); the common tests
+  also run on the iOS simulator. The libraries are compiled for JVM 11 and are meant for Android
+  too. Nothing runs them on Java 11 to 16 or on Android yet: the compiler refuses an API that
+  Java 11 lacks, and a difference in behaviour there would go unseen. One difference between
+  versions of Java is known: the digits of a fractional number in JSON
+  (`docs/spec/data-model.md` §3, ADR 0005).
 
-## The build and its dependencies, as of 0.1.3
+## The build and its dependencies, as of 0.1.4
 
 What T10's one existing control does, and where it stops:
 
@@ -145,6 +147,9 @@ What T10's one existing control does, and where it stops:
   either was revoked or has expired. So a recorded fingerprint says which key ring a signature's
   key came with, and not more. Found by the review of 0.1.0 and left for later by the owner
   (2026-12-02).
+- **Trusted input: the Java 17 of the second test run.** `slowCheck` runs the library tests
+  again on a Java 17 that is already installed on the machine. The build downloads none: it has
+  no repository for Java toolchains, and a machine without a Java 17 skips the run and says so.
 - **Trusted input: the Java that runs Gradle.** `gradle/gradle-daemon-jvm.properties` asks for
   Java 25. On a machine that has none, Gradle downloads one by itself from the addresses in that
   file (the foojay Disco API, which redirects to a vendor's download), before any build script

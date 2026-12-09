@@ -61,6 +61,13 @@ tasks.withType<Test>().configureEach {
     systemProperty("jazzer.instrument", "dev.labstk.lakepile.**")
 }
 
+// The convention plugin gives every JVM library a second run of its tests on an older Java. This
+// module is no library: its targets are replayed and fuzzed on the Java that runs Gradle only,
+// which is the Java that Jazzer's flags above are written for.
+tasks.named("testOnOlderJava") {
+    enabled = false
+}
+
 // `test` (part of check) replays the saved inputs of every target: the seeds and every crashing
 // input ever found, under src/test/resources/.../<Target>Inputs/. `fuzz` (part of slowCheck)
 // generates new inputs. A crash it finds is written into that same directory, so it is replayed
