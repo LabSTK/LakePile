@@ -1,0 +1,341 @@
+{
+  "about": "Query texts with something wrong, each with the diagnostics it gives: the code, and where in the text the fault stands. 'start' and 'end' count from 0 in units of UTF-16, 'end' being the unit after the fault.",
+  "cases": [
+    {
+      "name": "one-equals-sign",
+      "damql": "from events | where type = \"run\"",
+      "diagnostics": [{"code": "syntax_error", "start": 25, "end": 26}]
+    },
+    {
+      "name": "and-of-another-language",
+      "damql": "from events | where a == 1 && b == 2",
+      "diagnostics": [{"code": "syntax_error", "start": 27, "end": 29}]
+    },
+    {
+      "name": "or-of-another-language",
+      "damql": "from events | where a == 1 || b == 2",
+      "diagnostics": [{"code": "syntax_error", "start": 27, "end": 29}]
+    },
+    {
+      "name": "not-of-another-language",
+      "damql": "from events | where !done",
+      "diagnostics": [{"code": "syntax_error", "start": 20, "end": 21}]
+    },
+    {
+      "name": "text-in-single-quotes",
+      "damql": "from events | where type == 'run'",
+      "diagnostics": [{"code": "syntax_error", "start": 28, "end": 29}]
+    },
+    {
+      "name": "text-not-closed",
+      "damql": "from events | where note == \"knee",
+      "diagnostics": [{"code": "syntax_error", "start": 28, "end": 29}]
+    },
+    {
+      "name": "text-not-closed-before-its-line-ends",
+      "damql": "from events | where note == \"knee\n| limit 5",
+      "diagnostics": [{"code": "syntax_error", "start": 28, "end": 29}]
+    },
+    {
+      "name": "name-not-closed",
+      "damql": "from events | where `my field == 1",
+      "diagnostics": [{"code": "syntax_error", "start": 20, "end": 21}]
+    },
+    {
+      "name": "unknown-escape",
+      "damql": "where a == \"a\\qb\"",
+      "diagnostics": [{"code": "syntax_error", "start": 13, "end": 15}]
+    },
+    {
+      "name": "control-character-in-a-text",
+      "damql": "where a == \"a\tb\"",
+      "diagnostics": [{"code": "syntax_error", "start": 13, "end": 14}]
+    },
+    {
+      "name": "half-of-a-surrogate-pair",
+      "damql": "where a == \"\\ud83d\"",
+      "diagnostics": [{"code": "syntax_error", "start": 11, "end": 19}]
+    },
+    {
+      "name": "character-outside-ascii",
+      "damql": "where żółć == 1",
+      "diagnostics": [{"code": "syntax_error", "start": 6, "end": 7}]
+    },
+    {
+      "name": "mark-that-turns-the-text-around-in-a-comment",
+      "damql": "from events // \u202e hidden",
+      "diagnostics": [{"code": "syntax_error", "start": 15, "end": 16}]
+    },
+    {
+      "name": "number-with-a-leading-zero",
+      "damql": "where a == 007",
+      "diagnostics": [{"code": "syntax_error", "start": 11, "end": 14}]
+    },
+    {
+      "name": "whole-number-too-large",
+      "damql": "where a == 9223372036854775808",
+      "diagnostics": [{"code": "syntax_error", "start": 11, "end": 30}]
+    },
+    {
+      "name": "fractional-number-too-large",
+      "damql": "where a == 1e999",
+      "diagnostics": [{"code": "syntax_error", "start": 11, "end": 16}]
+    },
+    {
+      "name": "unknown-unit",
+      "damql": "where age > 5min",
+      "diagnostics": [{"code": "syntax_error", "start": 12, "end": 16}]
+    },
+    {
+      "name": "unit-in-upper-case",
+      "damql": "where age > 7D",
+      "diagnostics": [{"code": "syntax_error", "start": 12, "end": 14}]
+    },
+    {
+      "name": "duration-with-a-fraction",
+      "damql": "where age > 1.5h",
+      "diagnostics": [{"code": "syntax_error", "start": 12, "end": 16}]
+    },
+    {
+      "name": "time-without-seconds",
+      "damql": "where at >= @2026-11-22T10:00",
+      "diagnostics": [{"code": "syntax_error", "start": 12, "end": 29}]
+    },
+    {
+      "name": "date-that-does-not-exist",
+      "damql": "where at >= @2026-02-30",
+      "diagnostics": [{"code": "syntax_error", "start": 12, "end": 23}]
+    },
+    {
+      "name": "time-outside-the-years-a-time-can-have",
+      "damql": "where at == @0000-01-01T00:00:00+01:00",
+      "diagnostics": [{"code": "syntax_error", "start": 12, "end": 38}]
+    },
+    {
+      "name": "parameter-with-a-dollar-sign",
+      "damql": "where type == $type",
+      "diagnostics": [{"code": "syntax_error", "start": 14, "end": 15}]
+    },
+    {
+      "name": "colon-without-a-name",
+      "damql": "where type == : type",
+      "diagnostics": [{"code": "syntax_error", "start": 14, "end": 15}]
+    },
+    {
+      "name": "stage-without-its-pipe",
+      "damql": "from events where type == \"run\"",
+      "diagnostics": [{"code": "syntax_error", "start": 12, "end": 17}]
+    },
+    {
+      "name": "query-that-starts-with-a-pipe",
+      "damql": "| where a == 1",
+      "diagnostics": [{"code": "syntax_error", "start": 0, "end": 1}]
+    },
+    {
+      "name": "pipe-with-nothing-after-it",
+      "damql": "from events |",
+      "diagnostics": [{"code": "syntax_error", "start": 13, "end": 13}]
+    },
+    {
+      "name": "stage-of-another-language",
+      "damql": "from events | filter type == \"run\"",
+      "diagnostics": [{"code": "unknown_stage", "start": 14, "end": 20}]
+    },
+    {
+      "name": "misspelled-stage",
+      "damql": "from events | wher type == \"run\"",
+      "diagnostics": [{"code": "unknown_stage", "start": 14, "end": 18}]
+    },
+    {
+      "name": "sql",
+      "damql": "select * from events",
+      "diagnostics": [{"code": "unknown_stage", "start": 0, "end": 6}]
+    },
+    {
+      "name": "collection-without-from",
+      "damql": "events | limit 5",
+      "diagnostics": [{"code": "unknown_stage", "start": 0, "end": 6}]
+    },
+    {
+      "name": "source-in-quotes",
+      "damql": "from \"events\"",
+      "diagnostics": [{"code": "syntax_error", "start": 5, "end": 13}]
+    },
+    {
+      "name": "option-kept-for-later",
+      "damql": "set damql = 2\nfrom events",
+      "diagnostics": [{"code": "unknown_option", "start": 4, "end": 9}]
+    },
+    {
+      "name": "unknown-option",
+      "damql": "set zone = \"UTC\"",
+      "diagnostics": [{"code": "unknown_option", "start": 4, "end": 8}]
+    },
+    {
+      "name": "time-zone-without-quotes",
+      "damql": "set timeZone = UTC",
+      "diagnostics": [{"code": "syntax_error", "start": 15, "end": 18}]
+    },
+    {
+      "name": "where-without-a-condition",
+      "damql": "from events | where",
+      "diagnostics": [{"code": "syntax_error", "start": 19, "end": 19}]
+    },
+    {
+      "name": "extend-without-a-name",
+      "damql": "from events | extend a + 1",
+      "diagnostics": [{"code": "syntax_error", "start": 21, "end": 22}]
+    },
+    {
+      "name": "comma-with-nothing-after-it",
+      "damql": "from events | project a, b,",
+      "diagnostics": [{"code": "syntax_error", "start": 27, "end": 27}]
+    },
+    {
+      "name": "summarize-without-an-aggregate",
+      "damql": "from events | summarize by a",
+      "diagnostics": [{"code": "syntax_error", "start": 24, "end": 26}]
+    },
+    {
+      "name": "arithmetic-with-aggregates",
+      "damql": "from events | summarize share = sum(a) / count()",
+      "diagnostics": [{"code": "syntax_error", "start": 39, "end": 40}]
+    },
+    {
+      "name": "nulls-without-first-or-last",
+      "damql": "from events | sort a nulls",
+      "diagnostics": [{"code": "syntax_error", "start": 26, "end": 26}]
+    },
+    {
+      "name": "limit-without-a-number",
+      "damql": "from events | limit",
+      "diagnostics": [{"code": "syntax_error", "start": 19, "end": 19}]
+    },
+    {
+      "name": "negative-limit",
+      "damql": "from events | limit -1",
+      "diagnostics": [{"code": "syntax_error", "start": 20, "end": 21}]
+    },
+    {
+      "name": "limit-from-a-parameter",
+      "damql": "from events | limit :n",
+      "diagnostics": [{"code": "syntax_error", "start": 20, "end": 22}]
+    },
+    {
+      "name": "parenthesis-not-closed",
+      "damql": "from events | where (a == 1 or b == 2",
+      "diagnostics": [{"code": "syntax_error", "start": 37, "end": 37}]
+    },
+    {
+      "name": "chained-comparison",
+      "damql": "from events | where a < b < c",
+      "diagnostics": [{"code": "syntax_error", "start": 26, "end": 27}]
+    },
+    {
+      "name": "not-under-a-tighter-operator",
+      "damql": "from events | where a == not b",
+      "diagnostics": [{"code": "syntax_error", "start": 25, "end": 28}]
+    },
+    {
+      "name": "not-in-the-middle-of-a-comparison",
+      "damql": "from events | where type not in [\"run\"]",
+      "diagnostics": [{"code": "syntax_error", "start": 25, "end": 28}]
+    },
+    {
+      "name": "null-in-the-words-of-sql",
+      "damql": "from events | where note is null",
+      "diagnostics": [{"code": "syntax_error", "start": 25, "end": 27}]
+    },
+    {
+      "name": "word-operator-as-a-function",
+      "damql": "from events | where contains(note, \"knee\")",
+      "diagnostics": [{"code": "syntax_error", "start": 28, "end": 29}]
+    },
+    {
+      "name": "list-of-fields",
+      "damql": "from events | where type in [a, b]",
+      "diagnostics": [{"code": "syntax_error", "start": 29, "end": 30}]
+    },
+    {
+      "name": "local-time-in-a-list",
+      "damql": "from events | where at in [@2026-11-22]",
+      "diagnostics": [{"code": "syntax_error", "start": 27, "end": 38}]
+    },
+    {
+      "name": "negative-position-in-a-list",
+      "damql": "from events | where tags[-1] == 1",
+      "diagnostics": [{"code": "syntax_error", "start": 25, "end": 26}]
+    },
+    {
+      "name": "unknown-function",
+      "damql": "from events | where bukcet(a, 1w) == 1",
+      "diagnostics": [{"code": "unknown_function", "start": 20, "end": 26}]
+    },
+    {
+      "name": "wrong-number-of-arguments",
+      "damql": "from events | where substr(a) == 1",
+      "diagnostics": [{"code": "wrong_argument_count", "start": 20, "end": 26}]
+    },
+    {
+      "name": "aggregate-outside-summarize",
+      "damql": "from events | where count() > 1",
+      "diagnostics": [{"code": "misplaced_aggregate", "start": 20, "end": 25}]
+    },
+    {
+      "name": "aggregate-inside-an-aggregate",
+      "damql": "from events | summarize sum(count())",
+      "diagnostics": [{"code": "misplaced_aggregate", "start": 28, "end": 33}]
+    },
+    {
+      "name": "function-that-is-no-aggregate",
+      "damql": "from events | summarize lower(a)",
+      "diagnostics": [{"code": "not_an_aggregate", "start": 24, "end": 29}]
+    },
+    {
+      "name": "two-columns-of-one-name",
+      "damql": "from events | project a, b.a",
+      "diagnostics": [{"code": "duplicate_column", "start": 25, "end": 28}]
+    },
+    {
+      "name": "two-aggregates-of-one-name",
+      "damql": "from events | summarize sum(a + 1), sum(b + 1)",
+      "diagnostics": [{"code": "duplicate_column", "start": 36, "end": 39}]
+    },
+    {
+      "name": "column-that-needs-a-name",
+      "damql": "from events | project a, b + 1",
+      "diagnostics": [{"code": "unnamed_column", "start": 25, "end": 30}]
+    },
+    {
+      "name": "source-that-is-no-collection-name",
+      "damql": "from `my events` | limit 1",
+      "diagnostics": [{"code": "invalid_collection_name", "start": 5, "end": 16}]
+    },
+    {
+      "name": "collection-of-lakepile-itself",
+      "damql": "from _cache | limit 1",
+      "diagnostics": [{"code": "invalid_collection_name", "start": 5, "end": 11}]
+    },
+    {
+      "name": "parameter-that-was-not-given",
+      "damql": "from events | where type == :type",
+      "params": {"typ":"run"},
+      "diagnostics": [{"code": "unknown_parameter", "start": 28, "end": 33}]
+    },
+    {
+      "name": "several-faults-in-the-order-of-the-text",
+      "damql": "from e | where foo(a) and bar(b) | project a, a",
+      "diagnostics": [{"code": "unknown_function", "start": 15, "end": 18}, {"code": "unknown_function", "start": 26, "end": 29}, {"code": "duplicate_column", "start": 46, "end": 47}]
+    },
+    {
+      "name": "nested-deeper-than-64-levels",
+      "damql": "where ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))",
+      "diagnostics": [{"code": "query_too_deep", "start": 69, "end": 70}]
+    },
+    {
+      "name": "more-than-64-stages",
+      "damql": "limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1",
+      "diagnostics": [{"code": "too_many_stages", "start": 640, "end": 645}]
+    }
+  ]
+}

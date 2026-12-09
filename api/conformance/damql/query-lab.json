@@ -1,0 +1,82 @@
+{
+  "about": "The queries of the showcase's query lab and of the guide. Each one reads, passes the checks, and has this canonical text.",
+  "cases": [
+    {
+      "name": "filter-by-field-and-time-range",
+      "damql": "from events | where type == \"workout\" and happenedAt >= @2026-01-01",
+      "canonical": "from events\n| where type == \"workout\" and happenedAt >= @2026-01-01"
+    },
+    {
+      "name": "text-search",
+      "damql": "from events | where note contains \"knee\"",
+      "canonical": "from events\n| where note contains \"knee\""
+    },
+    {
+      "name": "latest-written",
+      "damql": "from events | sort _createdAt desc | limit 10",
+      "canonical": "from events\n| sort _createdAt desc\n| limit 10"
+    },
+    {
+      "name": "latest-happened",
+      "damql": "from events | sort happenedAt desc | limit 10",
+      "canonical": "from events\n| sort happenedAt desc\n| limit 10"
+    },
+    {
+      "name": "missing-fields-and-mixed-types",
+      "damql": "from events | where exists(distanceKilometers) | project type, kind = typeOf(distanceKilometers)",
+      "canonical": "from events\n| where exists(distanceKilometers)\n| project type, kind = typeOf(distanceKilometers)"
+    },
+    {
+      "name": "derived-columns",
+      "damql": "from events | extend pace = durationMinutes / distanceKilometers",
+      "canonical": "from events\n| extend pace = durationMinutes / distanceKilometers"
+    },
+    {
+      "name": "count-and-sum-per-group",
+      "damql": "from events | summarize count(), sum(durationMinutes) by activity",
+      "canonical": "from events\n| summarize count(), sum(durationMinutes) by activity"
+    },
+    {
+      "name": "time-buckets-with-a-time-zone",
+      "damql": "set timeZone = \"Europe/Warsaw\"\nfrom events | summarize sessions = count() by week = bucket(happenedAt, 1w)",
+      "canonical": "set timeZone = \"Europe/Warsaw\"\nfrom events\n| summarize sessions = count() by week = bucket(happenedAt, 1w)"
+    },
+    {
+      "name": "time-since-last",
+      "damql": "from events | summarize last = max(happenedAt) | extend days = (now() - last) / 1d",
+      "canonical": "from events\n| summarize last = max(happenedAt)\n| extend days = (now() - last) / 1d"
+    },
+    {
+      "name": "next-due-date",
+      "damql": "from events | where type == \"car_service\" | summarize last = max(happenedAt) | extend due = shift(last, 1y), overdue = now() > shift(last, 1y)",
+      "canonical": "from events\n| where type == \"car_service\"\n| summarize last = max(happenedAt)\n| extend due = shift(last, 1y), overdue = now() > shift(last, 1y)"
+    },
+    {
+      "name": "row-with-the-maximum",
+      "damql": "from events | summarize longest = argMax(distanceKilometers, _id)",
+      "canonical": "from events\n| summarize longest = argMax(distanceKilometers, _id)"
+    },
+    {
+      "name": "parameters",
+      "damql": "from events | where type == :type",
+      "params": {"type":"run"},
+      "canonical": "from events\n| where type == :type"
+    },
+    {
+      "name": "nested-data-and-lists",
+      "damql": "from events | where has(tags, \"race\") and route.name == \"river loop\"",
+      "canonical": "from events\n| where has(tags, \"race\") and route.name == \"river loop\""
+    },
+    {
+      "name": "training-volume-per-week",
+      "damql": "from events | where type == \"workout\"\n| summarize sessions = count(), minutes = sum(durationMinutes) by week = bucket(happenedAt, 1w)\n| sort week asc",
+      "canonical": "from events\n| where type == \"workout\"\n| summarize sessions = count(), minutes = sum(durationMinutes) by week = bucket(happenedAt, 1w)\n| sort week asc"
+    },
+    {
+      "name": "ask-a-question",
+      "damql": "from workouts\n| where activity == :activity\n| summarize sessions = count(), kilometers = sum(kilometers) by week = bucket(_createdAt, 1w)\n| sort week desc\n| limit 8",
+      "params": {"activity":"run"},
+      "canonical": "from workouts\n| where activity == :activity\n| summarize sessions = count(), kilometers = sum(kilometers) by week = bucket(_createdAt, 1w)\n| sort week desc\n| limit 8"
+    }
+  ]
+}

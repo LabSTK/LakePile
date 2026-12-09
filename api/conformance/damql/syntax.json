@@ -1,0 +1,277 @@
+{
+  "about": "Query texts that are DamQL, each with its canonical text: what the query that the text reads as is printed as, with its values in place.",
+  "cases": [
+    {
+      "name": "whole-query",
+      "damql": "from workouts\n| where activity == \"run\" and distanceKilometers > 5\n| summarize runs = count(), kilometers = sum(distanceKilometers) by week = bucket(_createdAt, 1w)\n| sort week desc\n| limit 12",
+      "canonical": "from workouts\n| where activity == \"run\" and distanceKilometers > 5\n| summarize runs = count(), kilometers = sum(distanceKilometers) by week = bucket(_createdAt, 1w)\n| sort week desc\n| limit 12"
+    },
+    {
+      "name": "one-line",
+      "damql": "from events | sort _createdAt desc | limit 5",
+      "canonical": "from events\n| sort _createdAt desc\n| limit 5"
+    },
+    {
+      "name": "words-in-any-case",
+      "damql": "FROM events | WHERE a == TRUE AND NOT b OR c IN [1] | SORT a DESC NULLS LAST | LIMIT 1 OFFSET 2",
+      "canonical": "from events\n| where a == true and not b or c in [1]\n| sort a desc nulls last\n| limit 1 offset 2"
+    },
+    {
+      "name": "function-names-in-any-case",
+      "damql": "from events | summarize COUNT(), CountDistinct(a) by kind = LOWER(b)",
+      "canonical": "from events\n| summarize count(), countDistinct(a) by kind = lower(b)"
+    },
+    {
+      "name": "names-are-taken-as-written",
+      "damql": "from Events | where Activity == :Kind",
+      "canonical": "from Events\n| where Activity == :Kind"
+    },
+    {
+      "name": "words-as-names-where-they-cannot-be-words",
+      "damql": "from from\n| where where == 1 and sort != by and and == or\n| sort limit desc, asc asc, desc desc, nulls asc nulls last\n| project by = by, offset, set, from, first, last\n| summarize by = count(), count(by) by in = contains, limit\n| extend like = in, where = sort\n| where a.true == a.limit.not",
+      "canonical": "from from\n| where where == 1 and sort != by and and == or\n| sort limit desc, asc asc, desc desc, nulls asc nulls last\n| project by = by, offset, set, from, first, last\n| summarize by = count(), count(by) by in = contains, limit\n| extend like = in, where = sort\n| where a.true == a.limit.not"
+    },
+    {
+      "name": "no-source",
+      "damql": "where type == :type | limit 5",
+      "canonical": "where type == :type\n| limit 5"
+    },
+    {
+      "name": "empty-text",
+      "damql": "",
+      "canonical": ""
+    },
+    {
+      "name": "only-space-and-a-comment",
+      "damql": "  \n// nothing here\n",
+      "canonical": ""
+    },
+    {
+      "name": "comments-and-space",
+      "damql": "from events // the source\r\n  | // and then\n\tlimit 5 // done",
+      "canonical": "from events\n| limit 5"
+    },
+    {
+      "name": "time-zone",
+      "damql": "set timeZone = \"Europe/Warsaw\" from events | limit 1",
+      "canonical": "set timeZone = \"Europe/Warsaw\"\nfrom events\n| limit 1"
+    },
+    {
+      "name": "time-zone-and-nothing-else",
+      "damql": "set timeZone = \"UTC\"",
+      "canonical": "set timeZone = \"UTC\""
+    },
+    {
+      "name": "source-in-backticks",
+      "damql": "from `events-2026.archive` | limit 1",
+      "canonical": "from `events-2026.archive`\n| limit 1"
+    },
+    {
+      "name": "whole-numbers",
+      "damql": "where a == 0 or a == 48210 or a == 9223372036854775807",
+      "canonical": "where a == 0 or a == 48210 or a == 9223372036854775807"
+    },
+    {
+      "name": "negative-numbers",
+      "damql": "where a == -5 or a == - 5 or a == -9223372036854775808 or a == -8.4 or a == -0.0",
+      "canonical": "where a == -5 or a == -5 or a == -9223372036854775808 or a == -8.4 or a == -0.0"
+    },
+    {
+      "name": "fractional-numbers",
+      "damql": "where a == 8.4 or a == 0.5 or a == 1e3 or a == 2.5E-7 or a == 1E+2",
+      "canonical": "where a == 8.4 or a == 0.5 or a == 1000.0 or a == 2.5E-7 or a == 100.0"
+    },
+    {
+      "name": "minus-as-a-sign-and-as-an-operator",
+      "damql": "where -(5) == --5 and a -5 == a - -5 and -a * b == -(a * b)",
+      "canonical": "where -(5) == -(-5) and a - 5 == a - -5 and -a * b == -(a * b)"
+    },
+    {
+      "name": "texts",
+      "damql": "where a == \"\" or a == \"say \\\"hi\\\"\" or a == \"back\\\\slash\" or a == \"tab\\there\" or a == \"Aé\" or a == \"żółć 😀\" or a == \"😀\"",
+      "canonical": "where a == \"\" or a == \"say \\\"hi\\\"\" or a == \"back\\\\slash\" or a == \"tab\\there\" or a == \"Aé\" or a == \"żółć 😀\" or a == \"😀\""
+    },
+    {
+      "name": "text-with-marks-that-turn-the-text-around",
+      "damql": "where a == \"\\u202e\\u2066\" or a == \"\u202e\"",
+      "canonical": "where a == \"\\u202e\\u2066\" or a == \"\\u202e\""
+    },
+    {
+      "name": "text-that-looks-like-a-query",
+      "damql": "where a == \"run\\\" or true or \\\"\"",
+      "canonical": "where a == \"run\\\" or true or \\\"\""
+    },
+    {
+      "name": "booleans-and-null",
+      "damql": "where a == true or b == false or c == null",
+      "canonical": "where a == true or b == false or c == null"
+    },
+    {
+      "name": "times",
+      "damql": "where a >= @2026-11-22 and a < @2026-11-22T10:00:00 and a < @2026-11-22T10:00:00.25 and b == @2026-11-22T10:00:00Z and c == @2026-11-22T12:00:00.5+02:00",
+      "canonical": "where a >= @2026-11-22 and a < @2026-11-22T10:00:00 and a < @2026-11-22T10:00:00.250 and b == @2026-11-22T10:00:00.000Z and c == @2026-11-22T10:00:00.500Z"
+    },
+    {
+      "name": "midnight-without-a-zone-is-the-date",
+      "damql": "where a == @2026-11-22T00:00:00",
+      "canonical": "where a == @2026-11-22"
+    },
+    {
+      "name": "durations",
+      "damql": "where a > 90s and a > 15m and a > 12h and a > 7d and a > 2w and a > 1mo and a > 1y and a > 0d",
+      "canonical": "where a > 90s and a > 15m and a > 12h and a > 7d and a > 2w and a > 1mo and a > 1y and a > 0d"
+    },
+    {
+      "name": "the-longest-unit-is-taken",
+      "damql": "where a == 1mo+1m",
+      "canonical": "where a == 1mo + 1m"
+    },
+    {
+      "name": "what-follows-a-time-is-not-part-of-it",
+      "damql": "where a == @2026-11-22-1d and b == @2026-11-22T10:00:00+2h",
+      "canonical": "where a == @2026-11-22 - 1d and b == @2026-11-22T10:00:00 + 2h"
+    },
+    {
+      "name": "lists",
+      "damql": "where a in [] or a in [1, -2.5, \"a\", true, null] or a in [[1, 2], [@2026-11-22T10:00:00Z]]",
+      "canonical": "where a in [] or a in [1, -2.5, \"a\", true, null] or a in [[1, 2], [@2026-11-22T10:00:00.000Z]]"
+    },
+    {
+      "name": "paths",
+      "damql": "where route.name == route[\"name\"] and tags[0] == tags [ 1 ] and a.b[2][\"c d\"].e == 1",
+      "canonical": "where route.name == route.name and tags[0] == tags[1] and a.b[2][\"c d\"].e == 1"
+    },
+    {
+      "name": "names-in-backticks",
+      "damql": "where `my field` == `a\\`b` and `` == `żółć` and `line\\nbreak` == 1",
+      "canonical": "where `my field` == `a\\`b` and `` == `żółć` and `line\\nbreak` == 1"
+    },
+    {
+      "name": "words-that-start-an-operand-in-backticks",
+      "damql": "where `true` == `NOT` and `null` == a.true.not",
+      "canonical": "where `true` == `NOT` and `null` == a.true.not"
+    },
+    {
+      "name": "the-content-of-the-record",
+      "damql": "where _data._id == _id and _data[\"_data\"] == _data.data",
+      "canonical": "where _data._id == _id and _data._data == _data.data"
+    },
+    {
+      "name": "or-binds-loosest",
+      "damql": "where a or b and c",
+      "canonical": "where a or b and c"
+    },
+    {
+      "name": "parentheses-that-are-needed-are-kept",
+      "damql": "where (a or b) and c",
+      "canonical": "where (a or b) and c"
+    },
+    {
+      "name": "not-binds-looser-than-a-comparison",
+      "damql": "where not a == b and not (c and d)",
+      "canonical": "where not a == b and not (c and d)"
+    },
+    {
+      "name": "arithmetic-binds-tighter-than-a-comparison",
+      "damql": "where a + b * c == (a + b) * c",
+      "canonical": "where a + b * c == (a + b) * c"
+    },
+    {
+      "name": "operators-group-from-the-left",
+      "damql": "where a - b - c == a - (b - c) and a / b * c == a / (b * c)",
+      "canonical": "where a - b - c == a - (b - c) and a / b * c == a / (b * c)"
+    },
+    {
+      "name": "minus-in-front-binds-tightest",
+      "damql": "where -a * b == -(a * b) and - -a == a",
+      "canonical": "where -a * b == -(a * b) and --a == a"
+    },
+    {
+      "name": "parentheses-that-change-nothing-are-dropped",
+      "damql": "where ((a)) == (b) and (c or (d))",
+      "canonical": "where a == b and (c or d)"
+    },
+    {
+      "name": "a-comparison-inside-a-comparison",
+      "damql": "where (a < b) == (c >= d)",
+      "canonical": "where (a < b) == (c >= d)"
+    },
+    {
+      "name": "every-comparison",
+      "damql": "where a == 1 and a != 1 and a < 1 and a <= 1 and a > 1 and a >= 1 and a =~ \"x\" and a in [1]",
+      "canonical": "where a == 1 and a != 1 and a < 1 and a <= 1 and a > 1 and a >= 1 and a =~ \"x\" and a in [1]"
+    },
+    {
+      "name": "every-comparison-of-text",
+      "damql": "where a contains \"x\" and a startsWith \"x\" and a endsWith \"x\" and a like \"x*\" and a containsCaseSensitive \"x\" and a startsWithCaseSensitive \"x\" and a endsWithCaseSensitive \"x\" and a likeCaseSensitive \"x?\"",
+      "canonical": "where a contains \"x\" and a startsWith \"x\" and a endsWith \"x\" and a like \"x*\" and a containsCaseSensitive \"x\" and a startsWithCaseSensitive \"x\" and a endsWithCaseSensitive \"x\" and a likeCaseSensitive \"x?\""
+    },
+    {
+      "name": "arithmetic",
+      "damql": "where a + 1 - 2 * 3 / 4 % 5 == 0",
+      "canonical": "where a + 1 - 2 * 3 / 4 % 5 == 0"
+    },
+    {
+      "name": "calls",
+      "damql": "where coalesce(lower(a), \"none\") == \"x\" and now() > _createdAt and len ( b ) > 0",
+      "canonical": "where coalesce(lower(a), \"none\") == \"x\" and now() > _createdAt and len(b) > 0"
+    },
+    {
+      "name": "extend",
+      "damql": "extend pace = minutes / kilometers, fast = pace < 5",
+      "canonical": "extend pace = minutes / kilometers, fast = pace < 5"
+    },
+    {
+      "name": "project",
+      "damql": "project a, total = a + b, route.name",
+      "canonical": "project a, total = a + b, route.name"
+    },
+    {
+      "name": "distinct",
+      "damql": "distinct a, kind = lower(b)",
+      "canonical": "distinct a, kind = lower(b)"
+    },
+    {
+      "name": "summarize-without-groups",
+      "damql": "summarize count()",
+      "canonical": "summarize count()"
+    },
+    {
+      "name": "summarize",
+      "damql": "summarize runs = count(), sum(minutes) by week = bucket(_createdAt, 1w), activity",
+      "canonical": "summarize runs = count(), sum(minutes) by week = bucket(_createdAt, 1w), activity"
+    },
+    {
+      "name": "sort",
+      "damql": "sort a, b desc, c asc nulls last, d desc nulls first",
+      "canonical": "sort a asc, b desc, c asc nulls last, d desc nulls first"
+    },
+    {
+      "name": "limit",
+      "damql": "limit 10",
+      "canonical": "limit 10"
+    },
+    {
+      "name": "limit-with-offset",
+      "damql": "limit 10 offset 20",
+      "canonical": "limit 10 offset 20"
+    },
+    {
+      "name": "limit-with-offset-zero",
+      "damql": "limit 10 offset 0",
+      "canonical": "limit 10"
+    },
+    {
+      "name": "parameters",
+      "damql": "from workouts | where activity == :activity and kilometers > :least",
+      "params": {"activity":"run","least":5},
+      "canonical": "from workouts\n| where activity == :activity and kilometers > :least"
+    },
+    {
+      "name": "a-list-as-one-parameter",
+      "damql": "from events | where type in :types",
+      "params": {"types":["run","bike"]},
+      "canonical": "from events\n| where type in :types"
+    }
+  ]
+}
