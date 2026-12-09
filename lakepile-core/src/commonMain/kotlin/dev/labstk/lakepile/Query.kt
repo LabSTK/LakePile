@@ -8,7 +8,7 @@ package dev.labstk.lakepile
  *
  * A query can always be written as text. A part that could not be cannot be made: the
  * constructors of the model fail with `invalid_query`. Whether a query makes sense (a function
- * that exists, a parameter that is given) is another matter, which checking the query reports.
+ * that exists, a parameter that is given) is another matter: [validate] reports that.
  */
 public class Query(
     /**

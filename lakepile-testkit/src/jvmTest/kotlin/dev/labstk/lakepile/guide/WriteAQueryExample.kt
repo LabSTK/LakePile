@@ -2,11 +2,13 @@ package dev.labstk.lakepile.guide
 
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.Query
+import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.damql.DamQL
 import dev.labstk.lakepile.query
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
+import kotlin.test.assertNull
 
 /**
  * Protects the page `docs/guide/write-a-query.md`: every snippet on it is a region of this
@@ -191,5 +193,19 @@ class WriteAQueryExample {
             "from expenses\n| where category == \"food\" and amount > 30",
             expensive.toDamql(inlineLiterals = true).text,
         )
+    }
+
+    @Test
+    fun `a text longer than the limit is refused before any of it is read`() {
+        val text = "from events | where note contains \"" + "x".repeat(5000) + "\""
+
+        // snippet:start limits
+        val parsed = DamQL.parse(text, limits = QueryLimits(textBytes = 4 * 1024))
+
+        val code = parsed.diagnostics.first().code // query_too_long: the text has more than 4096 bytes
+        // snippet:end limits
+
+        assertEquals("query_too_long", code)
+        assertNull(parsed.query)
     }
 }

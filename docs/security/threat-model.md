@@ -6,7 +6,7 @@ control stands today. Every phase that adds an asset, an input or a trust bounda
 file, and the status column with it.
 
 **Read the status column before relying on anything here.** LakePile is not released, and as of
-version 0.1.4 most controls below are planned and not yet built. "Planned" means exactly
+version 0.1.5 most controls below are planned and not yet built. "Planned" means exactly
 that: the control does not exist.
 
 ## What is protected
@@ -29,10 +29,10 @@ that: the control does not exist.
 | T3 | A corrupt or deliberately crafted lake directory, write-ahead log, segment or NDJSON import is opened | Magic and version checks; every length and offset validated against the file size and a limit before allocation; checksums on every frame and block; authenticated encryption detects tampering when enabled; depth-limited decoding; fuzz targets for every reader | P05–P08 | Planned. The fuzz harness that the readers' targets will use is in place (0.1.0), and a planted bug proves on every slow run that it sees the code it fuzzes (0.1.1); the first readers are there (0.1.2): the readers of JSON values and of records, each with its own fuzz target. There is no reader of files yet |
 | T4 | A network attacker reads or alters traffic between client and server | TLS. The client refuses `http://` for non-loopback hosts unless `allowInsecureHttp` is set. The server listens on loopback unless TLS is configured or the same explicit option is set (the container image binds inside the container instead and says that the publish flag decides). The library never offers a switch to disable certificate validation | P09, P10 | Planned |
 | T5 | A caller without a valid credential, or with too few rights, uses the API | OAuth 2.0 client credentials: short-lived opaque access tokens checked on every route except health and the two OAuth endpoints (token and revoke), which authenticate the client itself; scopes per operation and lake (`query:<lake>`, write-only `ingest:<lake>`, `create:<lake>`, `admin`), where the lake may be a prefix pattern; a token never carries more than its client was granted; deny by default; constant-time comparison of hashes; no default credential; immediate revocation; throttling of failed authentication; an authorisation test matrix over every route | P09 | Planned |
-| T6 | An authenticated caller exhausts the server: huge bodies, deep nesting, expensive queries, many connections | Limits on body, record, depth, text length, rows, memory and time per query; streaming parsers; rate limits per client; bounded subscriptions; no regular expressions in DamQL | P02, P03, P04, P09, P11 | Partly in place (0.1.2): the limits on what is written to a lake (record size, nesting, field names, ids, batch size), each with a test that exceeds it; see "Values and records" below. There is no server and no query yet |
-| T7 | Injection: user input changes the meaning of a query, or a name escapes its directory | Query parameters (`:name`) are bound as values and never spliced into text; no API builds a query by string concatenation; lake and collection names are validated against a strict grammar before any file path is built | P02, P03, P09 | Partly in place (0.1.2): collection and lake names are checked against the grammar before anything else uses them. No file path is built yet, and there is no query yet |
+| T6 | An authenticated caller exhausts the server: huge bodies, deep nesting, expensive queries, many connections | Limits on body, record, depth, text length, rows, memory and time per query; streaming parsers; rate limits per client; bounded subscriptions; no regular expressions in DamQL | P02, P03, P04, P09, P11 | Partly in place (0.1.2): the limits on what is written to a lake (record size, nesting, field names, ids, batch size), each with a test that exceeds it; see "Values and records" below. Since 0.1.5 also the limits on a query as it is written: the length of its text, the depth of its expressions and the number of its stages, each with a default, a hard maximum and tests that exceed it, and no regular expressions anywhere in DamQL; see "Queries" below. Nothing runs a query yet, so there is no limit on rows, memory or time, and there is no server |
+| T7 | Injection: user input changes the meaning of a query, or a name escapes its directory | Query parameters (`:name`) are bound as values and never spliced into text; no API builds a query by string concatenation; lake and collection names are validated against a strict grammar before any file path is built | P02, P03, P09 | Partly in place (0.1.2): collection and lake names are checked against the grammar before anything else uses them. Since 0.1.5 a value reaches a query only as a parameter or as a literal that the reader of DamQL made itself: no part of the library joins pieces of query text, a query built in Kotlin is printed with every value lifted out of its text, and tests show that a value which looks like DamQL is never read as DamQL; see "Queries" below. No file path is built yet, and nothing runs a query yet |
 | T8 | A caller entitled to one lake reaches another lake's data (including one user reaching another user's lake in a multi-user application) | One directory and one engine instance per lake; lake grants checked on every request, whether access came from a built-in access token or from the host application's `AccessResolver`; a delegated token is narrowed to one user's lake; deny by default; cross-lake tests | P09 | Planned |
-| T9 | Secrets or personal data leak through logs, error messages, `toString`, crash reports or metrics | No payloads or credentials in logs at any level by default; redacting `toString` on client secrets, tokens, keys and configuration; problem responses carry codes and safe messages only; metrics carry counts and timings | all | Partly in place (0.1.2): no failure message contains the content of a record, and `toString` of a record, a draft and an operation prints no content (tests pin both). Nothing that holds a credential exists yet, and the library writes no log |
+| T9 | Secrets or personal data leak through logs, error messages, `toString`, crash reports or metrics | No payloads or credentials in logs at any level by default; redacting `toString` on client secrets, tokens, keys and configuration; problem responses carry codes and safe messages only; metrics carry counts and timings | all | Partly in place (0.1.2): no failure message contains the content of a record, and `toString` of a record, a draft and an operation prints no content (tests pin both). Since 0.1.5 printing a query, or any part of one, shows no value of it, the parameters of a query print their names only, and no diagnostic repeats what a text, a number or a time of a query holds (tests pin all three). Nothing that holds a credential exists yet, and the library writes no log |
 | T10 | Supply chain: a malicious or vulnerable dependency, a compromised build, a tampered release | Minimal dependencies with a written admission rule; Gradle dependency verification; CI actions pinned by commit; least-privilege CI tokens; vulnerability and secret scanning; SBOM; signed artifacts and build provenance for JARs and the container image | P00, P15 | Partly in place (0.1.0): Gradle dependency verification, with the limits listed below. There is no CI and no release yet, so the controls for them do not exist |
 | T11 | A replicating client pushes operations it is not entitled to, or poisons clocks | Server validates every pushed operation against grants, limits and a clock bound; stale-resurrection rule | P16 | Partly in place (0.1.2): the clock bound on operations that arrive with a version (`LakePileAdmin.apply`). There is no replication and no server yet |
 | T12 | The web dashboard is used to steal a token or run script from stored data | All values rendered as text, never as HTML; the dashboard takes a short-lived access token, never a client secret, and keeps it in memory only; strict Content-Security-Policy; dashboard off by default | P10 | Planned |
@@ -112,7 +112,45 @@ What holds, and where it stops:
   versions of Java is known: the digits of a fractional number in JSON
   (`docs/spec/data-model.md` §3, ADR 0005).
 
-## The build and its dependencies, as of 0.1.4
+## Queries, as of 0.1.5
+
+A query can be written, read from text, checked and printed. Nothing runs one yet.
+
+| Input | Who controls it | Controls | Tests |
+|---|---|---|---|
+| Query text (`DamQL.parse`, `DamQL.parseFilter`) | Anyone: a person at a query box, later a caller of a server | A reader written by hand for hostile text. The text is at most 64 KiB (at most 1 MiB by setting), counted in bytes before anything is read. An expression is at most 64 levels deep (at most 128), a query has at most 64 stages (at most 256), a number at most 1024 characters. The reader goes at most twice the depth limit of steps into parentheses, lists and calls, so no text can exhaust the stack. It stops at the first fault of the text and gives one diagnostic; the checks that follow give at most 100. It refuses half of a surrogate pair anywhere, any character outside ASCII where no text, quoted name or comment is open, and in a comment every control character and every mark that turns the direction of text around, with which a comment could make a query look different from what it is. The language has no regular expressions, and the suggestion of a near word looks at words of at most 64 characters. Nothing but a query or diagnostics comes out: the public functions never throw | `DamqlLexerTest`, `DamqlParserTest`, `DamqlLimitsTest` (text of a megabyte made of nothing but opening parentheses, and the like), `DamqlMessagesTest`; the fixtures of `api/conformance/damql`; fuzz targets `DamqlLexerFuzzTest` and `DamqlParserFuzzTest`, each fuzzed for a minute in every `slowCheck`. The parser target reads without the net of the public functions, so a fault of the reader shows |
+| The parameters of a query | The application, and through it its users | A parameter is a value under a name that is an identifier. It is handed over next to the text and is never made part of it, at any point. `toString` of the parameters gives their names only | `QueryParamsTest`; `DamqlParserTest` (a value that looks like DamQL, as a parameter and as a value of a query built in Kotlin) |
+| A query built in Kotlin | The application | The model refuses what could not be written as text: a text with half of a surrogate pair, an object as a literal, an operator with the wrong number of arguments, a name of a function or a parameter that is no identifier, an expression deeper than 128 levels. Its lists are copies that cannot be changed. So every query that exists can be printed and read back as the same query, which is how a query built in Kotlin will reach a server. `validate` holds it to the same limits as text | `QueryModelTest`, `QueryValidationTest`, `QueryPrinterTest`, `QueryRoundTripTest` (generated queries, and the deepest ones a limit allows) |
+| The messages of diagnostics | Whoever reads a log or an error | A message names a word, a function, a field, a column or a parameter it found, cut to 40 characters and without line breaks or direction marks. It never repeats the inside of a text, a number or a time, nor the value of a parameter | `DamqlMessagesTest`, `QueryValidationTest` |
+| The fixture files of `api/conformance` | This repository | The build turns them into a Kotlin source for the tests. The source is plain ASCII, so no encoding and no character of a file can change what it declares | `ConformanceFixturesTest` in `build-logic` |
+
+What holds, and where it stops:
+
+- **Failure is closed.** A text with a fault gives no query. A text that reads as a query and
+  fails a check (a function that does not exist, a parameter that was not given) gives the
+  query together with its diagnostics, so that an editor can go on working with it. Whoever
+  uses the query looks at the diagnostics first. A lake will check every query again before it
+  runs it; no lake runs one yet.
+- **Not covered: running a query.** There is no limit on rows, memory or time, because nothing
+  runs a query. They come with the executor.
+- **Not covered: the stack of a small thread.** At the hard maximum the reader goes 256 steps
+  deep, and every walk over a query 128. The tests at the maximum pass on the JVM and on the
+  iOS simulator. Nothing has measured them on a thread with a small stack on a device.
+- **A name is not a secret.** A diagnostic repeats the names it found. A text that somebody
+  forgot to put in quotes is read as a name, and is repeated like one.
+- **A query printed with its values in place holds its values.** `toDamql(inlineLiterals = true)`
+  is for showing a query to a person, and whoever calls it decides where the text goes. The
+  default print, and `toString`, hold none.
+- **The time zone of a query is not checked yet.** It is any text. Which names are time zones
+  is checked when the time functions exist.
+- **The words of the language are ASCII.** The reader never asks the runtime what a letter is,
+  so it reads a text the same way on every runtime and in every locale.
+- **One difference between runtimes.** A fractional number written in place has the digits the
+  runtime gives (ADR 0005), so the text of a query printed with its values in place can differ
+  between runtimes for a few numbers. The text with its values lifted out holds no number.
+- **The long fuzzing run** of the two new targets has not been made. The owner decides.
+
+## The build and its dependencies, as of 0.1.5
 
 What T10's one existing control does, and where it stops:
 

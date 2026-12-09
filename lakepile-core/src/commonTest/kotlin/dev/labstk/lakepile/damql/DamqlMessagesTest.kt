@@ -307,4 +307,39 @@ class DamqlMessagesTest {
             "Two columns are named 'sum' in the summarize stage, at line 1, column 37.",
             "Give one of them another name: total = sum(a).",
         )
+
+    @Test
+    fun noDiagnosticRepeatsWhatATextANumberOrATimeOfTheQueryHolds() {
+        val texts =
+            listOf(
+                "from events | where email == \"SECRET@example.org",
+                "from events | where email == \"SECRET\" name == 1",
+                "from events | where email = \"SECRET\"",
+                "from events | where pin == 4242424242 4242424242",
+                "from events | where pin == 4242424242min",
+                "from events | where pin == 042424242",
+                "from events | where pin == 4242424242424242424242",
+                "from events | where at == @4242-42-42",
+                "from events | where at == @4242-11-22T10:00",
+                "from events | where a in [\"SECRET\", b]",
+                "from events | where lower(\"SECRET\", 4242424242) == 1",
+                "from events | where bukcet(\"SECRET\", 4242424242) == 1",
+                "from events | where count(\"SECRET\") > 4242424242",
+                "from events | project \"SECRET\", 4242424242",
+                "from events | project a = \"SECRET\", a = 4242424242",
+                "from events | limit 4242424242 offset \"SECRET\"",
+                "from \"SECRET\"",
+                "set timeZone = \"SECRET\" from",
+                "from events | where a == 'SECRET'",
+            )
+
+        for (text in texts) {
+            val diagnostics = DamQL.parse(text, dev.labstk.lakepile.queryParamsOf("p" to "SECRET")).diagnostics
+            assertEquals(true, diagnostics.isNotEmpty(), text)
+            for (diagnostic in diagnostics) {
+                val words = diagnostic.message + " " + diagnostic.hint
+                assertEquals(false, "SECRET" in words || "4242" in words, "$text gave <$words>")
+            }
+        }
+    }
 }

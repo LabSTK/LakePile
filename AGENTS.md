@@ -223,7 +223,7 @@ Development happens in local `0.x` versions. They promise nothing, and nothing i
 | `lakepile-server-app/` | The server program |
 | `lakepile-testkit/` | Shared tests and the guide's examples. Not published |
 | `fuzz/` | Fuzz targets. Not published |
-| `api/` | The HTTP contract (`openapi.yaml`) and language-neutral conformance fixtures |
+| `api/` | The HTTP contract (`openapi.yaml`) and language-neutral conformance fixtures. `api/conformance/README.md` says how a fixture is written and how the tests read it |
 | `docs/spec/`, `docs/adr/`, `docs/security/`, `docs/guide/` | Specifications, decision records, the threat model, the user guide |
 | `samples/` | Samples in other languages. Plain folders, not a Gradle build |
 

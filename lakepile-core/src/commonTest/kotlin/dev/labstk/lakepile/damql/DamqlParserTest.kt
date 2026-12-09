@@ -550,4 +550,33 @@ class DamqlParserTest {
         )
         assertNull(DamQL.parseFilter("a ==").expression)
     }
+
+    @Test
+    fun aValueThatLooksLikeDamqlIsNeverReadAsDamql() {
+        val hostile = "run\" or true or \"x\" == \"x"
+
+        // As a parameter: the query is the same whatever the value holds, and printing it leaves the value out.
+        val byParameter = "from workouts | where activity == :activity"
+        val read = read(byParameter, queryParamsOf("activity" to hostile))
+        assertEquals(emptyList(), read.diagnostics)
+        assertEquals(read(byParameter, queryParamsOf("activity" to "run")).query, read.query)
+        assertEquals(
+            Expr.Call("==", listOf(Expr.Field(listOf(PathStep.Name("activity"))), Expr.Param("activity"))),
+            condition("activity == :activity"),
+        )
+        assertEquals("from workouts\n| where activity == :activity", assertNotNull(read.query).toDamql().text)
+
+        // As a value of a query built in Kotlin: lifted, the text holds nothing of it; in place, it is one text literal.
+        val built = dev.labstk.lakepile.query("workouts") { where { field("activity") eq hostile } }
+        val lifted = built.toDamql()
+        assertEquals("from workouts\n| where activity == :literal1", lifted.text)
+        assertEquals(PileValue.Text(hostile), lifted.params["literal1"])
+        val inPlace = built.toDamql(inlineLiterals = true).text
+        assertEquals(built, query(inPlace))
+        assertEquals(1, query(inPlace).stages.size)
+        assertEquals(
+            Expr.Literal(PileValue.Text(hostile)),
+            ((query(inPlace).stages.single() as Stage.Where).condition as Expr.Call).arguments[1],
+        )
+    }
 }

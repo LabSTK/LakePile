@@ -1,8 +1,9 @@
 # LakePile
 
 > **Not released.** This repository holds a library that is still being written. What exists so
-> far is a lake that lives in memory: records can be stored, read, changed and deleted, and
-> there are no queries, no files and no server yet. Nothing is published. The versions built
+> far is a lake that lives in memory: records can be stored, read, changed and deleted. A query
+> can be written, checked and printed, and nothing runs one yet. There are no files and no
+> server. Nothing is published. The versions built
 > here are `0.x` development versions, which promise nothing. The [guide](docs/guide/README.md)
 > shows what can be tried today; everything else below is what LakePile is going to be.
 

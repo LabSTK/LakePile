@@ -4,10 +4,9 @@ This is the normative description of DamQL, the query language of LakePile: what
 how it is written as text, how it is printed, and what is checked before it runs. Where it and
 the code differ, one of them has a bug.
 
-Status: written for version 0.1.5, before the code. In 0.1.5 a query can be written, checked
-and printed; nothing runs one yet. §8 says what a query means. It binds the executor, which a
-later version builds, and the reference of the functions comes with it. Everything here can
-still change between `0.x` versions.
+Status: version 0.1.5. A query can be written, checked and printed; nothing runs one yet. §8
+says what a query means. It binds the executor, which a later version builds, and the reference
+of the functions comes with it. Everything here can still change between `0.x` versions.
 
 Values, their kinds and their order are those of [the data model](data-model.md).
 
@@ -111,7 +110,7 @@ written as text cannot be made. Making one fails with `invalid_query`:
   9999;
 - a `limit` with a count or an offset below 0;
 - a stage with nothing in it: an `extend`, `project`, `sort` or `distinct` without a column or
-  key, a `summarize` without an aggregate;
+  key, a `summarize` without an aggregate; and a column of `extend` without a name;
 - an expression nested more than **128** levels deep. This one fails with `limit_exceeded`.
 
 **Depth.** A literal that is not a list, a field, a parameter, a duration and a local time have
@@ -166,9 +165,11 @@ Refused, each as a syntax fault (§7):
 
 - half of a surrogate pair, anywhere in the text, written directly or as `\uXXXX`;
 - a character outside ASCII where no text literal, quoted name or comment is open;
-- in a comment: a character below U+0020 other than the tab, and a mark that changes the
-  direction of text (U+202A to U+202E, U+2066 to U+2069), with which a comment could make a
-  query look different from what it is;
+- in a comment: a control character other than the tab (U+0000 to U+001F, U+007F to U+009F),
+  a line or paragraph separator (U+2028, U+2029), and a mark that changes the direction of
+  text (U+202A to U+202E, U+2066 to U+2069). With any of these a comment could make a query
+  look different from what it is. A carriage return in front of the line feed that ends the
+  comment is allowed;
 - a number with a leading zero, a leading `+`, a `.` without digits on both sides, or more than
   1024 characters; a whole number outside 64 bits; a fractional number too large for 64 bits;
 - a number directly followed by a letter or `_` that is not a unit;
@@ -249,8 +250,9 @@ listItem   = scalar | list ;
   `where type == :type | limit 5`. An empty text is the query with no source and no stage.
 - **A name after `=`.** In an `item` and an `aggregate`, a name followed by `=` (not `==`) names
   the column.
-- **A call** is an identifier directly followed by `(`. A word operator is not written as a
-  call: `contains(a, b)` is refused, with a hint to write `a contains b`.
+- **A call** is an identifier followed by `(`. A name in backticks is never the name of a
+  function. A word operator is not written as a call: `contains(a, b)` is refused, with a hint
+  to write `a contains b`.
 - **A path.** `route.name` and `route["name"]` are the same path; `tags[0]` is the first item of
   a list. Only a name starts a path: there is no step on the result of a call or on a parameter.
 - **A list** holds literal values only, written out: scalars and lists. A list that is made
@@ -406,7 +408,7 @@ Reading a text and checking a model never fail with an exception. They give **di
 | `start`, `end` | where in the text, when the query came from text: `start` is the first unit of the fault and `end` the one after its last |
 
 **Positions.** `start` and `end` count from 0 in the units of UTF-16, which is how a string is
-indexed in Kotlin, Java, Swift and JavaScript. They differ from a count of characters only
+indexed in Kotlin, Java and JavaScript. They differ from a count of characters only
 after a character outside the basic plane, an emoji for example, which is two units. A message
 gives the position as a line and a column, each counted from 1; a line ends at a line feed, and
 the column counts the same units.

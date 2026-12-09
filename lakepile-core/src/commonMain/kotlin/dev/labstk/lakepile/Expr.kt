@@ -77,7 +77,7 @@ public sealed interface Expr {
      * An operator takes exactly its number of arguments. A function name is an identifier, and
      * a function of the language is written in its one spelling (`count`, not `COUNT`). Whether
      * a function exists, and whether it takes this number of arguments, is not checked here:
-     * checking the query reports it.
+     * [Query.validate] reports it.
      */
     public class Call(
         /** The operator as it is written (`==`, `and`, `contains`), or the name of the function. */
