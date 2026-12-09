@@ -1,0 +1,569 @@
+package dev.labstk.lakepile
+
+/** Marks the builders of a query, so that a block does not reach into the builder around it. */
+@DslMarker
+@Retention(AnnotationRetention.BINARY)
+@Target(AnnotationTarget.CLASS)
+public annotation class QueryDsl
+
+/**
+ * Builds a query that reads the collection [from], stage by stage:
+ *
+ * `query("workouts") { where { field("activity") eq "run" }; sortByDesc(createdAt); limit(12) }`
+ *
+ * Each call in the block adds one stage, in the order of the calls. The result is the same
+ * [Query] that reading the DamQL text of it gives.
+ */
+public fun query(
+    from: String,
+    block: QueryBuilder.() -> Unit,
+): Query = QueryBuilder(from).apply(block).build()
+
+/**
+ * What can be written where an expression is built: fields, parameters, values, operators and
+ * the functions of DamQL.
+ *
+ * Wherever a function here takes a value, it takes an [Expr] or anything [PileValue.of]
+ * accepts, which becomes a literal: `field("activity") eq "run"`. A literal never becomes part
+ * of the text of a query: it travels as a parameter.
+ *
+ * The comparisons and `and`/`or` are infix functions and bind alike, so each side of an `and`
+ * or `or` goes in parentheses: `(field("a") eq 1) and (field("b") gt 2)`.
+ */
+@QueryDsl
+public open class ExprScope internal constructor() {
+    /**
+     * The field [name] of the row, or a field inside it when [more] names follow:
+     * `field("route", "name")` is `route.name`. A name is taken as it is: a dot in it is part of
+     * the name, not a step.
+     */
+    public fun field(
+        name: String,
+        vararg more: String,
+    ): Expr.Field = Expr.Field(listOf(PathStep.Name(name)) + more.map { PathStep.Name(it) })
+
+    /** The field [name] inside this one: `field("route")["name"]` is `route.name`. */
+    public operator fun Expr.Field.get(name: String): Expr.Field = Expr.Field(path + PathStep.Name(name))
+
+    /** The item at [index] of the list in this field, counted from 0: `field("tags")[0]`. */
+    public operator fun Expr.Field.get(index: Int): Expr.Field = Expr.Field(path + PathStep.Index(index))
+
+    /** When the data of the record was made: `_createdAt`. */
+    public val createdAt: Expr.Field get() = field("_createdAt")
+
+    /** When this lake first stored the record: `_ingestedAt`. */
+    public val ingestedAt: Expr.Field get() = field("_ingestedAt")
+
+    /** When this version of the record was written: `_updatedAt`. */
+    public val updatedAt: Expr.Field get() = field("_updatedAt")
+
+    /** The parameter [name]: a value that is given when the query runs. Written `:name` in text. */
+    public fun param(name: String): Expr.Param = Expr.Param(name)
+
+    /**
+     * [value] as an expression: an [Expr] as it is, anything else as a literal. It is needed
+     * only where a value stands first: `literal(5) lt field("a")`.
+     */
+    public fun literal(value: Any?): Expr = toExpr(value)
+
+    /** Midnight of a day in the query's time zone: `@2026-11-22`. */
+    public fun date(
+        year: Int,
+        month: Int,
+        day: Int,
+    ): Expr.LocalTime = Expr.LocalTime(year, month, day)
+
+    /** A date and a time of day in the query's time zone: `@2026-11-22T10:00:00`. For a point in time, pass an `Instant`. */
+    public fun localTime(
+        year: Int,
+        month: Int,
+        day: Int,
+        hour: Int,
+        minute: Int,
+        second: Int = 0,
+        millisecond: Int = 0,
+    ): Expr.LocalTime = Expr.LocalTime(year, month, day, hour, minute, second, millisecond)
+
+    /** This many seconds: `90s`. */
+    public val Int.seconds: Expr.Duration get() = Expr.Duration(toLong(), Expr.Duration.Unit.Seconds)
+
+    /** This many minutes: `15m`. */
+    public val Int.minutes: Expr.Duration get() = Expr.Duration(toLong(), Expr.Duration.Unit.Minutes)
+
+    /** This many hours: `12h`. */
+    public val Int.hours: Expr.Duration get() = Expr.Duration(toLong(), Expr.Duration.Unit.Hours)
+
+    /** This many days: `7d`. */
+    public val Int.days: Expr.Duration get() = Expr.Duration(toLong(), Expr.Duration.Unit.Days)
+
+    /** This many weeks: `2w`. */
+    public val Int.weeks: Expr.Duration get() = Expr.Duration(toLong(), Expr.Duration.Unit.Weeks)
+
+    /** This many months of the calendar: `1mo`. */
+    public val Int.months: Expr.Duration get() = Expr.Duration(toLong(), Expr.Duration.Unit.Months)
+
+    /** This many years of the calendar: `1y`. */
+    public val Int.years: Expr.Duration get() = Expr.Duration(toLong(), Expr.Duration.Unit.Years)
+
+    /** `==`: equal. */
+    public infix fun Expr.eq(other: Any?): Expr = binary("==", this, other)
+
+    /** `!=`: not equal. */
+    public infix fun Expr.ne(other: Any?): Expr = binary("!=", this, other)
+
+    /** `>`: greater than. */
+    public infix fun Expr.gt(other: Any?): Expr = binary(">", this, other)
+
+    /** `>=`: greater than or equal. */
+    public infix fun Expr.gte(other: Any?): Expr = binary(">=", this, other)
+
+    /** `<`: less than. */
+    public infix fun Expr.lt(other: Any?): Expr = binary("<", this, other)
+
+    /** `<=`: less than or equal. */
+    public infix fun Expr.lte(other: Any?): Expr = binary("<=", this, other)
+
+    /** `=~`: equal as text, whatever the letter case. */
+    public infix fun Expr.equalsIgnoreCase(other: Any?): Expr = binary("=~", this, other)
+
+    /** `in`: is one of the items of a list: `field("type") isIn listOf("run", "bike")`. */
+    public infix fun Expr.isIn(list: Any?): Expr = binary("in", this, list)
+
+    /** `contains`: holds this text, whatever the letter case. */
+    public infix fun Expr.contains(text: Any?): Expr = binary("contains", this, text)
+
+    /** `startsWith`: starts with this text, whatever the letter case. */
+    public infix fun Expr.startsWith(text: Any?): Expr = binary("startsWith", this, text)
+
+    /** `endsWith`: ends with this text, whatever the letter case. */
+    public infix fun Expr.endsWith(text: Any?): Expr = binary("endsWith", this, text)
+
+    /** `like`: fits a pattern in which `*` is any run of characters and `?` is one, whatever the letter case. */
+    public infix fun Expr.like(pattern: Any?): Expr = binary("like", this, pattern)
+
+    /** `containsCaseSensitive`: holds this text, in this letter case. */
+    public infix fun Expr.containsCaseSensitive(text: Any?): Expr = binary("containsCaseSensitive", this, text)
+
+    /** `startsWithCaseSensitive`: starts with this text, in this letter case. */
+    public infix fun Expr.startsWithCaseSensitive(text: Any?): Expr = binary("startsWithCaseSensitive", this, text)
+
+    /** `endsWithCaseSensitive`: ends with this text, in this letter case. */
+    public infix fun Expr.endsWithCaseSensitive(text: Any?): Expr = binary("endsWithCaseSensitive", this, text)
+
+    /** `likeCaseSensitive`: fits a pattern of `*` and `?`, in this letter case. */
+    public infix fun Expr.likeCaseSensitive(pattern: Any?): Expr = binary("likeCaseSensitive", this, pattern)
+
+    /** `and`: both are true. */
+    public infix fun Expr.and(other: Expr): Expr = binary("and", this, other)
+
+    /** `or`: at least one is true. */
+    public infix fun Expr.or(other: Expr): Expr = binary("or", this, other)
+
+    /** `not`: true when [condition] is not. */
+    public fun not(condition: Expr): Expr = Expr.Call("not", listOf(condition))
+
+    /** `+`. */
+    public operator fun Expr.plus(other: Any?): Expr = binary("+", this, other)
+
+    /** `-`. */
+    public operator fun Expr.minus(other: Any?): Expr = binary("-", this, other)
+
+    /** `*`. */
+    public operator fun Expr.times(other: Any?): Expr = binary("*", this, other)
+
+    /** `/`. Dividing two whole numbers gives a fractional one; see [integerDivide]. */
+    public operator fun Expr.div(other: Any?): Expr = binary("/", this, other)
+
+    /** `%`: the remainder. */
+    public operator fun Expr.rem(other: Any?): Expr = binary("%", this, other)
+
+    /** `-` in front of an expression. */
+    public operator fun Expr.unaryMinus(): Expr = Expr.Call("-", listOf(this))
+
+    /**
+     * The function [name] with these [arguments], for a function that has no builder of its own
+     * here. Whether it exists is found when the query is checked.
+     */
+    public fun call(
+        name: String,
+        vararg arguments: Any?,
+    ): Expr = Expr.Call(name, arguments.map { toExpr(it) })
+
+    /** `exists(x)`: whether the field is there, also when it holds null. */
+    public fun exists(value: Any?): Expr = call("exists", value)
+
+    /** `coalesce(a, b, …)`: the first of the values that is not null or missing. */
+    public fun coalesce(
+        first: Any?,
+        second: Any?,
+        vararg more: Any?,
+    ): Expr = call("coalesce", first, second, *more)
+
+    /** `if(condition, then, otherwise)`: [then] when the condition is true, [otherwise] when it is not. */
+    public fun ifElse(
+        condition: Any?,
+        then: Any?,
+        otherwise: Any?,
+    ): Expr = call("if", condition, then, otherwise)
+
+    /** `lower(text)`: the text in lower case. */
+    public fun lower(text: Any?): Expr = call("lower", text)
+
+    /** `upper(text)`: the text in upper case. */
+    public fun upper(text: Any?): Expr = call("upper", text)
+
+    /** `trim(text)`: the text without the space at its ends. */
+    public fun trim(text: Any?): Expr = call("trim", text)
+
+    /** `len(x)`: the length of a text or of a list. */
+    public fun len(value: Any?): Expr = call("len", value)
+
+    /** `concat(a, b, …)`: the texts joined into one. */
+    public fun concat(
+        first: Any?,
+        second: Any?,
+        vararg more: Any?,
+    ): Expr = call("concat", first, second, *more)
+
+    /** `substr(text, start)`: the text from [start] on. */
+    public fun substr(
+        text: Any?,
+        start: Any?,
+    ): Expr = call("substr", text, start)
+
+    /** `substr(text, start, length)`: [length] characters of the text from [start] on. */
+    public fun substr(
+        text: Any?,
+        start: Any?,
+        length: Any?,
+    ): Expr = call("substr", text, start, length)
+
+    /** `abs(x)`: the number without its sign. */
+    public fun abs(number: Any?): Expr = call("abs", number)
+
+    /** `round(x)`: the nearest whole number. */
+    public fun round(number: Any?): Expr = call("round", number)
+
+    /** `round(x, digits)`: the number rounded to this many digits after the point. */
+    public fun round(
+        number: Any?,
+        digits: Any?,
+    ): Expr = call("round", number, digits)
+
+    /** `floor(x)`: the largest whole number that is not greater. */
+    public fun floor(number: Any?): Expr = call("floor", number)
+
+    /** `ceil(x)`: the smallest whole number that is not less. */
+    public fun ceil(number: Any?): Expr = call("ceil", number)
+
+    /** `integerDivide(a, b)`: the whole part of a division. */
+    public fun integerDivide(
+        dividend: Any?,
+        divisor: Any?,
+    ): Expr = call("integerDivide", dividend, divisor)
+
+    /** `toInt(x)`: the value as a whole number. */
+    public fun toInt(value: Any?): Expr = call("toInt", value)
+
+    /** `toFloat(x)`: the value as a fractional number. */
+    public fun toFloat(value: Any?): Expr = call("toFloat", value)
+
+    /** `now()`: the moment the query runs. Every row sees the same one. */
+    public fun now(): Expr = call("now")
+
+    /** `time(x)`: a text or a number of milliseconds as a time. */
+    public fun time(value: Any?): Expr = call("time", value)
+
+    /** `bucket(time, unit)`: the start of the [unit] the time lies in: `bucket(createdAt, 1.weeks)`. */
+    public fun bucket(
+        time: Any?,
+        unit: Expr.Duration,
+    ): Expr = call("bucket", time, unit)
+
+    /** `shift(time, by)`: the time moved by a duration: `shift(field("last"), 1.years)`. */
+    public fun shift(
+        time: Any?,
+        by: Expr.Duration,
+    ): Expr = call("shift", time, by)
+
+    /** `year(time)`: the year of a time, in the query's time zone. */
+    public fun year(time: Any?): Expr = call("year", time)
+
+    /** `month(time)`: the month of a time, 1 to 12, in the query's time zone. */
+    public fun month(time: Any?): Expr = call("month", time)
+
+    /** `day(time)`: the day of the month of a time, in the query's time zone. */
+    public fun day(time: Any?): Expr = call("day", time)
+
+    /** `weekday(time)`: the day of the week of a time, in the query's time zone. */
+    public fun weekday(time: Any?): Expr = call("weekday", time)
+
+    /** `hour(time)`: the hour of a time, in the query's time zone. */
+    public fun hour(time: Any?): Expr = call("hour", time)
+
+    /** `has(list, value)`: whether the list holds the value. */
+    public fun has(
+        list: Any?,
+        value: Any?,
+    ): Expr = call("has", list, value)
+
+    /** `typeOf(x)`: the kind of the value, as a text. */
+    public fun typeOf(value: Any?): Expr = call("typeOf", value)
+
+    private fun binary(
+        name: String,
+        left: Expr,
+        right: Any?,
+    ): Expr = Expr.Call(name, listOf(left, toExpr(right)))
+
+    internal fun toExpr(value: Any?): Expr =
+        when (value) {
+            is Expr -> {
+                value
+            }
+
+            is AggregateCall -> {
+                throw LakePileException.InvalidQuery(
+                    "An aggregate cannot stand inside an expression.",
+                    "Give the aggregate a column of its own in summarize, and compute with that column in a later stage.",
+                )
+            }
+
+            else -> {
+                Expr.Literal(PileValue.of(value))
+            }
+        }
+}
+
+/** Collects the stages of a [query]. Each call adds one stage. */
+@QueryDsl
+public class QueryBuilder internal constructor(
+    private val from: String?,
+) : ExprScope() {
+    private val stages = ArrayList<Stage>()
+
+    /**
+     * The time zone of the query, such as `"Europe/Warsaw"`: where its days, weeks and months
+     * begin, and what a date without a zone means. Default `null`, which is UTC.
+     */
+    public var timeZone: String? = null
+
+    /** Adds a `where` stage: keeps the rows for which the [condition] is true. */
+    public fun where(condition: ExprScope.() -> Expr) {
+        stages += Stage.Where(ExprScope().condition())
+    }
+
+    /** Adds a `where` stage with a [condition] that exists already, such as one read by `DamQL.parseFilter`. */
+    public fun where(condition: Expr) {
+        stages += Stage.Where(condition)
+    }
+
+    /** Adds an `extend` stage: `extend { "pace" to field("minutes") / field("kilometers") }`. Every column has a name. */
+    public fun extend(columns: ColumnsScope.() -> Unit) {
+        stages += Stage.Extend(ColumnsScope().apply(columns).columns)
+    }
+
+    /** Adds a `project` stage, which keeps only its columns: `project { column(field("a")); "total" to field("a") + field("b") }`. */
+    public fun project(columns: ColumnsScope.() -> Unit) {
+        stages += Stage.Project(ColumnsScope().apply(columns).columns)
+    }
+
+    /** Adds a `project` stage of these [columns], each named after its expression. */
+    public fun project(vararg columns: Expr) {
+        stages += Stage.Project(columns.map { Named(null, it) })
+    }
+
+    /** Adds a `distinct` stage: one row for each different combination of its columns. */
+    public fun distinct(columns: ColumnsScope.() -> Unit) {
+        stages += Stage.Distinct(ColumnsScope().apply(columns).columns)
+    }
+
+    /** Adds a `distinct` stage of these [columns], each named after its expression. */
+    public fun distinct(vararg columns: Expr) {
+        stages += Stage.Distinct(columns.map { Named(null, it) })
+    }
+
+    /**
+     * Adds a `summarize` stage: one row for each group, with aggregates over its rows.
+     *
+     * `summarize { "runs" to count(); "kilometers" to sum(field("kilometers")); by("week" to bucket(createdAt, 1.weeks)) }`
+     */
+    public fun summarize(block: SummarizeScope.() -> Unit) {
+        val scope = SummarizeScope().apply(block)
+        stages += Stage.Summarize(scope.aggregates, scope.groups)
+    }
+
+    /** Adds a `sort` stage with one key, the smallest first. [nulls] says where null and missing go; default `null`: first. */
+    public fun sortBy(
+        expr: Expr,
+        nulls: NullsPosition? = null,
+    ) {
+        stages += Stage.Sort(listOf(SortKey(expr, SortDirection.Ascending, nulls)))
+    }
+
+    /** Adds a `sort` stage by the field or column [field], the smallest first. */
+    public fun sortBy(
+        field: String,
+        nulls: NullsPosition? = null,
+    ) {
+        sortBy(field(field), nulls)
+    }
+
+    /** Adds a `sort` stage with one key, the largest first. [nulls] says where null and missing go; default `null`: last. */
+    public fun sortByDesc(
+        expr: Expr,
+        nulls: NullsPosition? = null,
+    ) {
+        stages += Stage.Sort(listOf(SortKey(expr, SortDirection.Descending, nulls)))
+    }
+
+    /** Adds a `sort` stage by the field or column [field], the largest first. */
+    public fun sortByDesc(
+        field: String,
+        nulls: NullsPosition? = null,
+    ) {
+        sortByDesc(field(field), nulls)
+    }
+
+    /** Adds a `sort` stage with several keys: `sort { desc(field("week")); asc(field("activity")) }`. */
+    public fun sort(keys: SortScope.() -> Unit) {
+        stages += Stage.Sort(SortScope().apply(keys).keys)
+    }
+
+    /** Adds a `limit` stage: skips [offset] rows, then keeps the next [count]. Default offset 0. */
+    public fun limit(
+        count: Long,
+        offset: Long = 0,
+    ) {
+        stages += Stage.Limit(count, offset)
+    }
+
+    /** Adds a `limit` stage: skips [offset] rows, then keeps the next [count]. Default offset 0. */
+    public fun limit(
+        count: Int,
+        offset: Int = 0,
+    ) {
+        stages += Stage.Limit(count.toLong(), offset.toLong())
+    }
+
+    internal fun build(): Query = Query(from, stages, timeZone)
+}
+
+/** Collects the columns of an `extend`, a `project` or a `distinct` stage. */
+@QueryDsl
+public class ColumnsScope internal constructor() : ExprScope() {
+    internal val columns = ArrayList<Named>()
+
+    /**
+     * Adds a column named by this string: `"pace" to field("minutes") / field("kilometers")`.
+     * A comparison goes in parentheses: `"fast" to (field("pace") lt 5)`.
+     */
+    public infix fun String.to(value: Any?) {
+        columns += Named(this, toExpr(value))
+    }
+
+    /** Adds a column without a name. It is named after its expression: a field by its last name. */
+    public fun column(expr: Expr) {
+        columns += Named(null, expr)
+    }
+}
+
+/** An aggregate function with its arguments, as the builders of [SummarizeScope] make it. */
+public class AggregateCall internal constructor(
+    internal val function: String,
+    internal val arguments: List<Expr>,
+)
+
+/** Collects the aggregates and the groups of a `summarize` stage. */
+@QueryDsl
+public class SummarizeScope internal constructor() : ExprScope() {
+    internal val aggregates = ArrayList<Aggregate>()
+    internal val groups = ArrayList<Named>()
+
+    /** Adds an aggregate as the column named by this string: `"runs" to count()`. */
+    public infix fun String.to(aggregate: AggregateCall) {
+        aggregates += Aggregate(this, aggregate.function, aggregate.arguments)
+    }
+
+    /** Adds an aggregate without a name. It is named after its function and the field it is given: `sum_minutes`. */
+    public fun column(aggregate: AggregateCall) {
+        aggregates += Aggregate(null, aggregate.function, aggregate.arguments)
+    }
+
+    /** Groups the rows by these [columns], each named after its expression. */
+    public fun by(vararg columns: Expr) {
+        for (column in columns) groups += Named(null, column)
+    }
+
+    /** Groups the rows by these [columns], each with its name: `by("week" to bucket(createdAt, 1.weeks))`. */
+    public fun by(vararg columns: Pair<String, Expr>) {
+        for ((name, column) in columns) groups += Named(name, column)
+    }
+
+    /** `count()`: how many rows. */
+    public fun count(): AggregateCall = aggregate("count")
+
+    /** `count(x)`: how many rows in which the value is there and not null. */
+    public fun count(value: Any?): AggregateCall = aggregate("count", value)
+
+    /** `sum(x)`: the sum of the numbers. */
+    public fun sum(value: Any?): AggregateCall = aggregate("sum", value)
+
+    /** `avg(x)`: the mean of the numbers. */
+    public fun avg(value: Any?): AggregateCall = aggregate("avg", value)
+
+    /** `min(x)`: the smallest value. */
+    public fun min(value: Any?): AggregateCall = aggregate("min", value)
+
+    /** `max(x)`: the largest value. */
+    public fun max(value: Any?): AggregateCall = aggregate("max", value)
+
+    /** `countDistinct(x)`: how many different values. */
+    public fun countDistinct(value: Any?): AggregateCall = aggregate("countDistinct", value)
+
+    /** `first(x)`: the value of the first row. */
+    public fun first(value: Any?): AggregateCall = aggregate("first", value)
+
+    /** `last(x)`: the value of the last row. */
+    public fun last(value: Any?): AggregateCall = aggregate("last", value)
+
+    /** `argMax(by, value)`: the [value] of the row in which [by] is largest. */
+    public fun argMax(
+        by: Any?,
+        value: Any?,
+    ): AggregateCall = aggregate("argMax", by, value)
+
+    /** `argMin(by, value)`: the [value] of the row in which [by] is smallest. */
+    public fun argMin(
+        by: Any?,
+        value: Any?,
+    ): AggregateCall = aggregate("argMin", by, value)
+
+    /** The aggregate function [name] with these [arguments], for one that has no builder of its own here. */
+    public fun aggregate(
+        name: String,
+        vararg arguments: Any?,
+    ): AggregateCall = AggregateCall(name, arguments.map { toExpr(it) })
+}
+
+/** Collects the keys of a `sort` stage with several keys. */
+@QueryDsl
+public class SortScope internal constructor() : ExprScope() {
+    internal val keys = ArrayList<SortKey>()
+
+    /** Adds a key, the smallest first. [nulls] says where null and missing go; default `null`: first. */
+    public fun asc(
+        expr: Expr,
+        nulls: NullsPosition? = null,
+    ) {
+        keys += SortKey(expr, SortDirection.Ascending, nulls)
+    }
+
+    /** Adds a key, the largest first. [nulls] says where null and missing go; default `null`: last. */
+    public fun desc(
+        expr: Expr,
+        nulls: NullsPosition? = null,
+    ) {
+        keys += SortKey(expr, SortDirection.Descending, nulls)
+    }
+}

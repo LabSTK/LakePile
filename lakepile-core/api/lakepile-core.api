@@ -8,6 +8,9 @@ public final class dev/labstk/lakepile/Aggregate {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/labstk/lakepile/AggregateCall {
+}
+
 public abstract interface class dev/labstk/lakepile/BatchCollection {
 	public abstract fun add (Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;)Ljava/lang/String;
 	public static synthetic fun add$default (Ldev/labstk/lakepile/BatchCollection;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;ILjava/lang/Object;)Ljava/lang/String;
@@ -36,6 +39,11 @@ public final class dev/labstk/lakepile/CollectionInfo {
 	public final fun getRecords ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/ColumnsScope : dev/labstk/lakepile/ExprScope {
+	public final fun column (Ldev/labstk/lakepile/Expr;)V
+	public final fun to (Ljava/lang/String;Ljava/lang/Object;)V
 }
 
 public final class dev/labstk/lakepile/CommitInfo {
@@ -188,6 +196,82 @@ public final class dev/labstk/lakepile/Expr$Param : dev/labstk/lakepile/Expr {
 	public final fun getName ()Ljava/lang/String;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public class dev/labstk/lakepile/ExprScope {
+	public final fun abs (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun and (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/Expr;)Ldev/labstk/lakepile/Expr;
+	public final fun bucket (Ljava/lang/Object;Ldev/labstk/lakepile/Expr$Duration;)Ldev/labstk/lakepile/Expr;
+	public final fun call (Ljava/lang/String;[Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun ceil (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun coalesce (Ljava/lang/Object;Ljava/lang/Object;[Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun concat (Ljava/lang/Object;Ljava/lang/Object;[Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun contains (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun containsCaseSensitive (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun date (III)Ldev/labstk/lakepile/Expr$LocalTime;
+	public final fun day (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun div (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun endsWith (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun endsWithCaseSensitive (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun eq (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun equalsIgnoreCase (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun exists (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun field (Ljava/lang/String;[Ljava/lang/String;)Ldev/labstk/lakepile/Expr$Field;
+	public final fun floor (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun get (Ldev/labstk/lakepile/Expr$Field;I)Ldev/labstk/lakepile/Expr$Field;
+	public final fun get (Ldev/labstk/lakepile/Expr$Field;Ljava/lang/String;)Ldev/labstk/lakepile/Expr$Field;
+	public final fun getCreatedAt ()Ldev/labstk/lakepile/Expr$Field;
+	public final fun getDays (I)Ldev/labstk/lakepile/Expr$Duration;
+	public final fun getHours (I)Ldev/labstk/lakepile/Expr$Duration;
+	public final fun getIngestedAt ()Ldev/labstk/lakepile/Expr$Field;
+	public final fun getMinutes (I)Ldev/labstk/lakepile/Expr$Duration;
+	public final fun getMonths (I)Ldev/labstk/lakepile/Expr$Duration;
+	public final fun getSeconds (I)Ldev/labstk/lakepile/Expr$Duration;
+	public final fun getUpdatedAt ()Ldev/labstk/lakepile/Expr$Field;
+	public final fun getWeeks (I)Ldev/labstk/lakepile/Expr$Duration;
+	public final fun getYears (I)Ldev/labstk/lakepile/Expr$Duration;
+	public final fun gt (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun gte (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun has (Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun hour (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun ifElse (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun integerDivide (Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun isIn (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun len (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun like (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun likeCaseSensitive (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun literal (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun localTime (IIIIIII)Ldev/labstk/lakepile/Expr$LocalTime;
+	public static synthetic fun localTime$default (Ldev/labstk/lakepile/ExprScope;IIIIIIIILjava/lang/Object;)Ldev/labstk/lakepile/Expr$LocalTime;
+	public final fun lower (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun lt (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun lte (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun minus (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun month (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun ne (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun not (Ldev/labstk/lakepile/Expr;)Ldev/labstk/lakepile/Expr;
+	public final fun now ()Ldev/labstk/lakepile/Expr;
+	public final fun or (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/Expr;)Ldev/labstk/lakepile/Expr;
+	public final fun param (Ljava/lang/String;)Ldev/labstk/lakepile/Expr$Param;
+	public final fun plus (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun rem (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun round (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun round (Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun shift (Ljava/lang/Object;Ldev/labstk/lakepile/Expr$Duration;)Ldev/labstk/lakepile/Expr;
+	public final fun startsWith (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun startsWithCaseSensitive (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun substr (Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun substr (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun time (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun times (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun toFloat (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun toInt (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun trim (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun typeOf (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun unaryMinus (Ldev/labstk/lakepile/Expr;)Ldev/labstk/lakepile/Expr;
+	public final fun upper (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun weekday (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
+	public final fun year (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 }
 
 public final class dev/labstk/lakepile/HybridLogicalClock {
@@ -678,6 +762,39 @@ public final class dev/labstk/lakepile/Query {
 	public static synthetic fun validate$default (Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;ZILjava/lang/Object;)Ljava/util/List;
 }
 
+public final class dev/labstk/lakepile/QueryBuilder : dev/labstk/lakepile/ExprScope {
+	public final fun distinct (Lkotlin/jvm/functions/Function1;)V
+	public final fun distinct ([Ldev/labstk/lakepile/Expr;)V
+	public final fun extend (Lkotlin/jvm/functions/Function1;)V
+	public final fun getTimeZone ()Ljava/lang/String;
+	public final fun limit (II)V
+	public final fun limit (JJ)V
+	public static synthetic fun limit$default (Ldev/labstk/lakepile/QueryBuilder;IIILjava/lang/Object;)V
+	public static synthetic fun limit$default (Ldev/labstk/lakepile/QueryBuilder;JJILjava/lang/Object;)V
+	public final fun project (Lkotlin/jvm/functions/Function1;)V
+	public final fun project ([Ldev/labstk/lakepile/Expr;)V
+	public final fun setTimeZone (Ljava/lang/String;)V
+	public final fun sort (Lkotlin/jvm/functions/Function1;)V
+	public final fun sortBy (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/NullsPosition;)V
+	public final fun sortBy (Ljava/lang/String;Ldev/labstk/lakepile/NullsPosition;)V
+	public static synthetic fun sortBy$default (Ldev/labstk/lakepile/QueryBuilder;Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/NullsPosition;ILjava/lang/Object;)V
+	public static synthetic fun sortBy$default (Ldev/labstk/lakepile/QueryBuilder;Ljava/lang/String;Ldev/labstk/lakepile/NullsPosition;ILjava/lang/Object;)V
+	public final fun sortByDesc (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/NullsPosition;)V
+	public final fun sortByDesc (Ljava/lang/String;Ldev/labstk/lakepile/NullsPosition;)V
+	public static synthetic fun sortByDesc$default (Ldev/labstk/lakepile/QueryBuilder;Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/NullsPosition;ILjava/lang/Object;)V
+	public static synthetic fun sortByDesc$default (Ldev/labstk/lakepile/QueryBuilder;Ljava/lang/String;Ldev/labstk/lakepile/NullsPosition;ILjava/lang/Object;)V
+	public final fun summarize (Lkotlin/jvm/functions/Function1;)V
+	public final fun where (Ldev/labstk/lakepile/Expr;)V
+	public final fun where (Lkotlin/jvm/functions/Function1;)V
+}
+
+public abstract interface annotation class dev/labstk/lakepile/QueryDsl : java/lang/annotation/Annotation {
+}
+
+public final class dev/labstk/lakepile/QueryDslKt {
+	public static final fun query (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ldev/labstk/lakepile/Query;
+}
+
 public final class dev/labstk/lakepile/QueryLimits {
 	public static final field Companion Ldev/labstk/lakepile/QueryLimits$Companion;
 	public static final field MAX_NESTING_DEPTH I
@@ -779,6 +896,13 @@ public final class dev/labstk/lakepile/SortKey {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/labstk/lakepile/SortScope : dev/labstk/lakepile/ExprScope {
+	public final fun asc (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/NullsPosition;)V
+	public static synthetic fun asc$default (Ldev/labstk/lakepile/SortScope;Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/NullsPosition;ILjava/lang/Object;)V
+	public final fun desc (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/NullsPosition;)V
+	public static synthetic fun desc$default (Ldev/labstk/lakepile/SortScope;Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/NullsPosition;ILjava/lang/Object;)V
+}
+
 public abstract interface class dev/labstk/lakepile/Stage {
 }
 
@@ -847,6 +971,25 @@ public final class dev/labstk/lakepile/Stage$Where : dev/labstk/lakepile/Stage {
 	public final fun getCondition ()Ldev/labstk/lakepile/Expr;
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/SummarizeScope : dev/labstk/lakepile/ExprScope {
+	public final fun aggregate (Ljava/lang/String;[Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
+	public final fun argMax (Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
+	public final fun argMin (Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
+	public final fun avg (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
+	public final fun by ([Ldev/labstk/lakepile/Expr;)V
+	public final fun by ([Lkotlin/Pair;)V
+	public final fun column (Ldev/labstk/lakepile/AggregateCall;)V
+	public final fun count ()Ldev/labstk/lakepile/AggregateCall;
+	public final fun count (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
+	public final fun countDistinct (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
+	public final fun first (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
+	public final fun last (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
+	public final fun max (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
+	public final fun min (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
+	public final fun sum (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
+	public final fun to (Ljava/lang/String;Ldev/labstk/lakepile/AggregateCall;)V
 }
 
 public final class dev/labstk/lakepile/Utf8Kt {
