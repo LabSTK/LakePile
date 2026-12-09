@@ -1,3 +1,12 @@
+public final class dev/labstk/lakepile/Aggregate {
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArguments ()Ljava/util/List;
+	public final fun getFunction ()Ljava/lang/String;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+}
+
 public abstract interface class dev/labstk/lakepile/BatchCollection {
 	public abstract fun add (Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;)Ljava/lang/String;
 	public static synthetic fun add$default (Ldev/labstk/lakepile/BatchCollection;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;ILjava/lang/Object;)Ljava/lang/String;
@@ -42,6 +51,97 @@ public final class dev/labstk/lakepile/CommitInfo {
 }
 
 public abstract interface annotation class dev/labstk/lakepile/ExperimentalLakePileApi : java/lang/annotation/Annotation {
+}
+
+public abstract interface class dev/labstk/lakepile/Expr {
+}
+
+public final class dev/labstk/lakepile/Expr$Call : dev/labstk/lakepile/Expr {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getArguments ()Ljava/util/List;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+}
+
+public final class dev/labstk/lakepile/Expr$Duration : dev/labstk/lakepile/Expr {
+	public fun <init> (JLdev/labstk/lakepile/Expr$Duration$Unit;)V
+	public final fun component1 ()J
+	public final fun component2 ()Ldev/labstk/lakepile/Expr$Duration$Unit;
+	public final fun copy (JLdev/labstk/lakepile/Expr$Duration$Unit;)Ldev/labstk/lakepile/Expr$Duration;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/Expr$Duration;JLdev/labstk/lakepile/Expr$Duration$Unit;ILjava/lang/Object;)Ldev/labstk/lakepile/Expr$Duration;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAmount ()J
+	public final fun getUnit ()Ldev/labstk/lakepile/Expr$Duration$Unit;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/Expr$Duration$Unit : java/lang/Enum {
+	public static final field Days Ldev/labstk/lakepile/Expr$Duration$Unit;
+	public static final field Hours Ldev/labstk/lakepile/Expr$Duration$Unit;
+	public static final field Minutes Ldev/labstk/lakepile/Expr$Duration$Unit;
+	public static final field Months Ldev/labstk/lakepile/Expr$Duration$Unit;
+	public static final field Seconds Ldev/labstk/lakepile/Expr$Duration$Unit;
+	public static final field Weeks Ldev/labstk/lakepile/Expr$Duration$Unit;
+	public static final field Years Ldev/labstk/lakepile/Expr$Duration$Unit;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public final fun getSymbol ()Ljava/lang/String;
+	public static fun valueOf (Ljava/lang/String;)Ldev/labstk/lakepile/Expr$Duration$Unit;
+	public static fun values ()[Ldev/labstk/lakepile/Expr$Duration$Unit;
+}
+
+public final class dev/labstk/lakepile/Expr$Field : dev/labstk/lakepile/Expr {
+	public fun <init> (Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getPath ()Ljava/util/List;
+	public fun hashCode ()I
+}
+
+public final class dev/labstk/lakepile/Expr$Literal : dev/labstk/lakepile/Expr {
+	public fun <init> (Ldev/labstk/lakepile/PileValue;)V
+	public final fun component1 ()Ldev/labstk/lakepile/PileValue;
+	public final fun copy (Ldev/labstk/lakepile/PileValue;)Ldev/labstk/lakepile/Expr$Literal;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/Expr$Literal;Ldev/labstk/lakepile/PileValue;ILjava/lang/Object;)Ldev/labstk/lakepile/Expr$Literal;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getValue ()Ldev/labstk/lakepile/PileValue;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/Expr$LocalTime : dev/labstk/lakepile/Expr {
+	public fun <init> (IIIIIII)V
+	public synthetic fun <init> (IIIIIIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun component4 ()I
+	public final fun component5 ()I
+	public final fun component6 ()I
+	public final fun component7 ()I
+	public final fun copy (IIIIIII)Ldev/labstk/lakepile/Expr$LocalTime;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/Expr$LocalTime;IIIIIIIILjava/lang/Object;)Ldev/labstk/lakepile/Expr$LocalTime;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDay ()I
+	public final fun getHour ()I
+	public final fun getMillisecond ()I
+	public final fun getMinute ()I
+	public final fun getMonth ()I
+	public final fun getSecond ()I
+	public final fun getYear ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/Expr$Param : dev/labstk/lakepile/Expr {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Ldev/labstk/lakepile/Expr$Param;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/Expr$Param;Ljava/lang/String;ILjava/lang/Object;)Ldev/labstk/lakepile/Expr$Param;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/labstk/lakepile/HybridLogicalClock {
@@ -201,6 +301,52 @@ public final class dev/labstk/lakepile/LakePileException$WrongKey : dev/labstk/l
 
 public final class dev/labstk/lakepile/LakePileKt {
 	public static final fun admin (Ldev/labstk/lakepile/LakePile;)Ldev/labstk/lakepile/LakePileAdmin;
+}
+
+public final class dev/labstk/lakepile/Named {
+	public fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/Expr;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ldev/labstk/lakepile/Expr;
+	public final fun copy (Ljava/lang/String;Ldev/labstk/lakepile/Expr;)Ldev/labstk/lakepile/Named;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/Named;Ljava/lang/String;Ldev/labstk/lakepile/Expr;ILjava/lang/Object;)Ldev/labstk/lakepile/Named;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getExpr ()Ldev/labstk/lakepile/Expr;
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/NullsPosition : java/lang/Enum {
+	public static final field First Ldev/labstk/lakepile/NullsPosition;
+	public static final field Last Ldev/labstk/lakepile/NullsPosition;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/labstk/lakepile/NullsPosition;
+	public static fun values ()[Ldev/labstk/lakepile/NullsPosition;
+}
+
+public abstract interface class dev/labstk/lakepile/PathStep {
+}
+
+public final class dev/labstk/lakepile/PathStep$Index : dev/labstk/lakepile/PathStep {
+	public fun <init> (I)V
+	public final fun component1 ()I
+	public final fun copy (I)Ldev/labstk/lakepile/PathStep$Index;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/PathStep$Index;IILjava/lang/Object;)Ldev/labstk/lakepile/PathStep$Index;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getIndex ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/PathStep$Name : dev/labstk/lakepile/PathStep {
+	public fun <init> (Ljava/lang/String;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun copy (Ljava/lang/String;)Ldev/labstk/lakepile/PathStep$Name;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/PathStep$Name;Ljava/lang/String;ILjava/lang/Object;)Ldev/labstk/lakepile/PathStep$Name;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getName ()Ljava/lang/String;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public abstract interface class dev/labstk/lakepile/PileCollection {
@@ -470,6 +616,60 @@ public final class dev/labstk/lakepile/PileValueOrderKt {
 	public static final fun compareByCodePoint (Ljava/lang/String;Ljava/lang/String;)I
 }
 
+public final class dev/labstk/lakepile/Query {
+	public fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/util/List;Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getFrom ()Ljava/lang/String;
+	public final fun getStages ()Ljava/util/List;
+	public final fun getTimeZone ()Ljava/lang/String;
+	public fun hashCode ()I
+	public final fun isRecordPreserving ()Z
+}
+
+public final class dev/labstk/lakepile/QueryLimits {
+	public static final field Companion Ldev/labstk/lakepile/QueryLimits$Companion;
+	public static final field MAX_NESTING_DEPTH I
+	public static final field MAX_STAGES I
+	public static final field MAX_TEXT_BYTES I
+	public fun <init> ()V
+	public fun <init> (III)V
+	public synthetic fun <init> (IIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()I
+	public final fun component2 ()I
+	public final fun component3 ()I
+	public final fun copy (III)Ldev/labstk/lakepile/QueryLimits;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/QueryLimits;IIIILjava/lang/Object;)Ldev/labstk/lakepile/QueryLimits;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getNestingDepth ()I
+	public final fun getStages ()I
+	public final fun getTextBytes ()I
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/QueryLimits$Companion {
+	public final fun getDefault ()Ldev/labstk/lakepile/QueryLimits;
+}
+
+public final class dev/labstk/lakepile/QueryParams {
+	public static final field Companion Ldev/labstk/lakepile/QueryParams$Companion;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun get (Ljava/lang/String;)Ldev/labstk/lakepile/PileValue;
+	public final fun getNames ()Ljava/util/Set;
+	public fun hashCode ()I
+	public final fun isEmpty ()Z
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/QueryParams$Companion {
+	public final fun getEmpty ()Ldev/labstk/lakepile/QueryParams;
+}
+
+public final class dev/labstk/lakepile/QueryParamsKt {
+	public static final fun queryParamsOf ([Lkotlin/Pair;)Ldev/labstk/lakepile/QueryParams;
+}
+
 public final class dev/labstk/lakepile/RecordDraft {
 	public fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;)V
 	public synthetic fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
@@ -502,6 +702,95 @@ public final class dev/labstk/lakepile/ReplicaId : java/lang/Comparable {
 
 public final class dev/labstk/lakepile/ReplicaId$Companion {
 	public final fun random ()Ldev/labstk/lakepile/ReplicaId;
+}
+
+public final class dev/labstk/lakepile/SortDirection : java/lang/Enum {
+	public static final field Ascending Ldev/labstk/lakepile/SortDirection;
+	public static final field Descending Ldev/labstk/lakepile/SortDirection;
+	public static fun getEntries ()Lkotlin/enums/EnumEntries;
+	public static fun valueOf (Ljava/lang/String;)Ldev/labstk/lakepile/SortDirection;
+	public static fun values ()[Ldev/labstk/lakepile/SortDirection;
+}
+
+public final class dev/labstk/lakepile/SortKey {
+	public fun <init> (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/SortDirection;Ldev/labstk/lakepile/NullsPosition;)V
+	public synthetic fun <init> (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/SortDirection;Ldev/labstk/lakepile/NullsPosition;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()Ldev/labstk/lakepile/Expr;
+	public final fun component2 ()Ldev/labstk/lakepile/SortDirection;
+	public final fun component3 ()Ldev/labstk/lakepile/NullsPosition;
+	public final fun copy (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/SortDirection;Ldev/labstk/lakepile/NullsPosition;)Ldev/labstk/lakepile/SortKey;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/SortKey;Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/SortDirection;Ldev/labstk/lakepile/NullsPosition;ILjava/lang/Object;)Ldev/labstk/lakepile/SortKey;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getDirection ()Ldev/labstk/lakepile/SortDirection;
+	public final fun getExpr ()Ldev/labstk/lakepile/Expr;
+	public final fun getNulls ()Ldev/labstk/lakepile/NullsPosition;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public abstract interface class dev/labstk/lakepile/Stage {
+}
+
+public final class dev/labstk/lakepile/Stage$Distinct : dev/labstk/lakepile/Stage {
+	public fun <init> (Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColumns ()Ljava/util/List;
+	public fun hashCode ()I
+}
+
+public final class dev/labstk/lakepile/Stage$Extend : dev/labstk/lakepile/Stage {
+	public fun <init> (Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColumns ()Ljava/util/List;
+	public fun hashCode ()I
+}
+
+public final class dev/labstk/lakepile/Stage$Limit : dev/labstk/lakepile/Stage {
+	public fun <init> (JJ)V
+	public synthetic fun <init> (JJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun component1 ()J
+	public final fun component2 ()J
+	public final fun copy (JJ)Ldev/labstk/lakepile/Stage$Limit;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/Stage$Limit;JJILjava/lang/Object;)Ldev/labstk/lakepile/Stage$Limit;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCount ()J
+	public final fun getOffset ()J
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/Stage$Project : dev/labstk/lakepile/Stage {
+	public fun <init> (Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getColumns ()Ljava/util/List;
+	public fun hashCode ()I
+}
+
+public final class dev/labstk/lakepile/Stage$Sort : dev/labstk/lakepile/Stage {
+	public fun <init> (Ljava/util/List;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getKeys ()Ljava/util/List;
+	public fun hashCode ()I
+}
+
+public final class dev/labstk/lakepile/Stage$Summarize : dev/labstk/lakepile/Stage {
+	public fun <init> (Ljava/util/List;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/util/List;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAggregates ()Ljava/util/List;
+	public final fun getBy ()Ljava/util/List;
+	public fun hashCode ()I
+}
+
+public final class dev/labstk/lakepile/Stage$Where : dev/labstk/lakepile/Stage {
+	public fun <init> (Ldev/labstk/lakepile/Expr;)V
+	public final fun component1 ()Ldev/labstk/lakepile/Expr;
+	public final fun copy (Ldev/labstk/lakepile/Expr;)Ldev/labstk/lakepile/Stage$Where;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/Stage$Where;Ldev/labstk/lakepile/Expr;ILjava/lang/Object;)Ldev/labstk/lakepile/Stage$Where;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCondition ()Ldev/labstk/lakepile/Expr;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/labstk/lakepile/Utf8Kt {

@@ -126,7 +126,8 @@ private fun digits(
     return number
 }
 
-private fun daysInMonth(
+/** How many days the month has in that year of the Gregorian calendar. */
+internal fun daysInMonth(
     year: Int,
     month: Int,
 ): Int =

@@ -1,0 +1,235 @@
+package dev.labstk.lakepile
+
+/**
+ * A query: the collection it reads, and the stages its rows pass through, in order.
+ *
+ * Build one with `query("workouts") { … }`, or read one from DamQL text. Both give the same
+ * `Query`, and two queries are equal when they hold the same.
+ *
+ * A query can always be written as text. A part that could not be cannot be made: the
+ * constructors of the model fail with `invalid_query`. Whether a query makes sense (a function
+ * that exists, a parameter that is given) is another matter, which checking the query reports.
+ */
+public class Query(
+    /**
+     * The collection the query reads, or `null` for a query that is handed to one collection,
+     * which is then its source.
+     */
+    public val from: String?,
+    stages: List<Stage>,
+    /** The time zone of the query, or `null` for UTC. Default `null`. */
+    public val timeZone: String? = null,
+) {
+    /** The stages, in order. A copy of what was given, which cannot be changed. */
+    public val stages: List<Stage> = frozen(stages)
+
+    init {
+        if (from != null) checkWritable(from, "A collection name")
+        if (timeZone != null) checkWritable(timeZone, "A time zone")
+    }
+
+    /**
+     * Whether the query gives back records as they are: its stages are only `where`, `sort` and
+     * `limit`. Any other stage gives rows that are no longer records.
+     */
+    public val isRecordPreserving: Boolean
+        get() = stages.all { it is Stage.Where || it is Stage.Sort || it is Stage.Limit }
+
+    /** Two queries are equal when they have the same source, equal stages and the same time zone. */
+    override fun equals(other: Any?): Boolean = other is Query && other.from == from && other.stages == stages && other.timeZone == timeZone
+
+    /** A hash that agrees with [equals]. */
+    override fun hashCode(): Int = 31 * (31 * from.hashCode() + stages.hashCode()) + timeZone.hashCode()
+}
+
+/** One step of a query. Each stage takes the rows of the one before it. */
+public sealed interface Stage {
+    /** Keeps the rows for which [condition] is true. */
+    public data class Where(
+        /** The condition. */
+        val condition: Expr,
+    ) : Stage
+
+    /** Adds columns to each row, or replaces columns of the same name. Every column has a name. */
+    public class Extend(
+        columns: List<Named>,
+    ) : Stage {
+        /** The columns, in order. A copy of what was given, which cannot be changed. */
+        public val columns: List<Named> = frozen(columns)
+
+        init {
+            checkNotEmpty(this.columns, "An extend stage needs at least one column.")
+            checkAllNamed(this.columns)
+        }
+
+        /** Two stages are equal when they are of the same kind with equal columns. */
+        override fun equals(other: Any?): Boolean = other is Extend && other.columns == columns
+
+        /** A hash that agrees with [equals]. */
+        override fun hashCode(): Int = columns.hashCode()
+    }
+
+    /** Keeps only these columns in each row. */
+    public class Project(
+        columns: List<Named>,
+    ) : Stage {
+        /** The columns, in order. A copy of what was given, which cannot be changed. */
+        public val columns: List<Named> = frozen(columns)
+
+        init {
+            checkNotEmpty(this.columns, "A project stage needs at least one column.")
+        }
+
+        /** Two stages are equal when they are of the same kind with equal columns. */
+        override fun equals(other: Any?): Boolean = other is Project && other.columns == columns
+
+        /** A hash that agrees with [equals]. */
+        override fun hashCode(): Int = columns.hashCode()
+    }
+
+    /**
+     * Turns the rows into one row for each group, with the [aggregates] computed over the rows
+     * of the group. With no [by], all rows are one group.
+     */
+    public class Summarize(
+        aggregates: List<Aggregate>,
+        by: List<Named> = emptyList(),
+    ) : Stage {
+        /** The aggregates, in order. A copy of what was given, which cannot be changed. */
+        public val aggregates: List<Aggregate> = frozen(aggregates)
+
+        /** The columns that make a group, in order. A copy of what was given, which cannot be changed. */
+        public val by: List<Named> = frozen(by)
+
+        init {
+            checkNotEmpty(this.aggregates, "A summarize stage needs at least one aggregate.")
+        }
+
+        /** Two stages are equal when they are of the same kind with equal aggregates and equal groups. */
+        override fun equals(other: Any?): Boolean = other is Summarize && other.aggregates == aggregates && other.by == by
+
+        /** A hash that agrees with [equals]. */
+        override fun hashCode(): Int = 31 * aggregates.hashCode() + by.hashCode()
+    }
+
+    /** Puts the rows in the order of the [keys]: by the first key, then by the second where the first is equal, and so on. */
+    public class Sort(
+        keys: List<SortKey>,
+    ) : Stage {
+        /** The keys, in order. A copy of what was given, which cannot be changed. */
+        public val keys: List<SortKey> = frozen(keys)
+
+        init {
+            checkNotEmpty(this.keys, "A sort stage needs at least one key.")
+        }
+
+        /** Two stages are equal when they are of the same kind with equal keys. */
+        override fun equals(other: Any?): Boolean = other is Sort && other.keys == keys
+
+        /** A hash that agrees with [equals]. */
+        override fun hashCode(): Int = keys.hashCode()
+    }
+
+    /** Skips [offset] rows, then keeps the next [count]. */
+    public data class Limit(
+        /** How many rows to keep. Not negative. */
+        val count: Long,
+        /** How many rows to skip first. Not negative. Default 0. */
+        val offset: Long = 0,
+    ) : Stage {
+        init {
+            checkLimit(count, offset)
+        }
+    }
+
+    /** Keeps one row for each different combination of the [columns], with these columns only. */
+    public class Distinct(
+        columns: List<Named>,
+    ) : Stage {
+        /** The columns, in order. A copy of what was given, which cannot be changed. */
+        public val columns: List<Named> = frozen(columns)
+
+        init {
+            checkNotEmpty(this.columns, "A distinct stage needs at least one column.")
+        }
+
+        /** Two stages are equal when they are of the same kind with equal columns. */
+        override fun equals(other: Any?): Boolean = other is Distinct && other.columns == columns
+
+        /** A hash that agrees with [equals]. */
+        override fun hashCode(): Int = columns.hashCode()
+    }
+}
+
+/**
+ * A column of a stage: an expression and, when it was given one, its name.
+ *
+ * A column without a name gets one from its expression when the query is checked: a field is
+ * named by the last name of its path, and a function by its own name and the fields it is given
+ * (`sum(minutes)` is `sum_minutes`).
+ */
+public data class Named(
+    /** The name of the column, or `null` when it was given none. */
+    val name: String?,
+    /** What the column holds. */
+    val expr: Expr,
+) {
+    init {
+        if (name != null) checkWritable(name, "A column name")
+    }
+}
+
+/** One aggregate of a `summarize` stage: an aggregate function over the rows of a group. */
+public class Aggregate(
+    /** The name of the column, or `null` when it was given none. */
+    public val name: String?,
+    /** The name of the function, an identifier: `count`, `sum`. */
+    public val function: String,
+    arguments: List<Expr>,
+) {
+    /** The arguments, in order. A copy of what was given, which cannot be changed. */
+    public val arguments: List<Expr> = frozen(arguments)
+
+    init {
+        if (name != null) checkWritable(name, "A column name")
+        checkFunctionName(function)
+    }
+
+    /** Two aggregates are equal when they have the same name, the same function and equal arguments. */
+    override fun equals(other: Any?): Boolean =
+        other is Aggregate && other.name == name && other.function == function && other.arguments == arguments
+
+    /** A hash that agrees with [equals]. */
+    override fun hashCode(): Int = 31 * (31 * name.hashCode() + function.hashCode()) + arguments.hashCode()
+}
+
+/** One key of a `sort` stage. */
+public data class SortKey(
+    /** What to sort by. */
+    val expr: Expr,
+    /** Whether the smallest or the largest comes first. Default [SortDirection.Ascending]. */
+    val direction: SortDirection = SortDirection.Ascending,
+    /**
+     * Where rows go in which [expr] is null or missing. Default `null`: first when ascending,
+     * last when descending.
+     */
+    val nulls: NullsPosition? = null,
+)
+
+/** The direction of a sort key. */
+public enum class SortDirection {
+    /** The smallest first. Written `asc`. */
+    Ascending,
+
+    /** The largest first. Written `desc`. */
+    Descending,
+}
+
+/** Where a sort puts the rows whose key is null or missing. */
+public enum class NullsPosition {
+    /** Before every other row. Written `nulls first`. */
+    First,
+
+    /** After every other row. Written `nulls last`. */
+    Last,
+}
