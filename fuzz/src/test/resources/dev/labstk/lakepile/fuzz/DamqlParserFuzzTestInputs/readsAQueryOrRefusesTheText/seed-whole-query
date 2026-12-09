@@ -1,0 +1,5 @@
+from workouts
+| where activity == "run" and distanceKilometers > 5
+| summarize runs = count(), kilometers = sum(distanceKilometers) by week = bucket(_createdAt, 1w)
+| sort week desc
+| limit 12

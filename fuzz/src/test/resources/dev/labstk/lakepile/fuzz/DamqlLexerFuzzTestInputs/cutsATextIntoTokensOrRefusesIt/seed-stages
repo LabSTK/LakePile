@@ -1,0 +1,1 @@
+from e | extend pace = minutes / kilometers | project a, total = a + b | distinct a, kind = lower(b) | sort a desc nulls last, b | limit 10 offset 20

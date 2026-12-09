@@ -1,0 +1,1 @@
+from from | where where == 1 and sort != by and and == or | sort limit desc, asc asc | summarize by = count(), count(by) by in = contains
