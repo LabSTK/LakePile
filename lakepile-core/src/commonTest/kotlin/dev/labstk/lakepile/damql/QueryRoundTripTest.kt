@@ -1,8 +1,14 @@
 package dev.labstk.lakepile.damql
 
+import dev.labstk.lakepile.Expr
+import dev.labstk.lakepile.PathStep
+import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.Query
 import dev.labstk.lakepile.QueryLimits
+import dev.labstk.lakepile.Stage
+import dev.labstk.lakepile.depthOf
 import dev.labstk.lakepile.parameterNames
+import dev.labstk.lakepile.pileListOf
 import dev.labstk.lakepile.testkit.PileGenerators
 import dev.labstk.lakepile.testkit.checkProperty
 import dev.labstk.lakepile.testkit.withValues
@@ -74,4 +80,46 @@ class QueryRoundTripTest {
                 assertTrue(again.params.isEmpty(), "the lifted text still holds a value:\n${lifted.text}")
             }
         }
+
+    @Test
+    fun aQueryAsDeepAsTheLimitAllowsReadsBackUnderThatLimit() {
+        val a = Expr.Field(listOf(PathStep.Name("a")))
+        val shapes =
+            listOf<(Expr) -> Expr>(
+                // a - (a - (a - …)): a pair of parentheses at every level.
+                { Expr.Call("-", listOf(a, it)) },
+                // ((a == a) == a) == …: a comparison under a comparison is always in parentheses.
+                { Expr.Call("==", listOf(it, a)) },
+                { Expr.Call("and", listOf(Expr.Call("or", listOf(a, a)), it)) },
+                { Expr.Call("not", listOf(it)) },
+                { Expr.Call("-", listOf(it)) },
+                { Expr.Call("lower", listOf(it)) },
+                { Expr.Call("-", listOf(Expr.Call("lower", listOf(it)), Expr.Literal(PileValue.Int(-5)))) },
+            )
+
+        for (limits in listOf(QueryLimits.Default, QueryLimits(nestingDepth = QueryLimits.MAX_NESTING_DEPTH))) {
+            val deepest = ArrayList<Expr>()
+            for (shape in shapes) {
+                // Wrapped until one more would be deeper than the limit: a shape adds one level or two.
+                var expr: Expr = a
+                while (depthOf(expr) + 2 <= limits.nestingDepth) expr = shape(expr)
+                if (depthOf(expr) < limits.nestingDepth) expr = Expr.Call("not", listOf(expr))
+                assertEquals(limits.nestingDepth, depthOf(expr))
+                deepest += expr
+            }
+            var list = pileListOf()
+            repeat(limits.nestingDepth - 2) { list = pileListOf(list) }
+            deepest += Expr.Literal(list)
+
+            for (expr in deepest) {
+                val query = Query("t", listOf(Stage.Where(expr)))
+                val text = query.toDamql(inlineLiterals = true).text
+                val result = parseQuery(text, null, limits, recordsOnly = false)
+
+                assertEquals(emptyList(), result.diagnostics.filter { it.code == "query_too_deep" }, text.take(80))
+                assertEquals(query, result.query, text.take(80))
+                assertEquals(emptyList(), query.validate(limits = limits).filter { it.code == "query_too_deep" })
+            }
+        }
+    }
 }

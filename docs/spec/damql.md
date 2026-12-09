@@ -465,11 +465,16 @@ both `sum`.
 | Limit | Counts | Default | Hard maximum | Code |
 |---|---|---|---|---|
 | `textBytes` | the text, in bytes of UTF-8 | 64 KiB | 1 MiB | `query_too_long` |
-| `nestingDepth` | the depth of an expression, as §2 counts it; in text a pair of parentheses is one level more | 64 | 128 | `query_too_deep` |
+| `nestingDepth` | the depth of an expression, as §2 counts it | 64 | 128 | `query_too_deep` |
 | `stages` | the stages of a query | 64 | 256 | `too_many_stages` |
 
 - The length is checked before anything is read, and the other two while reading, so that no
   text can make the reader recurse deeply or build something large.
+- Parentheses are no levels of an expression: `((a))` is as deep as `a`. So that they cannot
+  make the reader recurse deeply either, a text may open at most twice `nestingDepth`
+  parentheses, lists, calls and prefix operators inside one another; more is `query_too_deep`.
+  The canonical text of a query within the limit never comes to that: it has at most one pair
+  of parentheses for each level.
 - The same depth and stage limits hold for a query built in Kotlin, when it is checked.
 - Depth is the depth of the expression, so a long chain counts: with the default, some sixty
   conditions joined by `and` are the most one `where` takes. The hint says to use `in` for a

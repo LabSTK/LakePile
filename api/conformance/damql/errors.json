@@ -329,8 +329,8 @@
     },
     {
       "name": "nested-deeper-than-64-levels",
-      "damql": "where ((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((((a))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))))",
-      "diagnostics": [{"code": "query_too_deep", "start": 69, "end": 70}]
+      "damql": "where not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not a",
+      "diagnostics": [{"code": "query_too_deep", "start": 6, "end": 263}]
     },
     {
       "name": "more-than-64-stages",

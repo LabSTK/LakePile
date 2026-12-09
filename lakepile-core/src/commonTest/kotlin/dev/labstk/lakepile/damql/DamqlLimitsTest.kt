@@ -66,22 +66,30 @@ class DamqlLimitsTest {
 
         reads(atTheLimit)
         assertEquals("query_too_long", only(" $atTheLimit").code)
-        reads("where " + "(".repeat(63) + "a" + ")".repeat(63))
-        assertEquals("query_too_deep", only("where " + "(".repeat(64) + "a" + ")".repeat(64)).code)
+        reads("where " + "not ".repeat(63) + "a")
+        assertEquals("query_too_deep", only("where " + "not ".repeat(64) + "a").code)
     }
 
     @Test
     fun parenthesesNestedDeeperThanTheLimitAreADiagnosticAndNotAnExhaustedStack() {
         val limits = QueryLimits(nestingDepth = 5)
 
-        reads("where ((((a))))", limits)
-        val fault = only("where (((((a)))))", limits)
+        // Parentheses are no levels of an expression. What bounds them is twice the limit on levels.
+        reads("where " + "(".repeat(10) + "a" + ")".repeat(10), limits)
+        val fault = only("where " + "(".repeat(11) + "a" + ")".repeat(11), limits)
         assertEquals("query_too_deep", fault.code)
-        assertEquals("An expression is nested more than 5 levels deep in the where stage, at line 1, column 11.", fault.message)
+        assertEquals(
+            "Parentheses, lists and calls are nested more than 10 deep in the where stage, at line 1, column 17.",
+            fault.message,
+        )
+        assertEquals("No query needs that many. The limit is twice nestingDepth, which is at most 128.", fault.hint)
+
+        val levels = only("where not not not not not a", limits)
+        assertEquals("An expression is nested more than 5 levels deep in the where stage, at line 1, column 7.", levels.message)
         assertEquals(
             "Use 'in' with a list for many alternatives, or split a long condition over several where stages. " +
                 "The limit is nestingDepth, at most 128.",
-            fault.hint,
+            levels.hint,
         )
 
         val hostile = QueryLimits(textBytes = QueryLimits.MAX_TEXT_BYTES, nestingDepth = QueryLimits.MAX_NESTING_DEPTH)
@@ -110,8 +118,9 @@ class DamqlLimitsTest {
         assertEquals("query_too_deep", only("where a and b and c and d and e", limits).code)
         reads("where a + 1 + 2 + 3", limits)
         assertEquals("query_too_deep", only("where a + 1 + 2 + 3 + 4", limits).code)
-        reads("where (a and b) and c", limits)
-        assertEquals("query_too_deep", only("where a and (b and (c and d))", limits).code)
+        reads("where a and (b and (c and d))", limits)
+        assertEquals("query_too_deep", only("where a and (b and (c and (d and e)))", limits).code)
+        reads("where ((((((a)))))) and b", limits)
         reads("project lower(upper(trim(a)))", limits)
         reads("summarize sum(lower(upper(a)))", limits)
         assertEquals("query_too_deep", only("summarize sum(lower(upper(trim(a))))", limits).code)
@@ -122,11 +131,12 @@ class DamqlLimitsTest {
     fun aQueryAtTheHardestLimitsIsStillRead() {
         val limits = QueryLimits(nestingDepth = QueryLimits.MAX_NESTING_DEPTH)
 
-        reads("where " + "(".repeat(127) + "a" + ")".repeat(127), limits)
+        reads("where " + "(".repeat(256) + "a" + ")".repeat(256), limits)
         reads("where " + "not ".repeat(127) + "a", limits)
         reads("where " + "[".repeat(127) + "]".repeat(127), limits)
         reads("where a" + " and a".repeat(127), limits)
-        assertEquals("query_too_deep", only("where " + "(".repeat(128) + "a" + ")".repeat(128), limits).code)
+        assertEquals("query_too_deep", only("where " + "(".repeat(257) + "a" + ")".repeat(257), limits).code)
+        assertEquals("query_too_deep", only("where " + "not ".repeat(128) + "a", limits).code)
         assertEquals("query_too_deep", only("where " + "[".repeat(128) + "]".repeat(128), limits).code)
         assertEquals("query_too_deep", only("where a in " + "[".repeat(127) + "]".repeat(127), limits).code)
         assertEquals("query_too_deep", only("where a" + " and a".repeat(128), limits).code)
@@ -164,11 +174,11 @@ class DamqlLimitsTest {
         assertEquals(
             "query_too_deep",
             DamQL
-                .parseFilter("(((a)))", limits = limits)
+                .parseFilter("not not not a", limits = limits)
                 .diagnostics
                 .single()
                 .code,
         )
-        assertEquals(emptyList(), DamQL.parseFilter("((a))", limits = limits).diagnostics)
+        assertEquals(emptyList(), DamQL.parseFilter("not not a", limits = limits).diagnostics)
     }
 }

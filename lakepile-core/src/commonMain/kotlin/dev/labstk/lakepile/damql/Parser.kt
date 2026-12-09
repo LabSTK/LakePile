@@ -176,7 +176,7 @@ internal class Parser(
     private var stageWord: String? = null
     private var ahead: Token? = null
 
-    /** How many parentheses, lists, calls and prefix operators are open: each makes what is inside it one level deeper. */
+    /** How many parentheses, lists, calls and prefix operators are open inside one another. */
     private var nesting = 0
     private var listEnd = 0
     private var current: Token = read()
@@ -184,7 +184,7 @@ internal class Parser(
     private class Parsed(
         val expr: Expr,
         val spans: ExprSpans,
-        /** The depth of the expression, with one level more for each pair of parentheses around a part of it. */
+        /** The depth of the expression, as the model counts it. */
         val depth: Int,
     )
 
@@ -322,13 +322,22 @@ internal class Parser(
 
     /**
      * Opens a parenthesis, a list, the arguments of a call or the operand of a prefix operator.
-     * What stands inside is at least one level deep, so when as many of these are open as the
-     * limit allows levels, the expression is too deep whatever follows.
+     * Each makes the reader go one step deeper, so their number is bounded: at twice the limit
+     * on nesting. Parentheses are no levels of an expression, and the canonical text of an
+     * expression that is within the limit never opens more than this: at most one pair of
+     * parentheses for each of its levels.
      */
     private fun enter(opening: Token): Boolean {
         nesting++
-        if (nesting >= limits.nestingDepth) {
-            tooDeep<Unit>(opening.start, opening.end)
+        val most = 2 * limits.nestingDepth
+        if (nesting > most) {
+            fail<Unit>(
+                "query_too_deep",
+                "Parentheses, lists and calls are nested more than $most deep",
+                "No query needs that many. The limit is twice nestingDepth, which is at most ${QueryLimits.MAX_NESTING_DEPTH}.",
+                opening.start,
+                opening.end,
+            )
             return false
         }
         return true
@@ -338,8 +347,8 @@ internal class Parser(
         nesting--
     }
 
-    /** Whether an expression of this [depth], under what is open around it, is within the limit. */
-    private fun fits(depth: Int): Boolean = nesting + depth <= limits.nestingDepth
+    /** Whether an expression of this [depth] is within the limit. */
+    private fun fits(depth: Int): Boolean = depth <= limits.nestingDepth
 
     // ---- A query ----
 
@@ -840,9 +849,8 @@ internal class Parser(
         val close = current
         advance()
         leave()
-        val depth = inner.depth + 1
-        if (!fits(depth)) return tooDeep(open.start, close.end)
-        return Parsed(inner.expr, ExprSpans(Span(open.start, close.end), inner.spans.name, inner.spans.children), depth)
+        // Parentheses are no level of the expression: they only say how it groups.
+        return Parsed(inner.expr, ExprSpans(Span(open.start, close.end), inner.spans.name, inner.spans.children), inner.depth)
     }
 
     /** A word where an operand starts: `true`, `false` or `null`, the name of a function, or the start of a path. */
@@ -945,9 +953,7 @@ internal class Parser(
     private fun list(): Parsed? {
         val open = current
         val value = listValue() ?: return null
-        val depth = 1 + nestingDepth(value)
-        if (!fits(depth)) return tooDeep(open.start, listEnd)
-        return Parsed(Expr.Literal(value), ExprSpans(Span(open.start, listEnd), null, emptyList()), depth)
+        return Parsed(Expr.Literal(value), ExprSpans(Span(open.start, listEnd), null, emptyList()), 1 + nestingDepth(value))
     }
 
     private fun listValue(): PileValue.List? {
@@ -964,6 +970,9 @@ internal class Parser(
                 if (current.kind == TokenKind.RightBracket) return unexpected("Expected another value.")
             }
         }
+        // A literal is one level above its list, so a list too deep for a literal is never built.
+        val depth = 1 + (items.maxOfOrNull { nestingDepth(it) } ?: 0)
+        if (!fits(1 + depth)) return tooDeep(open.start, current.end)
         listEnd = current.end
         advance()
         leave()
