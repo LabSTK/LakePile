@@ -6,6 +6,60 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.5 (2026-12-09)
+
+A query can be written, checked and printed, in Kotlin and as DamQL text. Nothing runs a query
+yet. Still a lake in memory, with no files.
+
+### Added
+
+- **The query model:** `Query`, its stages (`where`, `extend`, `project`, `summarize`, `sort`,
+  `limit`, `distinct`) and its expressions (`Expr`). A model refuses what could not be written as
+  text, so every query that exists can be printed and read back as the same query
+  (`docs/adr/0011-what-the-query-language-settled-beyond-its-design.md`).
+- **Builders in Kotlin:** `query("workouts") { where { field("activity") eq "run" };
+  sortByDesc(createdAt); limit(12) }`, with `summarize { }`, `extend { }`, `project`,
+  `distinct`, `sort { }`, the time zone, and a builder for every operator and function of the
+  language. The comparisons and `and`/`or` bind alike in Kotlin, so each side of an `and` or `or`
+  goes in parentheses; a query built without them fails with `invalid_query` and is not built
+  as something else.
+- **DamQL text:** `DamQL.parse(text)` reads a query and `DamQL.parseFilter(text)` one
+  condition. Neither ever fails: what is wrong comes back as diagnostics, each with a code, a
+  message, a hint where one helps, and the place of the fault in the text. The messages for
+  the most common mistakes are pinned by tests.
+- **Printing:** `query.toDamql()` gives the canonical text of a query and its values as
+  parameters, so that no value is in the text; `toDamql(inlineLiterals = true)` writes the
+  values in place, for showing a query to a person. Printing a query, or any part of one, with
+  `toString` shows none of its values.
+- **Checks before a query runs:** `query.validate()` reports a function that does not exist or
+  gets the wrong number of arguments, an aggregate outside `summarize`, a parameter that was
+  not given, two columns of one name, a column that needs a name, and a source that is no
+  collection name.
+- **`QueryParams` and `queryParamsOf("activity" to "run")`:** the parameters of a query. A
+  value reaches a query as a parameter or as a literal, and is never made part of its text.
+- **`QueryLimits`:** a query text is at most 64 KiB, an expression at most 64 levels deep, a
+  query has at most 64 stages. Each can be set up to a hard maximum, and each gives a
+  diagnostic when it is exceeded.
+- **In a query the whole content of a record is `_data`**, next to `_id`, `_createdAt`,
+  `_ingestedAt` and `_updatedAt`. No name without `_` in front is special
+  (`docs/adr/0010-the-whole-content-of-a-record-is-_data.md`).
+- **The specification of DamQL**, `docs/spec/damql.md`: the model, the grammar, the canonical
+  text, the checks, the limits, and what a query means, which binds the executor that a later
+  version builds.
+- A page of the guide, [Write a query](docs/guide/write-a-query.md), with eleven tested snippets,
+  a complete first program among them.
+- **Conformance fixtures** for DamQL in `api/conformance/damql`: 137 query texts as data, each
+  with its canonical text or its diagnostics, for a program in any language. The build turns
+  the files into a Kotlin source, so that the same cases run on the JVM and on the iOS
+  simulator (`api/conformance/README.md`).
+- Fuzz targets for the lexer and the parser of DamQL, and a generator of queries for the
+  properties that a printed query reads back as itself.
+
+### Not in this version
+
+- Running a query: `query`, `find`, `explain` and their results come with the executor.
+- What the functions do. This version knows their names and how many arguments each takes.
+
 ## 0.1.4 (2026-12-09)
 
 A record has three times, and the library tests run a second time on Java 17. Still a lake in
