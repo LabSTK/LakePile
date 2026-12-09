@@ -148,6 +148,21 @@ class HybridTimestampTest {
 
     @OptIn(InternalLakePileApi::class)
     @Test
+    fun theClockGoesByTheReadingOfTheWallClockItIsHanded() {
+        val wall = TestClock(Instant.fromEpochMilliseconds(1000))
+        val clock = HybridLogicalClock(wall, replica)
+        val reading = clock.wallMilliseconds()
+        wall.advance(5.milliseconds) // the device's clock moves on while a write is being worked out
+
+        assertEquals(HybridTimestamp(1000, 0, replica), clock.next(reading), "one reading serves a whole write")
+        assertEquals(HybridTimestamp(1000, 1, replica), clock.next(reading))
+        assertEquals(HybridTimestamp(1005, 0, replica), clock.next())
+        assertEquals(HybridTimestamp(1005, 1, replica), clock.next(reading), "a reading behind the clock does not move it back")
+        assertEquals(MAX_TIME_MILLISECONDS, clock.next(Long.MAX_VALUE).milliseconds, "a reading is kept inside what a stamp holds")
+    }
+
+    @OptIn(InternalLakePileApi::class)
+    @Test
     fun aFullCounterMovesTheClockToTheNextMillisecondAndARestoredClockGoesOnFromItsState() {
         val wall = TestClock(Instant.fromEpochMilliseconds(1000))
         val restored = HybridLogicalClock(wall, replica, last = HybridTimestamp(5000, 0xFFFE, replica))

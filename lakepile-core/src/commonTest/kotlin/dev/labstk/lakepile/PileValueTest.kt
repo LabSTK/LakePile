@@ -8,6 +8,7 @@ import kotlin.test.assertFalse
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
 import kotlin.time.Instant
 
 /** Protects what a value is: how it is made, that it cannot change, and what can never be one. */
@@ -169,18 +170,40 @@ class PileValueTest {
     }
 
     @Test
+    fun noTimeOfARecordOrOfADraftLiesOutsideTheYearsARecordCanHave() {
+        val content = pileObject { "type" to "run" }
+        val time = Instant.parse("2026-11-22T10:00:00Z")
+        val version = HybridTimestamp(1, 2, ReplicaId(3))
+        val tooLate = Instant.fromEpochMilliseconds(MAX_TIME_MILLISECONDS + 1)
+        val tooEarly = Instant.fromEpochMilliseconds(MIN_TIME_MILLISECONDS - 1)
+
+        for (outside in listOf(tooLate, tooEarly)) {
+            assertFailsWith<LakePileException.InvalidArgument> { PileRecord("one", content, outside, time, time, version) }
+            assertFailsWith<LakePileException.InvalidArgument> { PileRecord("one", content, time, outside, time, version) }
+            assertFailsWith<LakePileException.InvalidArgument> { PileRecord("one", content, time, time, outside, version) }
+            assertFailsWith<LakePileException.InvalidArgument> { RecordDraft("one", content, createdAt = outside) }
+        }
+        RecordDraft("one", content, createdAt = Instant.fromEpochMilliseconds(MIN_TIME_MILLISECONDS))
+        RecordDraft("one", content, createdAt = Instant.fromEpochMilliseconds(MAX_TIME_MILLISECONDS))
+    }
+
+    @Test
     fun aRecordADraftAndAnOperationPrintNoContentAndAValuePrintsAll() {
         val secret = pileObject { "password" to "the-secret" }
         val time = Instant.parse("2026-11-22T10:00:00Z")
         val version = HybridTimestamp(1, 2, ReplicaId(3))
-        val record = PileRecord("one", secret, time, time, version)
+        val record = PileRecord("one", secret, time, time + 7.seconds, time, version)
 
         assertEquals(
-            "PileRecord(id=one, createdAt=2026-11-22T10:00:00.000Z, updatedAt=2026-11-22T10:00:00.000Z, " +
-                "version=000000000001-0002-0000000000000003, deleted=false, fields=1)",
+            "PileRecord(id=one, createdAt=2026-11-22T10:00:00.000Z, ingestedAt=2026-11-22T10:00:07.000Z, " +
+                "updatedAt=2026-11-22T10:00:00.000Z, version=000000000001-0002-0000000000000003, deleted=false, fields=1)",
             record.toString(),
         )
         assertEquals("RecordDraft(id=one, fields=1)", RecordDraft("one", secret).toString())
+        assertEquals(
+            "RecordDraft(id=one, createdAt=2026-11-22T10:00:00.000Z, fields=1)",
+            RecordDraft("one", secret, createdAt = time).toString(),
+        )
         assertEquals(
             "Put(collection=events, id=one, version=000000000001-0002-0000000000000003, " +
                 "createdAt=2026-11-22T10:00:00.000Z, updatedAt=2026-11-22T10:00:00.000Z, fields=1)",
@@ -190,8 +213,9 @@ class PileValueTest {
         val forged = "one\n2026-01-01 ERROR forged line that goes on and on"
         assertEquals(
             "PileRecord(id=one?2026-01-01 ERROR forged line that go…, createdAt=2026-11-22T10:00:00.000Z, " +
-                "updatedAt=2026-11-22T10:00:00.000Z, version=000000000001-0002-0000000000000003, deleted=false, fields=1)",
-            PileRecord(forged, secret, time, time, version).toString(),
+                "ingestedAt=2026-11-22T10:00:00.000Z, updatedAt=2026-11-22T10:00:00.000Z, " +
+                "version=000000000001-0002-0000000000000003, deleted=false, fields=1)",
+            PileRecord(forged, secret, time, time, time, version).toString(),
         )
         assertEquals("RecordDraft(id=one?2026-01-01 ERROR forged line that go…, fields=1)", RecordDraft(forged, secret).toString())
         for (operation in listOf(

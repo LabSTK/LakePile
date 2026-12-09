@@ -6,7 +6,7 @@ control stands today. Every phase that adds an asset, an input or a trust bounda
 file, and the status column with it.
 
 **Read the status column before relying on anything here.** LakePile is not released, and as of
-version 0.1.3 most controls below are planned and not yet built. "Planned" means exactly
+version 0.1.4 most controls below are planned and not yet built. "Planned" means exactly
 that: the control does not exist.
 
 ## What is protected
@@ -72,7 +72,8 @@ API, and JSON text read into values and records. The lake that exists is the one
 | JSON text, as a string or as UTF-8 bytes (`PileValue.fromJson`, `PileRecord.fromJson`) | Anyone: it is the form in which data will arrive over HTTP and from an import | A reader written for hostile input. Nesting is cut off at 128 levels and a number at 1024 characters, before anything is built from them. The same key twice, half a surrogate pair, a whole number beyond 64 bits, NaN and bytes that are not valid UTF-8 are refused, never repaired. The only exception thrown is a `LakePileException`, and no message repeats the input. A `JsonElement` handed over in place of text is checked for its nesting before anything walks it (0.1.3) | `PileValueJsonTest`, `PileRecordJsonTest`; fuzz targets `PileValueJsonFuzzTest` and `PileRecordJsonFuzzTest`, each fuzzed for a minute in every `slowCheck`. The long runs of 0.1.2: `PileValueJsonFuzzTest` for thirty minutes (69 million runs), `PileRecordJsonFuzzTest` for about nine minutes (10.6 million runs), when the owner stopped it; neither had a finding |
 | The content of a record | The application, and through it often its users | One place checks every write (`PileValidator`), whichever call it comes through: size as JSON (1 MiB), nesting depth (64), length of a field name (1 KiB), text that is valid, all within hard maxima. A value cannot be changed after it was checked: values are immutable and copy what they are made from, and the fields and items they hand out have no way to change them, whatever they are cast to, also from Java (0.1.3) | `PileValidatorTest`; the limit tests of `LakePileContract`, which every lake runs |
 | Collection names and record ids | The application; later, callers of a server | A name is checked against a small grammar before anything else touches it: no separator, no `..`, no leading `_` or `.`. An id is any text up to 256 bytes; it is never used as part of a path. In a failure message and in `toString` it is cut to 40 characters and shown without control characters, line separators and direction marks, so that an id cannot forge a line in a log (0.1.3) | `PileValidatorTest`, `LakePileContract` |
-| Operations that arrive with a version (`LakePileAdmin.apply`) | Whoever supplies an import or, later, another copy of the lake | The same checks as every other write. A version more than five minutes ahead of the lake's clock is refused and nothing of the call is applied; the switch that turns this off is named `acceptVersionsFromTheFuture`. With the switch or without, no version lies after the year 9999: such a stamp cannot be made, so one stamp can no longer leave a lake unable to write (0.1.3) | `LakePileAdminContract`, including a property test that the lake's clock is never moved past the bound |
+| The time a write says its data was made at (`createdAt` of `add`, and of a `RecordDraft` for `insert`, `put` and `putAll`; 0.1.4) | The application, and through it often its users; later, callers of a server | Optional: a write that gives none gets the lake's clock. A given time lies in the years 0000 to 9999, is cut to whole milliseconds, and is refused with `invalid_argument` when it is more than five minutes ahead of the lake's clock (the limit `aheadOfClock`, at most 24 hours); nothing of the write is then stored. There is no bound on how old it may be: storing old data is what it is for. It is a statement of the writer and is never used to order versions, so a false one misleads whoever reads that record and nothing else | `PileValidatorTest`; `LakePileContract` (every way in, the limit at its edge and one millisecond past it) |
+| Operations that arrive with a version (`LakePileAdmin.apply`) | Whoever supplies an import or, later, another copy of the lake | The same checks as every other write. A version more than five minutes ahead of the lake's clock is refused and nothing of the call is applied, and so is a `createdAt` that far ahead (0.1.4); the switch that turns both off is named `acceptVersionsFromTheFuture`. With the switch or without: an operation whose `updatedAt` is not the time in its version is refused (0.1.4), so `updatedAt` can never be moved back by a later write; no version lies after the year 9999, because such a stamp cannot be made (0.1.3); and when a record arrived (`ingestedAt`) is never taken from the operation: each lake sets its own, from its own clock (0.1.4) | `LakePileAdminContract`, including a property test that the lake's clock is never moved past the bound, and tests that a refused call applies nothing; `PileValidatorTest` |
 
 What holds, and where it stops:
 
@@ -98,12 +99,11 @@ What holds, and where it stops:
   gracefully, so an object with very many crafted names could cost quadratic time to read there.
   The size of the text bounds it. Nothing is exposed to hostile JSON on iOS yet.
 - **Not covered: the lake in memory has no protection at rest**, because nothing is at rest.
-- **Not covered: the times an operation brings with it.** `LakePileAdmin.apply` checks the
-  version of an operation against the clock. Its `createdAt` and `updatedAt` are taken as they
-  are, within the years 0000 to 9999. An import can therefore bring in a record whose times make
-  no sense (updated before it was created, or far in the future), and a later write through the
-  lake then moves its `updatedAt` backwards. Open with the owner since the review of 0.1.2,
-  together with the question of which times a record has.
+- **`createdAt` is not a time to trust.** It is what the writer says, bounded only against
+  the future. An application that needs a time nobody outside the lake can set reads
+  `ingestedAt`, which is the lake's own. With `acceptVersionsFromTheFuture` a `createdAt` may lie
+  anywhere up to the year 9999. And `ingestedAt` and `updatedAt` are only as right as the clock
+  of the device the lake runs on: they never go backwards, and nothing more is promised.
 - **Not covered: runtimes other than the ones the tests run on.** The JVM tests run on Java 25
   and the common tests on the iOS simulator. The libraries are compiled for JVM 11 and are meant
   for Android too, and nothing runs them there yet. One difference is known: the digits of a

@@ -1,9 +1,14 @@
 public abstract interface class dev/labstk/lakepile/BatchCollection {
-	public abstract fun add (Ldev/labstk/lakepile/PileValue$Object;)Ljava/lang/String;
+	public abstract fun add (Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;)Ljava/lang/String;
+	public static synthetic fun add$default (Ldev/labstk/lakepile/BatchCollection;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;ILjava/lang/Object;)Ljava/lang/String;
 	public abstract fun delete (Ljava/lang/String;)V
 	public abstract fun insert (Ldev/labstk/lakepile/RecordDraft;)V
 	public abstract fun patch (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;)V
 	public abstract fun put (Ldev/labstk/lakepile/RecordDraft;)V
+}
+
+public final class dev/labstk/lakepile/BatchCollection$DefaultImpls {
+	public static synthetic fun add$default (Ldev/labstk/lakepile/BatchCollection;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;ILjava/lang/Object;)Ljava/lang/String;
 }
 
 public abstract interface class dev/labstk/lakepile/BatchScope {
@@ -43,7 +48,8 @@ public final class dev/labstk/lakepile/HybridLogicalClock {
 	public fun <init> (Lkotlin/time/Clock;Ldev/labstk/lakepile/ReplicaId;Ldev/labstk/lakepile/HybridTimestamp;)V
 	public synthetic fun <init> (Lkotlin/time/Clock;Ldev/labstk/lakepile/ReplicaId;Ldev/labstk/lakepile/HybridTimestamp;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getLast ()Ldev/labstk/lakepile/HybridTimestamp;
-	public final fun next ()Ldev/labstk/lakepile/HybridTimestamp;
+	public final fun next (J)Ldev/labstk/lakepile/HybridTimestamp;
+	public static synthetic fun next$default (Ldev/labstk/lakepile/HybridLogicalClock;JILjava/lang/Object;)Ldev/labstk/lakepile/HybridTimestamp;
 	public final fun observe (Ldev/labstk/lakepile/HybridTimestamp;)V
 	public final fun wallMilliseconds ()J
 }
@@ -198,7 +204,8 @@ public final class dev/labstk/lakepile/LakePileKt {
 }
 
 public abstract interface class dev/labstk/lakepile/PileCollection {
-	public abstract fun add (Ldev/labstk/lakepile/PileValue$Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun add (Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun add$default (Ldev/labstk/lakepile/PileCollection;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun get (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -207,6 +214,10 @@ public abstract interface class dev/labstk/lakepile/PileCollection {
 	public abstract fun patch (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun put (Ldev/labstk/lakepile/RecordDraft;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun putAll (Ljava/util/List;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/labstk/lakepile/PileCollection$DefaultImpls {
+	public static synthetic fun add$default (Ldev/labstk/lakepile/PileCollection;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class dev/labstk/lakepile/PileLimits {
@@ -227,19 +238,19 @@ public final class dev/labstk/lakepile/PileLimits {
 	public final fun copy-17CK4j0 (IIIIIJ)Ldev/labstk/lakepile/PileLimits;
 	public static synthetic fun copy-17CK4j0$default (Ldev/labstk/lakepile/PileLimits;IIIIIJILjava/lang/Object;)Ldev/labstk/lakepile/PileLimits;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getAheadOfClock-UwyO8pc ()J
 	public final fun getBatchOperations ()I
 	public final fun getIdBytes ()I
 	public final fun getKeyBytes ()I
 	public final fun getNestingDepth ()I
 	public final fun getRecordBytes ()I
-	public final fun getVersionAhead-UwyO8pc ()J
 	public fun hashCode ()I
 	public fun toString ()Ljava/lang/String;
 }
 
 public final class dev/labstk/lakepile/PileLimits$Companion {
 	public final fun getDefault ()Ldev/labstk/lakepile/PileLimits;
-	public final fun getMAX_VERSION_AHEAD-UwyO8pc ()J
+	public final fun getMAX_AHEAD_OF_CLOCK-UwyO8pc ()J
 }
 
 public final class dev/labstk/lakepile/PileObjectBuilder {
@@ -296,21 +307,23 @@ public final class dev/labstk/lakepile/PileOperation$Put : dev/labstk/lakepile/P
 
 public final class dev/labstk/lakepile/PileRecord {
 	public static final field Companion Ldev/labstk/lakepile/PileRecord$Companion;
-	public fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;Z)V
-	public synthetic fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;Z)V
+	public synthetic fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;ZILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ldev/labstk/lakepile/PileValue$Object;
 	public final fun component3 ()Lkotlin/time/Instant;
 	public final fun component4 ()Lkotlin/time/Instant;
-	public final fun component5 ()Ldev/labstk/lakepile/HybridTimestamp;
-	public final fun component6 ()Z
-	public final fun copy (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;Z)Ldev/labstk/lakepile/PileRecord;
-	public static synthetic fun copy$default (Ldev/labstk/lakepile/PileRecord;Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;ZILjava/lang/Object;)Ldev/labstk/lakepile/PileRecord;
+	public final fun component5 ()Lkotlin/time/Instant;
+	public final fun component6 ()Ldev/labstk/lakepile/HybridTimestamp;
+	public final fun component7 ()Z
+	public final fun copy (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;Z)Ldev/labstk/lakepile/PileRecord;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/PileRecord;Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Lkotlin/time/Instant;Ldev/labstk/lakepile/HybridTimestamp;ZILjava/lang/Object;)Ldev/labstk/lakepile/PileRecord;
 	public fun equals (Ljava/lang/Object;)Z
 	public final fun getCreatedAt ()Lkotlin/time/Instant;
 	public final fun getData ()Ldev/labstk/lakepile/PileValue$Object;
 	public final fun getDeleted ()Z
 	public final fun getId ()Ljava/lang/String;
+	public final fun getIngestedAt ()Lkotlin/time/Instant;
 	public final fun getUpdatedAt ()Lkotlin/time/Instant;
 	public final fun getVersion ()Ldev/labstk/lakepile/HybridTimestamp;
 	public fun hashCode ()I
@@ -334,6 +347,8 @@ public final class dev/labstk/lakepile/PileValidator {
 	public final fun batchSize (I)V
 	public final fun collectionName (Ljava/lang/String;)V
 	public final fun content (Ljava/lang/String;Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;)V
+	public final fun createdAt (Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;JZ)V
+	public static synthetic fun createdAt$default (Ldev/labstk/lakepile/PileValidator;Ljava/lang/String;Ljava/lang/String;Lkotlin/time/Instant;JZILjava/lang/Object;)V
 	public final fun getLimits ()Ldev/labstk/lakepile/PileLimits;
 	public final fun lakeName (Ljava/lang/String;)V
 	public final fun operation (Ldev/labstk/lakepile/PileOperation;)V
@@ -456,12 +471,15 @@ public final class dev/labstk/lakepile/PileValueOrderKt {
 }
 
 public final class dev/labstk/lakepile/RecordDraft {
-	public fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;)V
+	public fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;)V
+	public synthetic fun <init> (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()Ljava/lang/String;
 	public final fun component2 ()Ldev/labstk/lakepile/PileValue$Object;
-	public final fun copy (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;)Ldev/labstk/lakepile/RecordDraft;
-	public static synthetic fun copy$default (Ldev/labstk/lakepile/RecordDraft;Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;ILjava/lang/Object;)Ldev/labstk/lakepile/RecordDraft;
+	public final fun component3 ()Lkotlin/time/Instant;
+	public final fun copy (Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;)Ldev/labstk/lakepile/RecordDraft;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/RecordDraft;Ljava/lang/String;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;ILjava/lang/Object;)Ldev/labstk/lakepile/RecordDraft;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCreatedAt ()Lkotlin/time/Instant;
 	public final fun getData ()Ldev/labstk/lakepile/PileValue$Object;
 	public final fun getId ()Ljava/lang/String;
 	public fun hashCode ()I

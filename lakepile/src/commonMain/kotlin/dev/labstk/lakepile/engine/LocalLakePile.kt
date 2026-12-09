@@ -6,6 +6,7 @@ import dev.labstk.lakepile.CollectionInfo
 import dev.labstk.lakepile.CommitInfo
 import dev.labstk.lakepile.ExperimentalLakePileApi
 import dev.labstk.lakepile.HybridLogicalClock
+import dev.labstk.lakepile.HybridTimestamp
 import dev.labstk.lakepile.IdGenerator
 import dev.labstk.lakepile.InternalLakePileApi
 import dev.labstk.lakepile.LakeInfo
@@ -36,6 +37,10 @@ import kotlin.time.Instant
  * the record's current version is read, the new version gets its stamp from the hybrid logical
  * clock, and the operations of one call are committed together. Reads take no lock; they look
  * at a snapshot.
+ *
+ * A write reads the clock of the device once. That reading is the `createdAt` of a new record
+ * whose write gives none, and it is what the version stamps of the write are made from. The
+ * time of the first stamp is when the write's new records were first stored (`ingestedAt`).
  *
  * All work runs on [dispatcher], whatever thread the caller is on.
  */
@@ -116,23 +121,35 @@ internal class LocalLakePile(
             writer.withLock {
                 ensureOpen()
                 if (operations.isEmpty()) return@withLock CommitInfo(engine.snapshot().use { it.sequence }, 0)
-                if (!acceptVersionsFromTheFuture) refuseVersionsFromTheFuture(operations)
-                hybridClock.observe(operations.maxOf { it.version })
-                val result = engine.commit(operations.map(::inWholeMilliseconds))
+                val wallMilliseconds = hybridClock.wallMilliseconds()
+                if (!acceptVersionsFromTheFuture) refuseTimesFromTheFuture(operations, wallMilliseconds)
+                val newest = operations.maxOf { it.version }
+                hybridClock.observe(newest)
+                // When the records arrive here: this lake's own clock, which is now past every version it applied.
+                val arrivedAt = maxOf(wallMilliseconds, hybridClock.last?.milliseconds ?: newest.milliseconds)
+                val result = engine.commit(operations.map(::inWholeMilliseconds), Instant.fromEpochMilliseconds(arrivedAt))
                 CommitInfo(result.sequence, result.applied)
             }
         }
     }
 
-    private fun refuseVersionsFromTheFuture(operations: List<PileOperation>) {
-        val latestAccepted = hybridClock.wallMilliseconds() + limits.versionAhead.inWholeMilliseconds
-        val tooFar = operations.firstOrNull { it.version.milliseconds > latestAccepted } ?: return
-        throw LakePileException.InvalidArgument(
-            "The version of record '${printable(tooFar.id)}' in collection '${tooFar.collection}' is more than " +
-                "${limits.versionAhead} ahead of this lake's clock.",
-            "Check the clock of the machine the change comes from. To restore data that a wrong clock stamped, " +
-                "pass acceptVersionsFromTheFuture = true.",
-        )
+    private fun refuseTimesFromTheFuture(
+        operations: List<PileOperation>,
+        wallMilliseconds: Long,
+    ) {
+        val latestAccepted = wallMilliseconds + limits.aheadOfClock.inWholeMilliseconds
+        val tooFar = operations.firstOrNull { it.version.milliseconds > latestAccepted }
+        if (tooFar != null) {
+            throw LakePileException.InvalidArgument(
+                "The version of record '${printable(tooFar.id)}' in collection '${tooFar.collection}' is more than " +
+                    "${limits.aheadOfClock} ahead of this lake's clock.",
+                "Check the clock of the machine the change comes from. To restore data that a wrong clock stamped, " +
+                    "pass acceptVersionsFromTheFuture = true.",
+            )
+        }
+        for (operation in operations) {
+            validator.createdAt(operation.collection, operation.id, operation.createdAt, wallMilliseconds, fromAnotherCopy = true)
+        }
     }
 
     private fun inWholeMilliseconds(operation: PileOperation): PileOperation {
@@ -149,6 +166,9 @@ internal class LocalLakePile(
         closed = true
         engine.close()
     }
+
+    private fun recordOf(row: StoredRow): PileRecord =
+        PileRecord(row.id, row.payload(), row.createdAt, row.ingestedAt, row.updatedAt, row.version)
 
     private fun ensureOpen() {
         if (closed) {
@@ -178,9 +198,14 @@ internal class LocalLakePile(
                 val wanted = changes()
                 validator.batchSize(wanted.size)
                 engine.snapshot().use { snapshot ->
-                    val resolution = Resolution(snapshot)
+                    val resolution = Resolution(snapshot, hybridClock.wallMilliseconds())
                     for (change in wanted) resolution.resolve(change)
-                    val sequence = if (resolution.operations.isEmpty()) snapshot.sequence else engine.commit(resolution.operations).sequence
+                    val sequence =
+                        if (resolution.operations.isEmpty()) {
+                            snapshot.sequence
+                        } else {
+                            engine.commit(resolution.operations, resolution.storedAt()).sequence
+                        }
                     Written(CommitInfo(sequence, resolution.operations.size), resolution.results)
                 }
             }
@@ -201,18 +226,21 @@ internal class LocalLakePile(
             override val collection: String,
             override val id: String,
             val data: PileValue.Object,
+            val createdAt: Instant?,
         ) : Change
 
         class Insert(
             override val collection: String,
             override val id: String,
             val data: PileValue.Object,
+            val createdAt: Instant?,
         ) : Change
 
         class Put(
             override val collection: String,
             override val id: String,
             val data: PileValue.Object,
+            val createdAt: Instant?,
         ) : Change
 
         class Patch(
@@ -230,6 +258,8 @@ internal class LocalLakePile(
     /** Turns the changes of one write into operations, each against what the ones before it left. */
     private inner class Resolution(
         private val snapshot: StorageSnapshot,
+        /** The one reading of the device's clock that this write goes by. */
+        private val wallMilliseconds: Long,
     ) {
         val operations = ArrayList<PileOperation>()
         val results = ArrayList<PileRecord?>()
@@ -237,12 +267,35 @@ internal class LocalLakePile(
         /** The records this write has touched so far: the record as it is now, or `null` when it is gone. */
         private val touched = HashMap<Pair<String, String>, PileRecord?>()
 
+        private var firstStamp: HybridTimestamp? = null
+
+        /** When this write's new records are first stored: the time of its first stamp. Only after a change got a version. */
+        fun storedAt(): Instant = timeOf(firstStamp ?: error("no change of this write has a version yet"))
+
+        private fun nextVersion(): HybridTimestamp {
+            val version = hybridClock.next(wallMilliseconds)
+            if (firstStamp == null) firstStamp = version
+            return version
+        }
+
+        /** A `createdAt` that a write gives: checked, and cut to whole milliseconds. `null` when the write gives none. */
+        private fun given(
+            change: Change,
+            createdAt: Instant?,
+            isNew: Boolean = false,
+        ): Instant? {
+            if (createdAt == null) return null
+            validator.createdAt(change.collection, if (isNew) null else change.id, createdAt, wallMilliseconds)
+            return Instant.fromEpochMilliseconds(createdAt.toEpochMilliseconds())
+        }
+
         fun resolve(change: Change) {
             validator.recordId(change.id)
             val current = current(change.collection, change.id)
             when (change) {
                 is Change.Add -> {
                     validator.content(change.collection, null, change.data)
+                    val createdAt = given(change, change.createdAt, isNew = true)
                     if (current != null) {
                         throw LakePileException.AlreadyExists(
                             "The id generator of this lake made the id '${printable(change.id)}', " +
@@ -250,26 +303,33 @@ internal class LocalLakePile(
                             "An id generator has to return an id that was never used before.",
                         )
                     }
-                    results.add(store(change, change.data, createdAt = null))
+                    results.add(store(change, change.data, createdAt, replaced = null))
                 }
 
                 is Change.Insert -> {
                     validator.content(change.collection, change.id, change.data)
+                    val createdAt = given(change, change.createdAt)
                     when {
-                        current == null -> results.add(store(change, change.data, createdAt = null))
+                        current == null -> results.add(store(change, change.data, createdAt, replaced = null))
 
-                        current.data == change.data -> results.add(current)
-
-                        else -> throw LakePileException.AlreadyExists(
+                        current.data != change.data -> throw LakePileException.AlreadyExists(
                             "Record '${printable(change.id)}' already exists in collection '${change.collection}', with other content.",
                             "Use put to replace the record, or patch to change some of its fields.",
                         )
+
+                        createdAt != null && createdAt != current.createdAt -> throw LakePileException.AlreadyExists(
+                            "Record '${printable(change.id)}' already exists in collection '${change.collection}', with another createdAt.",
+                            "Use put to replace the record, or leave createdAt out to insert the record only when it is missing.",
+                        )
+
+                        else -> results.add(current)
                     }
                 }
 
                 is Change.Put -> {
                     validator.content(change.collection, change.id, change.data)
-                    results.add(store(change, change.data, createdAt = current?.createdAt))
+                    val createdAt = given(change, change.createdAt)
+                    results.add(store(change, change.data, createdAt ?: current?.createdAt, replaced = current))
                 }
 
                 is Change.Patch -> {
@@ -283,12 +343,12 @@ internal class LocalLakePile(
                     }
                     val patched = mergePatch(current.data, change.mergePatch)
                     validator.content(change.collection, change.id, patched)
-                    results.add(store(change, patched, createdAt = current.createdAt))
+                    results.add(store(change, patched, current.createdAt, replaced = current))
                 }
 
                 is Change.Delete -> {
                     if (current != null) {
-                        val version = hybridClock.next()
+                        val version = nextVersion()
                         operations.add(
                             PileOperation.Delete(change.collection, change.id, version, current.createdAt, timeOf(version)),
                         )
@@ -306,47 +366,64 @@ internal class LocalLakePile(
             val key = collection to id
             if (key in touched) return touched[key]
             val row = snapshot.get(collection, id) ?: return null
-            return if (row.deleted) null else PileRecord(row.id, row.payload(), row.createdAt, row.updatedAt, row.version)
+            return if (row.deleted) null else recordOf(row)
         }
 
+        /**
+         * Writes a version of a record. [createdAt] is `null` for a new record whose write gives
+         * none: it then gets the reading of the device's clock. [replaced] is the record this
+         * version replaces, whose `ingestedAt` it keeps; a record that replaces none is first
+         * stored now, as the engine will say too.
+         */
         private fun store(
             change: Change,
             data: PileValue.Object,
             createdAt: Instant?,
+            replaced: PileRecord?,
         ): PileRecord {
-            val version = hybridClock.next()
-            val now = timeOf(version)
-            val record = PileRecord(change.id, data, createdAt ?: now, now, version)
-            operations.add(PileOperation.Put(change.collection, change.id, version, record.createdAt, now, data))
+            val version = nextVersion()
+            val record =
+                PileRecord(
+                    id = change.id,
+                    data = data,
+                    createdAt = createdAt ?: Instant.fromEpochMilliseconds(wallMilliseconds),
+                    ingestedAt = replaced?.ingestedAt ?: storedAt(),
+                    updatedAt = timeOf(version),
+                    version = version,
+                )
+            operations.add(PileOperation.Put(change.collection, change.id, version, record.createdAt, record.updatedAt, data))
             touched[change.collection to change.id] = record
             return record
         }
-
-        /**
-         * The time a version is written at is the time in its stamp: the wall clock, or the last
-         * time handed out when the wall clock is behind it. So `updatedAt` never goes backwards.
-         */
-        private fun timeOf(version: dev.labstk.lakepile.HybridTimestamp): Instant = Instant.fromEpochMilliseconds(version.milliseconds)
     }
+
+    /**
+     * The time a version is written at is the time in its stamp: the wall clock, or the last
+     * time handed out when the wall clock is behind it. So `updatedAt` never goes backwards.
+     */
+    private fun timeOf(version: HybridTimestamp): Instant = Instant.fromEpochMilliseconds(version.milliseconds)
 
     private inner class Collection(
         override val name: String,
     ) : PileCollection {
-        override suspend fun add(data: PileValue.Object): PileRecord = single { Change.Add(name, idGenerator.nextId(), data) }
+        override suspend fun add(
+            data: PileValue.Object,
+            createdAt: Instant?,
+        ): PileRecord = single { Change.Add(name, idGenerator.nextId(), data, createdAt) }
 
-        override suspend fun insert(draft: RecordDraft): PileRecord = single { Change.Insert(name, draft.id, draft.data) }
+        override suspend fun insert(draft: RecordDraft): PileRecord = single { Change.Insert(name, draft.id, draft.data, draft.createdAt) }
 
-        override suspend fun put(draft: RecordDraft): PileRecord = single { Change.Put(name, draft.id, draft.data) }
+        override suspend fun put(draft: RecordDraft): PileRecord = single { Change.Put(name, draft.id, draft.data, draft.createdAt) }
 
         override suspend fun putAll(drafts: List<RecordDraft>): CommitInfo =
-            write { drafts.map { Change.Put(name, it.id, it.data) } }.commit
+            write { drafts.map { Change.Put(name, it.id, it.data, it.createdAt) } }.commit
 
         override suspend fun get(id: String): PileRecord? {
             ensureOpen()
             validator.recordId(id)
             return read { snapshot ->
                 val row = snapshot.get(name, id)
-                if (row == null || row.deleted) null else PileRecord(row.id, row.payload(), row.createdAt, row.updatedAt, row.version)
+                if (row == null || row.deleted) null else recordOf(row)
             }
         }
 
@@ -400,21 +477,24 @@ internal class LocalLakePile(
             ensureRunning()
             validator.collectionName(name)
             return object : BatchCollection {
-                override fun add(data: PileValue.Object): String {
+                override fun add(
+                    data: PileValue.Object,
+                    createdAt: Instant?,
+                ): String {
                     ensureRunning()
                     val id = idGenerator.nextId()
-                    changes.add(Change.Add(name, id, data))
+                    changes.add(Change.Add(name, id, data, createdAt))
                     return id
                 }
 
                 override fun insert(draft: RecordDraft) {
                     ensureRunning()
-                    changes.add(Change.Insert(name, draft.id, draft.data))
+                    changes.add(Change.Insert(name, draft.id, draft.data, draft.createdAt))
                 }
 
                 override fun put(draft: RecordDraft) {
                     ensureRunning()
-                    changes.add(Change.Put(name, draft.id, draft.data))
+                    changes.add(Change.Put(name, draft.id, draft.data, draft.createdAt))
                 }
 
                 override fun patch(

@@ -4,7 +4,9 @@ import kotlin.time.Instant
 
 /**
  * One change to one record, as a lake keeps it and as it travels between copies of a lake. A
- * change always carries the whole new version of the record, never a difference.
+ * change always carries the whole new version of the record, never a difference. It carries
+ * what is the same in every copy: when a copy first stored the record ([PileRecord.ingestedAt])
+ * is not part of it.
  */
 public sealed interface PileOperation {
     /** The collection the record is in. */
@@ -16,10 +18,10 @@ public sealed interface PileOperation {
     /** The version stamp of this change. Of two changes to one record, the larger stamp wins. */
     public val version: HybridTimestamp
 
-    /** When the record first appeared. A later version carries it forward unchanged. */
+    /** When the data of the record was made, at its source. */
     public val createdAt: Instant
 
-    /** When this change was made. */
+    /** When this change was made: the time in [version]. A lake refuses a change in which the two differ. */
     public val updatedAt: Instant
 
     /** Writes a version of a record, complete with its content. */

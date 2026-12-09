@@ -175,6 +175,7 @@ internal class JsonReader(
         position++
         var id: String? = null
         var createdAt: Instant? = null
+        var ingestedAt: Instant? = null
         var updatedAt: Instant? = null
         var version: HybridTimestamp? = null
         var deleted: Boolean? = null
@@ -199,6 +200,11 @@ internal class JsonReader(
                     "createdAt" -> {
                         if (createdAt != null) fail("a record has the same field twice")
                         createdAt = parseTime(readTextField()) ?: fail("'createdAt' is not an RFC 3339 time")
+                    }
+
+                    "ingestedAt" -> {
+                        if (ingestedAt != null) fail("a record has the same field twice")
+                        ingestedAt = parseTime(readTextField()) ?: fail("'ingestedAt' is not an RFC 3339 time")
                     }
 
                     "updatedAt" -> {
@@ -261,6 +267,7 @@ internal class JsonReader(
             id = id ?: fail("a record needs the field 'id'"),
             data = data ?: fail("a record needs the field 'data'"),
             createdAt = createdAt ?: fail("a record needs the field 'createdAt'"),
+            ingestedAt = ingestedAt ?: fail("a record needs the field 'ingestedAt'"),
             updatedAt = updatedAt ?: fail("a record needs the field 'updatedAt'"),
             version = version ?: fail("a record needs the field 'version'"),
             deleted = deleted ?: false,

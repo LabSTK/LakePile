@@ -14,9 +14,11 @@ public data class PileRecord(
     val id: String,
     /** The content. */
     val data: PileValue.Object,
-    /** When the record first appeared in the lake. Set by the lake, and kept by every later version. */
+    /** When the data was made, at its source. The write says so, or the lake when the write gives no time. */
     val createdAt: Instant,
-    /** When this version was written. Set by the lake. */
+    /** When the lake this record was read from first stored it. Every copy of a lake sets its own. */
+    val ingestedAt: Instant,
+    /** When this version was written: the time in [version]. */
     val updatedAt: Instant,
     /** The version stamp of this version. */
     val version: HybridTimestamp,
@@ -25,6 +27,7 @@ public data class PileRecord(
 ) {
     init {
         truncateToMilliseconds(createdAt)
+        truncateToMilliseconds(ingestedAt)
         truncateToMilliseconds(updatedAt)
     }
 
@@ -34,8 +37,8 @@ public data class PileRecord(
      */
     @OptIn(InternalLakePileApi::class)
     override fun toString(): String =
-        "PileRecord(id=${printable(id)}, createdAt=${formatTime(createdAt)}, updatedAt=${formatTime(updatedAt)}, " +
-            "version=$version, deleted=$deleted, fields=${data.fields.size})"
+        "PileRecord(id=${printable(id)}, createdAt=${formatTime(createdAt)}, ingestedAt=${formatTime(ingestedAt)}, " +
+            "updatedAt=${formatTime(updatedAt)}, version=$version, deleted=$deleted, fields=${data.fields.size})"
 
     /** Reading a record back from JSON. */
     public companion object {
@@ -55,8 +58,8 @@ public data class PileRecord(
 
 /**
  * This record as one line of compact JSON:
- * `{"id":"…","createdAt":"…","updatedAt":"…","version":"…","data":{…}}`, with `"deleted":true`
- * before the data of a deleted record. The times are RFC 3339 text in UTC with milliseconds.
+ * `{"id":"…","createdAt":"…","ingestedAt":"…","updatedAt":"…","version":"…","data":{…}}`, with
+ * `"deleted":true` before the data of a deleted record. The times are RFC 3339 text in UTC with milliseconds.
  * [plain] is passed on to the content ([PileValue.toJson]).
  */
 public fun PileRecord.toJson(plain: Boolean = false): String {
@@ -65,6 +68,8 @@ public fun PileRecord.toJson(plain: Boolean = false): String {
     writeJsonString(id, sink)
     sink.append(",\"createdAt\":\"")
     sink.append(formatTime(createdAt))
+    sink.append("\",\"ingestedAt\":\"")
+    sink.append(formatTime(ingestedAt))
     sink.append("\",\"updatedAt\":\"")
     sink.append(formatTime(updatedAt))
     sink.append("\",\"version\":\"")
@@ -78,8 +83,8 @@ public fun PileRecord.toJson(plain: Boolean = false): String {
 }
 
 /**
- * A record as an application hands it to a lake: an id and the content. The lake adds the times
- * and the version.
+ * A record as an application hands it to a lake: an id, the content and, when the application
+ * knows it, the time the data was made. The lake adds the other times and the version.
  *
  * `toString` prints the id and the number of fields, and not the content.
  */
@@ -88,8 +93,24 @@ public data class RecordDraft(
     val id: String,
     /** The content. */
     val data: PileValue.Object,
+    /**
+     * When the data was made, at its source. Default `null`: a new record gets the time of the
+     * lake's clock, and a record that exists keeps the time it has. A lake cuts a given time to
+     * whole milliseconds, and refuses one that is further ahead of its clock than
+     * [PileLimits.aheadOfClock].
+     */
+    val createdAt: Instant? = null,
 ) {
-    /** The id, cut and without control characters as in [PileRecord.toString], and the number of fields. Never the content. */
+    init {
+        if (createdAt != null) truncateToMilliseconds(createdAt)
+    }
+
+    /**
+     * The id, cut and without control characters as in [PileRecord.toString], [createdAt] when
+     * there is one, and the number of fields. Never the content.
+     */
     @OptIn(InternalLakePileApi::class)
-    override fun toString(): String = "RecordDraft(id=${printable(id)}, fields=${data.fields.size})"
+    override fun toString(): String =
+        "RecordDraft(id=${printable(id)}, " + (if (createdAt == null) "" else "createdAt=${formatTime(createdAt)}, ") +
+            "fields=${data.fields.size})"
 }

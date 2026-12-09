@@ -1,5 +1,7 @@
 package dev.labstk.lakepile
 
+import kotlin.time.Instant
+
 /**
  * A lake: collections of records. A lake on this device and a lake on a server are used through
  * this same interface.
@@ -42,16 +44,33 @@ public interface PileCollection {
     /** The name of the collection. */
     public val name: String
 
-    /** Stores [data] as a new record with an id made by the lake. An id that exists is never reused. */
-    public suspend fun add(data: PileValue.Object): PileRecord
+    /**
+     * Stores [data] as a new record with an id made by the lake. An id that exists is never reused.
+     *
+     * [createdAt] says when the data was made, at its source. Default `null`: the time of the
+     * lake's clock. A given time is cut to whole milliseconds, and one that is further ahead of
+     * the lake's clock than [PileLimits.aheadOfClock] fails with `invalid_argument`.
+     */
+    public suspend fun add(
+        data: PileValue.Object,
+        createdAt: Instant? = null,
+    ): PileRecord
 
     /**
      * Stores a new record and never overwrites: when the id exists with the same content, nothing
      * changes and the existing record is returned; with other content it fails with `already_exists`.
+     *
+     * A draft that gives a `createdAt` is the same as the existing record only when the record
+     * has that `createdAt` too.
      */
     public suspend fun insert(draft: RecordDraft): PileRecord
 
-    /** Stores a record whether or not the id exists: an existing record is replaced and keeps its `createdAt`. */
+    /**
+     * Stores a record whether or not the id exists: an existing record is replaced.
+     *
+     * A record that is replaced keeps its `ingestedAt`. It keeps its `createdAt` as well, unless
+     * the draft gives one.
+     */
     public suspend fun put(draft: RecordDraft): PileRecord
 
     /** Stores all [drafts] as [put] does, as one: either all of them are stored or none is. */
@@ -96,8 +115,11 @@ public interface BatchScope {
  * and each sees the changes made before it in the same batch.
  */
 public interface BatchCollection {
-    /** Adds a new record with an id made by the lake, and returns that id. */
-    public fun add(data: PileValue.Object): String
+    /** Adds a new record with an id made by the lake, and returns that id. [createdAt] is as in [PileCollection.add]. */
+    public fun add(
+        data: PileValue.Object,
+        createdAt: Instant? = null,
+    ): String
 
     /** Stores a new record and never overwrites; with other content under the same id the batch fails with `already_exists`. */
     public fun insert(draft: RecordDraft)
@@ -153,9 +175,15 @@ public interface LakePileAdmin {
      * state.
      *
      * A change whose version is further ahead of this lake's clock than
-     * [PileLimits.versionAhead] is refused with `invalid_argument`, and nothing is applied:
-     * accepted, it would push every later write of this lake into the future. Set
-     * [acceptVersionsFromTheFuture] only to restore data that a machine with a wrong clock stamped.
+     * [PileLimits.aheadOfClock] is refused with `invalid_argument`, and nothing is applied:
+     * accepted, it would push every later write of this lake into the future. A change whose
+     * `createdAt` is that far ahead is refused in the same way. Set [acceptVersionsFromTheFuture]
+     * only to restore data that a machine with a wrong clock stamped; it lifts both checks.
+     *
+     * A change whose `updatedAt` is not the time in its version is always refused.
+     *
+     * A record that the changes bring gets this lake's clock as its `ingestedAt`; a record this
+     * lake holds already keeps the one it has.
      */
     public suspend fun apply(
         operations: List<PileOperation>,

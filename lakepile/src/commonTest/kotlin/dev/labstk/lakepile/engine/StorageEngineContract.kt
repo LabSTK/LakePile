@@ -73,6 +73,11 @@ internal abstract class StorageEngineContract {
         return PileOperation.Delete("events", id, version, time, time)
     }
 
+    private val commitTime = Instant.fromEpochMilliseconds(7000)
+
+    /** A commit at [commitTime], for the tests in which the time of the commit does not matter. */
+    private suspend fun StorageEngine.commit(operations: List<PileOperation>): CommitResult = commit(operations, commitTime)
+
     private fun StorageEngine.read(
         id: String,
         collection: String = "events",
@@ -95,11 +100,39 @@ internal abstract class StorageEngineContract {
             assertEquals(operation.version, row.version)
             assertEquals(operation.createdAt, row.createdAt)
             assertEquals(operation.updatedAt, row.updatedAt)
+            assertEquals(commitTime, row.ingestedAt)
             assertFalse(row.deleted)
             assertEquals(new, row.payload())
             assertEquals(PileValue.Text("new"), row.field("state"))
             assertNull(row.field("absent"))
             assertNull(engine.read("one", collection = "other"))
+        }
+
+    @Test
+    fun aRecordKeepsTheTimeItWasFirstStoredAtUntilItIsDeleted(): TestResult =
+        withEngine { engine ->
+            fun at(milliseconds: Long) = Instant.fromEpochMilliseconds(milliseconds)
+            engine.commit(listOf(put("one", stamp(1000)), put("one", stamp(1000, counter = 1), old)), at(1000))
+            assertEquals(at(1000), engine.read("one")!!.ingestedAt, "a new record is first stored at the time of its commit")
+
+            engine.commit(listOf(put("one", stamp(2000)), put("two", stamp(2000, counter = 1))), at(2000))
+            assertEquals(at(1000), engine.read("one")!!.ingestedAt, "a new version keeps the time the record was first stored at")
+            assertEquals(at(2000), engine.read("two")!!.ingestedAt)
+
+            engine.commit(listOf(put("one", stamp(1500), old)), at(2500))
+            assertEquals(at(1000), engine.read("one")!!.ingestedAt, "a version that is dropped changes nothing")
+
+            engine.commit(listOf(delete("one", stamp(3000))), at(3000))
+            assertEquals(at(1000), engine.read("one")!!.ingestedAt, "a deletion keeps the time of the record it deletes")
+
+            engine.commit(listOf(put("one", stamp(4000))), at(4000))
+            assertEquals(at(4000), engine.read("one")!!.ingestedAt, "a record written after its deletion is a new record")
+
+            engine.commit(listOf(delete("one", stamp(5000)), put("one", stamp(5000, counter = 1))), at(5000))
+            assertEquals(at(5000), engine.read("one")!!.ingestedAt, "also when both happen in one commit")
+
+            engine.commit(listOf(delete("never-seen", stamp(6000))), at(6000))
+            assertEquals(at(6000), engine.read("never-seen")!!.ingestedAt)
         }
 
     @Test

@@ -17,9 +17,16 @@ internal interface StorageEngine : AutoCloseable {
      * larger version wins, and an operation that is not larger than what is stored is dropped,
      * so committing the same operations again, or in another order, ends in the same state.
      *
+     * [at] is the time of this commit on this copy of the lake. A record that the commit brings
+     * and that the engine does not hold, or holds only as a deletion, is first stored at that
+     * time; a record the engine holds keeps the time it was first stored at.
+     *
      * This is the only way records change.
      */
-    suspend fun commit(operations: List<PileOperation>): CommitResult
+    suspend fun commit(
+        operations: List<PileOperation>,
+        at: Instant,
+    ): CommitResult
 
     /**
      * Forgets the collection [name] and everything in it, deletions included. It is not an
@@ -117,6 +124,9 @@ internal enum class ScanOrder {
 internal interface StoredRow {
     val id: String
     val createdAt: Instant
+
+    /** When this engine first stored the record. Of a deletion: that of the record it deleted. */
+    val ingestedAt: Instant
     val updatedAt: Instant
     val version: HybridTimestamp
     val deleted: Boolean

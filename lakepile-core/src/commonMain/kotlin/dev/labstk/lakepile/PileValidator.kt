@@ -1,5 +1,7 @@
 package dev.labstk.lakepile
 
+import kotlin.time.Instant
+
 private const val LONGEST_NAME = 128
 
 private val WINDOWS_DEVICE_NAMES =
@@ -151,11 +153,50 @@ public class PileValidator(
         }
     }
 
-    /** Checks a change that arrives complete, with its version: the name, the id and the content. */
+    /**
+     * Checks a change that arrives complete, with its version: the name, the id, the content, and
+     * that its `updatedAt` is the time in its version, to the millisecond.
+     */
     public fun operation(operation: PileOperation) {
         collectionName(operation.collection)
         recordId(operation.id)
+        if (operation.updatedAt.toEpochMilliseconds() != operation.version.milliseconds) {
+            throw LakePileException.InvalidArgument(
+                "The updatedAt of record '${printable(operation.id)}' in collection '${operation.collection}' " +
+                    "is not the time of its version.",
+                "A change carries the time in its version stamp as its updatedAt, to the millisecond.",
+            )
+        }
         if (operation is PileOperation.Put) content(operation.collection, operation.id, operation.data)
+    }
+
+    /**
+     * Checks a `createdAt` that comes from outside, for a record of [collection]: it lies in the
+     * years a time can have, and, cut to whole milliseconds, it is not further ahead of
+     * [wallMilliseconds], the wall clock of the lake, than [PileLimits.aheadOfClock]. There is
+     * no bound on how old it may be. [id] is the record's id when it has one already.
+     * [fromAnotherCopy] says that the time arrives in a change from another copy of the lake,
+     * which only changes the hint.
+     */
+    public fun createdAt(
+        collection: String,
+        id: String?,
+        createdAt: Instant,
+        wallMilliseconds: Long,
+        fromAnotherCopy: Boolean = false,
+    ) {
+        val given = truncateToMilliseconds(createdAt).toEpochMilliseconds()
+        if (given - limits.aheadOfClock.inWholeMilliseconds <= wallMilliseconds) return
+        val what = if (id == null) "a new record for collection '$collection'" else "record '${printable(id)}' in collection '$collection'"
+        throw LakePileException.InvalidArgument(
+            "The createdAt of $what is more than ${limits.aheadOfClock} ahead of this lake's clock.",
+            if (fromAnotherCopy) {
+                "Check the clock of the machine the change comes from. To restore data that a wrong clock stamped, " +
+                    "pass acceptVersionsFromTheFuture = true."
+            } else {
+                "Data cannot have been made in the future. Check the clock of the device, or leave createdAt out to let the lake set it."
+            },
+        )
     }
 
     private fun isName(name: String): Boolean {

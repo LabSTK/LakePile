@@ -28,9 +28,13 @@ public class HybridLogicalClock(
     /** The wall clock in milliseconds, kept inside what a stamp can hold. */
     public fun wallMilliseconds(): Long = clock.now().toEpochMilliseconds().coerceIn(0, HybridTimestamp.MAX_MILLISECONDS)
 
-    /** The next stamp. It is larger than every stamp this clock handed out or was shown before. */
-    public fun next(): HybridTimestamp {
-        val wall = wallMilliseconds()
+    /**
+     * The next stamp. It is larger than every stamp this clock handed out or was shown before.
+     * [wallMilliseconds] is the reading of the wall clock to go by; a caller that needs one
+     * reading for several things takes it with [wallMilliseconds] and hands it in.
+     */
+    public fun next(wallMilliseconds: Long = wallMilliseconds()): HybridTimestamp {
+        val wall = wallMilliseconds.coerceIn(0, HybridTimestamp.MAX_MILLISECONDS)
         if (wall > lastMilliseconds) {
             lastMilliseconds = wall
             lastCounter = 0

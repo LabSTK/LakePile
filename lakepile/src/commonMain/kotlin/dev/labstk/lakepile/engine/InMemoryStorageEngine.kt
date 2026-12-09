@@ -36,7 +36,10 @@ internal class InMemoryStorageEngine : StorageEngine {
 
     override val commits: SharedFlow<CommitEvent> = events
 
-    override suspend fun commit(operations: List<PileOperation>): CommitResult =
+    override suspend fun commit(
+        operations: List<PileOperation>,
+        at: Instant,
+    ): CommitResult =
         writer.withLock {
             val current = state.value
             val changed = HashMap<String, HashMap<String, Row>>()
@@ -46,7 +49,9 @@ internal class InMemoryStorageEngine : StorageEngine {
                 val stored = changedRows?.get(operation.id) ?: current.collections[operation.collection]?.get(operation.id)
                 if (stored != null && stored.version >= operation.version) continue
                 val rows = changedRows ?: HashMap<String, Row>().also { changed[operation.collection] = it }
-                rows[operation.id] = Row(operation)
+                // A record the engine holds keeps the time it was first stored at; a deletion ends the record.
+                val ingestedAt = if (stored != null && !stored.deleted) stored.ingestedAt else at
+                rows[operation.id] = Row(operation, ingestedAt)
                 applied.add(operation)
             }
             if (applied.isEmpty()) return@withLock CommitResult(current.sequence, 0)
@@ -118,6 +123,7 @@ internal class InMemoryStorageEngine : StorageEngine {
 
     private class Row(
         operation: PileOperation,
+        override val ingestedAt: Instant,
     ) : StoredRow {
         override val id: String = operation.id
         override val createdAt: Instant = operation.createdAt

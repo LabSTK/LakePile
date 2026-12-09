@@ -67,11 +67,11 @@ public abstract class LakePileAdminContract {
     }
 
     @Test
-    public fun applyStoresARecordWithTheVersionAndTimesItCarries(): TestResult =
+    public fun applyStoresARecordWithTheVersionAndTimesItCarriesAndSaysWhenItArrived(): TestResult =
         withLake { under ->
             val version = under.stamp((-1).minutes)
             val created = Instant.parse("2025-06-01T00:00:00Z")
-            val updated = Instant.parse("2025-06-02T00:00:00Z")
+            val updated = Instant.fromEpochMilliseconds(version.milliseconds)
 
             val commit = under.lake.admin().apply(listOf(PileOperation.Put("events", "one", version, created, updated, new)))
 
@@ -81,6 +81,121 @@ public abstract class LakePileAdminContract {
             assertEquals(version, stored?.version)
             assertEquals(created, stored?.createdAt)
             assertEquals(updated, stored?.updatedAt)
+            assertEquals(under.clock.time, stored?.ingestedAt, "the time of arrival is this lake's own")
+        }
+
+    @Test
+    public fun anUpdatedAtThatIsNotTheTimeOfTheVersionIsRefusedAndNothingIsApplied(): TestResult =
+        withLake { under ->
+            val version = under.stamp((-1).minutes)
+            val versionTime = Instant.fromEpochMilliseconds(version.milliseconds)
+            val fine = put("fine", version, new)
+            val admin = under.lake.admin()
+
+            for (other in listOf(versionTime + 1.milliseconds, versionTime - 1.milliseconds, Instant.parse("2030-01-01T00:00:00Z"))) {
+                val failure =
+                    assertFailsWith<LakePileException.InvalidArgument> {
+                        admin.apply(listOf(fine, PileOperation.Put("events", "one", version, versionTime, other, new)))
+                    }
+                assertEquals("invalid_argument", failure.code)
+                assertEquals("The updatedAt of record 'one' in collection 'events' is not the time of its version.", failure.message)
+                assertFailsWith<LakePileException.InvalidArgument> {
+                    admin.apply(
+                        listOf(PileOperation.Delete("events", "one", version, versionTime, other)),
+                        acceptVersionsFromTheFuture = true,
+                    )
+                }
+            }
+
+            assertEquals(emptyList(), under.lake.collections())
+        }
+
+    @Test
+    public fun aCreatedAtTooFarAheadOfTheClockIsRefusedAndAcceptedOnlyWhenAskedFor(): TestResult =
+        withLake { under ->
+            val version = under.stamp()
+            val versionTime = Instant.fromEpochMilliseconds(version.milliseconds)
+            val atTheLimit = PileOperation.Put("events", "fine", version, under.clock.time + 5.minutes, versionTime, new)
+            val tooFar = PileOperation.Put("events", "too-far", version, under.clock.time + 5.minutes + 1.milliseconds, versionTime, new)
+            val deletion = PileOperation.Delete("events", "deleted", version, Instant.parse("2031-01-01T00:00:00Z"), versionTime)
+            val admin = under.lake.admin()
+
+            val failure = assertFailsWith<LakePileException.InvalidArgument> { admin.apply(listOf(atTheLimit, tooFar)) }
+
+            assertEquals("invalid_argument", failure.code)
+            assertEquals(
+                "The createdAt of record 'too-far' in collection 'events' is more than 5m ahead of this lake's clock.",
+                failure.message,
+            )
+            assertEquals(
+                "Check the clock of the machine the change comes from. To restore data that a wrong clock stamped, " +
+                    "pass acceptVersionsFromTheFuture = true.",
+                failure.hint,
+            )
+            assertFailsWith<LakePileException.InvalidArgument> { admin.apply(listOf(deletion)) }
+            assertEquals(emptyList(), under.lake.collections(), "nothing of a refused call is applied")
+
+            assertEquals(1, admin.apply(listOf(atTheLimit)).changes)
+            assertEquals(2, admin.apply(listOf(tooFar, deletion), acceptVersionsFromTheFuture = true).changes)
+            assertEquals(
+                under.clock.time + 5.minutes + 1.milliseconds,
+                under.lake
+                    .collection("events")
+                    .get("too-far")
+                    ?.createdAt,
+            )
+        }
+
+    @Test
+    public fun afterAVersionFromAheadWasAppliedCreatedAtStillFollowsTheClockOfTheDevice(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            val start = under.clock.time
+            under.lake.admin().apply(listOf(put("from-elsewhere", under.stamp(4.minutes), old)))
+
+            val atZero = events.add(new)
+            under.clock.advance(1.minutes)
+            val atOne = events.add(new)
+            under.clock.advance(2.minutes)
+            val atThree = events.add(new)
+            under.clock.advance(2.minutes)
+            val atFive = events.add(new)
+
+            assertEquals(
+                listOf(start, start + 1.minutes, start + 3.minutes, start + 5.minutes),
+                listOf(atZero, atOne, atThree, atFive).map { it.createdAt },
+            )
+            for (record in listOf(atZero, atOne, atThree)) {
+                assertEquals(start + 4.minutes, record.ingestedAt, "the lake's own clock stands at the version it applied")
+                assertEquals(start + 4.minutes, record.updatedAt)
+            }
+            assertEquals(listOf(start + 5.minutes, start + 5.minutes), listOf(atFive.ingestedAt, atFive.updatedAt))
+        }
+
+    @Test
+    public fun aRecordThatArrivesGetsThisLakesTimeOfArrivalAndARecordTheLakeHoldsKeepsItsOwn(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            val admin = under.lake.admin()
+            val start = under.clock.time
+            val local = events.put(RecordDraft("local", old))
+            under.clock.advance(10.minutes)
+
+            admin.apply(listOf(put("local", under.stamp((-1).minutes), new), put("arrived", under.stamp((-9).minutes), new)))
+
+            assertEquals(start, events.get("local")?.ingestedAt, "a newer version of a record the lake holds keeps its time")
+            assertEquals(new, events.get("local")?.data)
+            assertTrue(events.get("local")!!.version > local.version)
+            assertEquals(start + 10.minutes, events.get("arrived")?.ingestedAt, "not the time of the version: the time it arrived")
+
+            admin.apply(listOf(put("ahead", under.stamp(4.minutes), new)))
+            assertEquals(start + 14.minutes, events.get("ahead")?.ingestedAt, "the lake's own clock is past every version it applied")
+
+            under.clock.advance(1.minutes)
+            admin.apply(listOf(delete("arrived", under.stamp(4.minutes))))
+            under.clock.advance(10.minutes)
+            admin.apply(listOf(put("arrived", under.stamp(), old)))
+            assertEquals(start + 21.minutes, events.get("arrived")?.ingestedAt, "a record held only as a deletion arrives anew")
         }
 
     @Test
@@ -273,7 +388,12 @@ public abstract class LakePileAdminContract {
                     for (record in 0 until 4) {
                         val a = under.lake.collection("$collection-$round-a").get("record$record")
                         val b = under.lake.collection("$collection-$round-b").get("record$record")
-                        assertEquals(a, b, "record$record of $collection after ${operations.size} changes")
+                        // When a record arrived depends on the order of arrival, so it is left out.
+                        assertEquals(
+                            a?.copy(ingestedAt = under.clock.time),
+                            b?.copy(ingestedAt = under.clock.time),
+                            "record$record of $collection after ${operations.size} changes",
+                        )
                     }
                 }
             }

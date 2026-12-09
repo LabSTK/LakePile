@@ -11,7 +11,7 @@ one on a server, are used in exactly the same way; they arrive in later versions
 
 ```text
 dependencies {
-    implementation("dev.labstk.lakepile:lakepile:0.1.3")
+    implementation("dev.labstk.lakepile:lakepile:0.1.4")
 }
 ```
 
@@ -57,11 +57,41 @@ val found = events.get(saved.id)
 number, a `String`, a `kotlin.time.Instant`, a list of those, or another `pileObject { }`.
 
 What comes back is a `PileRecord`: your content in `data`, and what the lake knows about the
-record in `id`, `createdAt`, `updatedAt` and `version`. The lake sets all four. A time of your
-own, such as when a trip took place, is a field in your content.
+record in `id`, `version` and three times.
 
 Every call that reads or writes is a `suspend` function, and is safe to call from the main
 thread.
+
+## The three times of a record
+
+| Time | Says | Set by |
+|---|---|---|
+| `createdAt` | when the data was made | you, or the lake when you give none |
+| `ingestedAt` | when this lake first stored the record | the lake |
+| `updatedAt` | when the record was last changed | the lake |
+
+You need none of them to store a record: `events.add(pileObject { … })` gives a new record the
+time of the clock in all three. Give `createdAt` when the data was made before it reaches the
+lake: a reading taken offline, a line of a log, a record from another system.
+
+<!-- snippet: StoreAnythingExample.kt#created-at -->
+```kotlin
+// A reading that was taken on the road and reaches the lake later.
+val measured = Instant.parse("2026-11-22T07:15:00Z")
+val reading = events.add(pileObject { "type" to "fuel"; "litres" to 41.2 }, createdAt = measured)
+
+val delay = reading.ingestedAt - reading.createdAt // how long the data took to reach this lake
+```
+<!-- /snippet -->
+
+`add` takes `createdAt` next to the content; `insert` and `put` take it in the draft:
+`RecordDraft("trip-1", content, createdAt = measured)`. The time is kept in whole milliseconds.
+It may be as old as you like, and at most five minutes ahead of the lake's clock: data cannot
+have been made in the future, so a later time fails with `invalid_argument`.
+
+`createdAt` is what the writer says, so it is only as good as the writer's clock. `ingestedAt`
+and `updatedAt` are the lake's own, and never go backwards, also when the clock of the device
+does. A record that is deleted and stored again is a new record, with new times.
 
 ## add, insert and put
 
@@ -84,10 +114,11 @@ events.put(RecordDraft("trip-1", pileObject { "type" to "trip"; "kilometers" to 
 |---|---|---|
 | `add` | creates the record | never happens: the lake makes a new id every time |
 | `insert` | creates the record | the same content again changes nothing; other content fails with `already_exists` |
-| `put` | creates the record | replaces the record |
+| `put` | creates the record | replaces the record; `createdAt` stays unless you give a new one |
 
 No call overwrites silently. `insert` is the one to use when the same request may arrive twice:
-repeating it is harmless.
+repeating it is harmless. (A repeat that gives another `createdAt` than the record has is not the
+same request, and fails with `already_exists` too.)
 
 ## When something fails
 

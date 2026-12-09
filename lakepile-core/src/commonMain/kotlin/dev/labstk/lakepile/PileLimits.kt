@@ -25,10 +25,11 @@ public data class PileLimits(
     /** The most changes in one atomic batch. Default 100 000, at most 1 000 000. */
     val batchOperations: Int = 100_000,
     /**
-     * How far ahead of this lake's clock the version of a change from another copy of the lake
-     * may be. Default 5 minutes, at most 24 hours.
+     * How far ahead of this lake's clock a time from outside may be: the version of a change from
+     * another copy of the lake, and a `createdAt` that a write or such a change gives. Default
+     * 5 minutes, at most 24 hours.
      */
-    val versionAhead: Duration = 5.minutes,
+    val aheadOfClock: Duration = 5.minutes,
 ) {
     init {
         check("recordBytes", recordBytes, MAX_RECORD_BYTES)
@@ -36,9 +37,9 @@ public data class PileLimits(
         check("nestingDepth", nestingDepth, PileValue.MAX_NESTING_DEPTH)
         check("keyBytes", keyBytes, MAX_KEY_BYTES)
         check("batchOperations", batchOperations, MAX_BATCH_OPERATIONS)
-        if (versionAhead < 1.seconds || versionAhead > MAX_VERSION_AHEAD) {
+        if (aheadOfClock < 1.seconds || aheadOfClock > MAX_AHEAD_OF_CLOCK) {
             throw LakePileException.InvalidArgument(
-                "The limit versionAhead must be between 1 second and 24 hours.",
+                "The limit aheadOfClock must be between 1 second and 24 hours.",
             )
         }
     }
@@ -67,8 +68,8 @@ public data class PileLimits(
         /** The hard maximum of [batchOperations]. */
         public const val MAX_BATCH_OPERATIONS: Int = 1_000_000
 
-        /** The hard maximum of [versionAhead]. */
-        public val MAX_VERSION_AHEAD: Duration = 24.hours
+        /** The hard maximum of [aheadOfClock]. */
+        public val MAX_AHEAD_OF_CLOCK: Duration = 24.hours
 
         /** The limits of a lake that was given none. Declared last: it needs the maxima above. */
         public val Default: PileLimits = PileLimits()

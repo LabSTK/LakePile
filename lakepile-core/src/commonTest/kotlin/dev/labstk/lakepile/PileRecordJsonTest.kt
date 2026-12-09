@@ -25,6 +25,7 @@ class PileRecordJsonTest {
                     "at" to Instant.parse("2026-11-22T09:30:00Z")
                 },
             createdAt = Instant.parse("2026-11-22T10:00:00Z"),
+            ingestedAt = Instant.parse("2026-11-22T10:00:07Z"),
             updatedAt = Instant.parse("2026-11-23T10:00:00.5Z"),
             version = version,
         )
@@ -34,14 +35,16 @@ class PileRecordJsonTest {
         val json = record.toJson()
 
         assertEquals(
-            """{"id":"one","createdAt":"2026-11-22T10:00:00.000Z","updatedAt":"2026-11-23T10:00:00.500Z",""" +
-                """"version":"0193582a6b2e-0001-0000000000000002","data":{"type":"run","at":{"@time":"2026-11-22T09:30:00.000Z"}}}""",
+            """{"id":"one","createdAt":"2026-11-22T10:00:00.000Z","ingestedAt":"2026-11-22T10:00:07.000Z",""" +
+                """"updatedAt":"2026-11-23T10:00:00.500Z","version":"0193582a6b2e-0001-0000000000000002",""" +
+                """"data":{"type":"run","at":{"@time":"2026-11-22T09:30:00.000Z"}}}""",
             json,
         )
         assertEquals(record, PileRecord.fromJson(json))
         assertEquals(
-            """{"id":"one","createdAt":"2026-11-22T10:00:00.000Z","updatedAt":"2026-11-23T10:00:00.500Z",""" +
-                """"version":"0193582a6b2e-0001-0000000000000002","data":{"type":"run","at":"2026-11-22T09:30:00.000Z"}}""",
+            """{"id":"one","createdAt":"2026-11-22T10:00:00.000Z","ingestedAt":"2026-11-22T10:00:07.000Z",""" +
+                """"updatedAt":"2026-11-23T10:00:00.500Z","version":"0193582a6b2e-0001-0000000000000002",""" +
+                """"data":{"type":"run","at":"2026-11-22T09:30:00.000Z"}}""",
             record.toJson(plain = true),
         )
     }
@@ -53,8 +56,9 @@ class PileRecordJsonTest {
         val json = deleted.toJson()
 
         assertEquals(
-            """{"id":"one","createdAt":"2026-11-22T10:00:00.000Z","updatedAt":"2026-11-23T10:00:00.500Z",""" +
-                """"version":"0193582a6b2e-0001-0000000000000002","deleted":true,"data":{}}""",
+            """{"id":"one","createdAt":"2026-11-22T10:00:00.000Z","ingestedAt":"2026-11-22T10:00:07.000Z",""" +
+                """"updatedAt":"2026-11-23T10:00:00.500Z","version":"0193582a6b2e-0001-0000000000000002",""" +
+                """"deleted":true,"data":{}}""",
             json,
         )
         assertEquals(deleted, PileRecord.fromJson(json))
@@ -72,6 +76,12 @@ class PileRecordJsonTest {
                 "\"one\"",
                 good.replace("\"id\":\"one\",", ""),
                 good.replace("\"createdAt\":\"2026-11-22T10:00:00.000Z\",", ""),
+                good.replace("\"ingestedAt\":\"2026-11-22T10:00:07.000Z\",", ""),
+                good.replace(
+                    "\"ingestedAt\":\"2026-11-22T10:00:07.000Z\"",
+                    "\"ingestedAt\":\"2026-11-22T10:00:07.000Z\",\"ingestedAt\":\"2026-11-22T10:00:07.000Z\"",
+                ),
+                good.replace("\"ingestedAt\":\"2026-11-22T10:00:07.000Z\"", "\"ingestedAt\":\"soon\""),
                 good.replace(",\"data\":{", ",\"other\":{"),
                 good.replace("\"id\":\"one\"", "\"id\":\"one\",\"id\":\"one\""),
                 good.replace("\"id\":\"one\"", "\"id\":1"),
@@ -105,6 +115,7 @@ class PileRecordJsonTest {
                         id = listOf("one", "with \"quotes\"", "line\nbreak", "żółć 😀", "@time")[random.nextInt(5)],
                         data = random.nextPileObject(3),
                         createdAt = random.nextTime(),
+                        ingestedAt = random.nextTime(),
                         updatedAt = random.nextTime(),
                         version =
                             HybridTimestamp(

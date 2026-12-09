@@ -7,7 +7,9 @@ import kotlin.test.assertFalse
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
 import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.nanoseconds
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /** Protects the one place that decides what may enter a lake: every rule, and every limit exceeded. */
 @OptIn(InternalLakePileApi::class)
@@ -171,6 +173,69 @@ class PileValidatorTest {
     }
 
     @Test
+    fun aChangeFromOutsideCarriesTheTimeOfItsVersionAsItsUpdatedAt() {
+        val validator = PileValidator()
+        val content = pileObject { "type" to "run" }
+        val version = HybridTimestamp(1_700_000_000_000L, 3, ReplicaId(7))
+        val versionTime = Instant.fromEpochMilliseconds(version.milliseconds)
+        val created = Instant.parse("2020-01-01T00:00:00Z")
+
+        validator.operation(PileOperation.Put("events", "one", version, created, versionTime, content))
+        validator.operation(PileOperation.Delete("events", "one", version, created, versionTime))
+        validator.operation(PileOperation.Put("events", "one", version, created, versionTime + 999_999.nanoseconds, content))
+
+        for (other in listOf(versionTime + 1.milliseconds, versionTime - 1.milliseconds, created)) {
+            val put =
+                assertFailsWith<LakePileException.InvalidArgument> {
+                    validator.operation(PileOperation.Put("events", "one\nforged", version, created, other, content))
+                }
+            assertEquals("The updatedAt of record 'one?forged' in collection 'events' is not the time of its version.", put.message)
+            assertEquals("A change carries the time in its version stamp as its updatedAt, to the millisecond.", put.hint)
+            assertFailsWith<LakePileException.InvalidArgument> {
+                validator.operation(PileOperation.Delete("events", "one", version, created, other))
+            }
+        }
+    }
+
+    @Test
+    fun aCreatedAtFromOutsideIsAtMostTheLimitAheadOfTheClockAndMayBeAsOldAsATimeCanBe() {
+        val validator = PileValidator(PileLimits(aheadOfClock = 2.seconds))
+        val wall = 1_700_000_000_000L
+
+        fun at(milliseconds: Long) = Instant.fromEpochMilliseconds(milliseconds)
+        validator.createdAt("events", "one", at(wall + 2000), wall)
+        validator.createdAt("events", "one", at(wall + 2000) + 999_999.nanoseconds, wall)
+        validator.createdAt("events", null, at(wall - 1), wall)
+        validator.createdAt("events", null, at(MIN_TIME_MILLISECONDS), wall)
+
+        val tooFar =
+            assertFailsWith<LakePileException.InvalidArgument> { validator.createdAt("events", "one\nforged", at(wall + 2001), wall) }
+        assertEquals("invalid_argument", tooFar.code)
+        assertEquals(
+            "The createdAt of record 'one?forged' in collection 'events' is more than 2s ahead of this lake's clock.",
+            tooFar.message,
+        )
+        assertEquals(
+            "Data cannot have been made in the future. Check the clock of the device, or leave createdAt out to let the lake set it.",
+            tooFar.hint,
+        )
+        val added = assertFailsWith<LakePileException.InvalidArgument> { validator.createdAt("events", null, at(wall + 2001), wall) }
+        assertEquals("The createdAt of a new record for collection 'events' is more than 2s ahead of this lake's clock.", added.message)
+        val applied =
+            assertFailsWith<LakePileException.InvalidArgument> {
+                validator.createdAt("events", "one", at(wall + 2001), wall, fromAnotherCopy = true)
+            }
+        assertEquals(
+            "Check the clock of the machine the change comes from. To restore data that a wrong clock stamped, " +
+                "pass acceptVersionsFromTheFuture = true.",
+            applied.hint,
+        )
+        assertFailsWith<LakePileException.InvalidArgument> {
+            validator.createdAt("events", "one", Instant.fromEpochSeconds(MAX_TIME_MILLISECONDS / 1000 + 1), MAX_TIME_MILLISECONDS)
+        }
+    }
+
+    @Test
     fun aLimitOutsideOneToItsHardMaximumCannotBeSet() {
         PileLimits(
             recordBytes = PileLimits.MAX_RECORD_BYTES,
@@ -178,7 +243,7 @@ class PileValidatorTest {
             nestingDepth = PileValue.MAX_NESTING_DEPTH,
             keyBytes = PileLimits.MAX_KEY_BYTES,
             batchOperations = PileLimits.MAX_BATCH_OPERATIONS,
-            versionAhead = PileLimits.MAX_VERSION_AHEAD,
+            aheadOfClock = PileLimits.MAX_AHEAD_OF_CLOCK,
         )
         PileLimits(1, 1, 1, 1, 1, 1.seconds)
         assertEquals(PileLimits(1024 * 1024, 256, 64, 1024, 100_000), PileLimits.Default)
@@ -190,8 +255,8 @@ class PileValidatorTest {
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(nestingDepth = 129) }
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(keyBytes = -1) }
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(batchOperations = 1_000_001) }
-        assertFailsWith<LakePileException.InvalidArgument> { PileLimits(versionAhead = 24.hours + 1.milliseconds) }
-        assertFailsWith<LakePileException.InvalidArgument> { PileLimits(versionAhead = 999.milliseconds) }
+        assertFailsWith<LakePileException.InvalidArgument> { PileLimits(aheadOfClock = 24.hours + 1.milliseconds) }
+        assertFailsWith<LakePileException.InvalidArgument> { PileLimits(aheadOfClock = 999.milliseconds) }
     }
 
     @Test

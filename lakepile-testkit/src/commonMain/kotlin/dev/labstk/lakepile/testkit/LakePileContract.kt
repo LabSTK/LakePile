@@ -22,8 +22,13 @@ import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.days
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.Duration.Companion.microseconds
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.minutes
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 /**
  * What every lake does, whatever it is made of. Each implementation of [LakePile] runs this
@@ -59,6 +64,7 @@ public abstract class LakePileContract {
             assertEquals("id-000001", saved.id)
             assertEquals(run, saved.data)
             assertEquals(under.clock.time, saved.createdAt)
+            assertEquals(under.clock.time, saved.ingestedAt)
             assertEquals(under.clock.time, saved.updatedAt)
             assertFalse(saved.deleted)
             assertEquals(saved, events.get(saved.id))
@@ -302,6 +308,234 @@ public abstract class LakePileContract {
             assertNull(events.get("two"))
             assertEquals(listOf(CollectionInfo("events", 0)), under.lake.collections())
             assertEquals(0, events.clear())
+        }
+
+    // --- the three times ---------------------------------------------------------------------------
+
+    @Test
+    public fun aNewRecordWrittenWithoutACreatedAtHasTheTimeOfTheClockInAllThreeTimes(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            under.clock.advance(123.milliseconds)
+            val now = under.clock.time
+            var addedInBatch = ""
+
+            val written =
+                listOf(events.add(run), events.insert(RecordDraft("inserted", run)), events.put(RecordDraft("put", run)))
+            events.putAll(listOf(RecordDraft("put-all", run)))
+            under.lake.batch {
+                addedInBatch = collection("events").add(run)
+                collection("events").insert(RecordDraft("batch-inserted", run))
+                collection("events").put(RecordDraft("batch-put", run))
+            }
+
+            val read = listOf("put-all", addedInBatch, "batch-inserted", "batch-put").map { assertNotNull(events.get(it), it) }
+            for (record in written + read) {
+                assertEquals(listOf(now, now, now), listOf(record.createdAt, record.ingestedAt, record.updatedAt), record.id)
+            }
+        }
+
+    @Test
+    public fun aCreatedAtThatAWriteGivesIsKeptInWholeMillisecondsThroughEveryWayIn(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            val now = under.clock.time
+            val given = Instant.parse("1999-12-31T23:59:59.123456789Z")
+            val kept = Instant.parse("1999-12-31T23:59:59.123Z")
+            var addedInBatch = ""
+
+            val written =
+                listOf(
+                    events.add(run, createdAt = given),
+                    events.insert(RecordDraft("inserted", run, createdAt = given)),
+                    events.put(RecordDraft("put", run, createdAt = given)),
+                )
+            events.putAll(listOf(RecordDraft("put-all", run, createdAt = given)))
+            under.lake.batch {
+                addedInBatch = collection("events").add(run, createdAt = given)
+                collection("events").insert(RecordDraft("batch-inserted", run, createdAt = given))
+                collection("events").put(RecordDraft("batch-put", run, createdAt = given))
+            }
+
+            val read = listOf("put-all", addedInBatch, "batch-inserted", "batch-put").map { assertNotNull(events.get(it), it) }
+            for (record in written + read) {
+                assertEquals(kept, record.createdAt, record.id)
+                assertEquals(now, record.ingestedAt, "the lake says when it stored the record ${record.id}")
+                assertEquals(now, record.updatedAt, record.id)
+                assertEquals(record, events.get(record.id))
+            }
+            val beforeTheYearOne = Instant.parse("0000-01-01T00:00:00Z")
+            assertEquals(beforeTheYearOne, events.add(run, createdAt = beforeTheYearOne).createdAt, "data may be as old as a time can be")
+        }
+
+    @Test
+    public fun aCreatedAtFurtherAheadOfTheClockThanTheLimitIsRefusedThroughEveryWayIn(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            val atTheLimit = under.clock.time + 5.minutes
+            val tooFar = atTheLimit + 1.milliseconds
+            events.put(RecordDraft("existing", run))
+
+            val failure = assertFailsWith<LakePileException.InvalidArgument> { events.put(RecordDraft("one", run, createdAt = tooFar)) }
+            assertEquals("invalid_argument", failure.code)
+            assertEquals(
+                "The createdAt of record 'one' in collection 'events' is more than 5m ahead of this lake's clock.",
+                failure.message,
+            )
+            assertEquals(
+                "Data cannot have been made in the future. Check the clock of the device, or leave createdAt out to let the lake set it.",
+                failure.hint,
+            )
+            val added = assertFailsWith<LakePileException.InvalidArgument> { events.add(run, createdAt = tooFar) }
+            assertEquals("The createdAt of a new record for collection 'events' is more than 5m ahead of this lake's clock.", added.message)
+            assertFailsWith<LakePileException.InvalidArgument> { events.insert(RecordDraft("one", run, createdAt = tooFar)) }
+            assertFailsWith<LakePileException.InvalidArgument> { events.insert(RecordDraft("existing", run, createdAt = tooFar)) }
+            assertFailsWith<LakePileException.InvalidArgument> { events.put(RecordDraft("existing", walk, createdAt = tooFar)) }
+            assertFailsWith<LakePileException.InvalidArgument> {
+                events.putAll(listOf(RecordDraft("one", run), RecordDraft("two", run, createdAt = tooFar)))
+            }
+            assertFailsWith<LakePileException.InvalidArgument> { under.lake.batch { collection("events").add(run, createdAt = tooFar) } }
+            assertFailsWith<LakePileException.InvalidArgument> {
+                under.lake.batch { collection("events").insert(RecordDraft("one", run, createdAt = tooFar)) }
+            }
+            assertFailsWith<LakePileException.InvalidArgument> {
+                under.lake.batch { collection("events").put(RecordDraft("one", run, createdAt = tooFar)) }
+            }
+            assertFailsWith<LakePileException.InvalidArgument> { events.add(run, createdAt = under.clock.time + 365.days) }
+            assertFailsWith<LakePileException.InvalidArgument> { events.add(run, createdAt = Instant.fromEpochSeconds(300_000_000_000)) }
+
+            assertEquals(listOf(CollectionInfo("events", 1)), under.lake.collections(), "nothing of what was refused is stored")
+            assertEquals(run, events.get("existing")?.data)
+            assertEquals(atTheLimit, events.add(run, createdAt = atTheLimit).createdAt, "exactly the limit ahead is accepted")
+            assertEquals(atTheLimit, events.put(RecordDraft("one", run, createdAt = atTheLimit)).createdAt)
+        }
+
+    @Test
+    public fun theLimitOnACreatedAtAheadOfTheClockIsTheOneTheLakeWasOpenedWith(): TestResult =
+        withLake(PileLimits(aheadOfClock = 1.hours)) { under ->
+            val events = under.lake.collection("events")
+
+            val saved = events.add(run, createdAt = under.clock.time + 1.hours)
+
+            assertEquals(under.clock.time + 1.hours, saved.createdAt)
+            val failure =
+                assertFailsWith<LakePileException.InvalidArgument> {
+                    events.add(
+                        run,
+                        createdAt =
+                            under.clock.time + 1.hours + 1.milliseconds,
+                    )
+                }
+            assertEquals(
+                "The createdAt of a new record for collection 'events' is more than 1h ahead of this lake's clock.",
+                failure.message,
+            )
+        }
+
+    @Test
+    public fun putWithACreatedAtReplacesTheOneOfTheRecordAndWithoutOneKeepsItAndSoDoesPatch(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            val first = Instant.parse("2025-06-01T08:00:00Z")
+            val corrected = Instant.parse("2025-06-01T09:30:00Z")
+            events.put(RecordDraft("one", run, createdAt = first))
+            under.clock.advance(1.hours)
+
+            val keptByPut = events.put(RecordDraft("one", walk))
+            val keptByPatch = events.patch("one", pileObject { "note" to "easy" })
+            val replaced = events.put(RecordDraft("one", walk, createdAt = corrected))
+            val keptAfterwards = events.patch("one", pileObject { "note" to "hard" })
+
+            assertEquals(first, keptByPut.createdAt)
+            assertEquals(first, keptByPatch.createdAt)
+            assertEquals(corrected, replaced.createdAt)
+            assertEquals(corrected, keptAfterwards.createdAt)
+            assertEquals(keptAfterwards, events.get("one"))
+        }
+
+    @Test
+    public fun insertAgainChangesNothingOnlyWhenItGivesNoCreatedAtOrTheOneTheRecordHas(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            val made = Instant.parse("2025-06-01T08:00:00.123Z")
+            val first = events.insert(RecordDraft("one", run, createdAt = made))
+            under.clock.advance(1.hours)
+
+            assertEquals(first, events.insert(RecordDraft("one", run)), "a repeat that gives no time")
+            assertEquals(first, events.insert(RecordDraft("one", run, createdAt = made)), "a repeat that gives the same time")
+            assertEquals(first, events.insert(RecordDraft("one", run, createdAt = made + 999.microseconds)), "the same time once it is cut")
+            val failure =
+                assertFailsWith<LakePileException.AlreadyExists> {
+                    events.insert(
+                        RecordDraft("one", run, createdAt = made + 1.milliseconds),
+                    )
+                }
+
+            assertEquals("already_exists", failure.code)
+            assertEquals("Record 'one' already exists in collection 'events', with another createdAt.", failure.message)
+            assertEquals(
+                "Use put to replace the record, or leave createdAt out to insert the record only when it is missing.",
+                failure.hint,
+            )
+            assertEquals(first, events.get("one"))
+        }
+
+    @Test
+    public fun ingestedAtStaysThroughEveryLaterVersionAndIsNewForARecordWrittenAgainAfterItsDeletion(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            val first = events.insert(RecordDraft("one", run))
+            val stored = first.ingestedAt
+            under.clock.advance(1.hours)
+
+            val put = events.put(RecordDraft("one", walk, createdAt = Instant.parse("2025-06-01T08:00:00Z")))
+            under.clock.advance(1.hours)
+            val patched = events.patch("one", pileObject { "note" to "easy" })
+            under.clock.advance(1.hours)
+            under.lake.batch { collection("events").put(RecordDraft("one", run)) }
+
+            assertEquals(listOf(stored, stored, stored), listOf(put.ingestedAt, patched.ingestedAt, events.get("one")?.ingestedAt))
+            assertEquals(under.clock.time, events.get("one")?.updatedAt)
+
+            events.delete("one")
+            under.clock.advance(1.hours)
+            val again = events.insert(RecordDraft("one", run))
+
+            assertEquals(under.clock.time, again.ingestedAt)
+            assertEquals(again, events.get("one"))
+        }
+
+    @Test
+    public fun aRecordDeletedAndWrittenAgainInOneBatchIsANewRecord(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            val first = events.put(RecordDraft("one", run, createdAt = Instant.parse("2025-06-01T08:00:00Z")))
+            under.clock.advance(1.hours)
+
+            under.lake.batch {
+                collection("events").delete("one")
+                collection("events").put(RecordDraft("one", walk))
+            }
+
+            val again = assertNotNull(events.get("one"))
+            assertNotEquals(first.ingestedAt, again.ingestedAt)
+            assertEquals(listOf(under.clock.time, under.clock.time), listOf(again.createdAt, again.ingestedAt))
+        }
+
+    @Test
+    public fun whenTheClockOfTheDeviceGoesBackCreatedAtGoesBackWithItAndTheOtherTwoTimesDoNot(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            val before = events.add(run)
+            under.clock.advance((-2).hours)
+
+            val after = events.add(run)
+
+            assertEquals(under.clock.time, after.createdAt, "createdAt is what the device's clock says")
+            assertEquals(before.ingestedAt, after.ingestedAt, "the lake's own clock stands still until the device's clock has caught up")
+            assertEquals(before.updatedAt, after.updatedAt)
+            assertTrue(after.version > before.version)
+            assertEquals(after, events.get(after.id))
         }
 
     // --- collections -------------------------------------------------------------------------------

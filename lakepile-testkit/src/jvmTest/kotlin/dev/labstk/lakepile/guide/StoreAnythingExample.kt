@@ -16,6 +16,8 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
+import kotlin.test.assertTrue
+import kotlin.time.Instant
 
 /**
  * Protects the page `docs/guide/store-anything.md`: every snippet on it is a region of this
@@ -50,6 +52,27 @@ class StoreAnythingExample {
 
             assertEquals(saved, found)
             assertEquals(PileValue.Int(48_210), assertNotNull(found).data["odometer"])
+            lake.close()
+        }
+
+    @Test
+    fun `a record says when its data was made, when the lake got it and when it last changed`() =
+        runTest {
+            val lake = LakePile.inMemory()
+            val events = lake.collection("events")
+            // snippet:start created-at
+            // A reading that was taken on the road and reaches the lake later.
+            val measured = Instant.parse("2026-11-22T07:15:00Z")
+            val reading = events.add(pileObject { "type" to "fuel"; "litres" to 41.2 }, createdAt = measured)
+
+            val delay = reading.ingestedAt - reading.createdAt // how long the data took to reach this lake
+            // snippet:end created-at
+            assertEquals(measured, reading.createdAt)
+            assertEquals(reading.ingestedAt, reading.updatedAt)
+            assertTrue(delay.isPositive())
+
+            val plain = events.add(pileObject { "type" to "fuel" })
+            assertEquals(plain.createdAt, plain.ingestedAt, "without a time of its own, a new record was made when the lake got it")
             lake.close()
         }
 

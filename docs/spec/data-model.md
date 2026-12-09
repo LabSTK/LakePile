@@ -4,7 +4,7 @@ This is the normative description of what a record is, as built. Where it and th
 one of them has a bug. It covers values, their order, their JSON form, records, operations,
 version stamps, and the limits on what a lake accepts.
 
-Status: version 0.1.3. Everything here can still change between `0.x` versions.
+Status: version 0.1.4. Everything here can still change between `0.x` versions.
 
 ## 1. Values
 
@@ -123,17 +123,48 @@ A record is:
 |---|---|---|
 | `id` | text | the caller, or the lake when the caller gives none |
 | `data` | `Object` | the caller |
-| `createdAt` | time | the lake: when the record first appeared. Every later version carries it forward |
-| `updatedAt` | time | the lake: when this version was written |
-| `version` | version stamp (§6) | the lake |
+| `createdAt` | time | the caller, or the lake when the caller gives none: when the data was made, at its source |
+| `ingestedAt` | time | the lake, each copy for itself: when this lake first stored the record |
+| `updatedAt` | time | the lake that wrote this version: when the version was written |
+| `version` | version stamp (§6) | the lake that wrote this version |
 | `deleted` | `true` or `false` | the lake. `true` only on a record read with deleted ones asked for |
 
-- No write takes a time from the caller. A time that belongs to the application is a field of
-  `data`, of kind `Time`.
-- `updatedAt` of a version written by this lake is the time in its version stamp: the wall
-  clock, or the last time handed out when the wall clock is behind that. So within one lake
-  `updatedAt` never goes backwards, and neither does `createdAt` of new records.
-- A record written again after it was deleted is a new record: it gets a new `createdAt`.
+The three times, each in whole milliseconds (ADR 0008):
+
+- **`createdAt`** says when the data was made. `add`, `insert` and `put` may give it. A time
+  that is given is cut to whole milliseconds, and it is refused with `invalid_argument` when it
+  is more than `aheadOfClock` (§7) ahead of the lake's wall clock. When a write gives none, a
+  new record gets the lake's wall clock at that write, and an existing record keeps the
+  `createdAt` it has. A `put` that gives one replaces it. `patch` and `delete` never change it.
+  There is no bound on how old it may be, within the years 0000 to 9999.
+- **`ingestedAt`** says when this copy of the lake first stored the record. Only the lake sets
+  it: no write and no operation carries one, and it does not travel between copies of a lake.
+  Every later version of the record keeps it, and so does the deletion that ends the record.
+- **`updatedAt`** says when this version was written. It is the time in the version stamp.
+- A record written again after it was deleted is a new record: it gets a new `createdAt` and a
+  new `ingestedAt`.
+
+Which clock gives what:
+
+- The **wall clock** of a lake is the clock of its device, kept within 1970 and the end of the
+  year 9999. It gives `createdAt` where a write gives none, so `createdAt` goes backwards when
+  the device's clock does.
+- The **lake's own clock** is the one that makes version stamps (§6): the wall clock, or the
+  last time it handed out when the wall clock is behind that. It never goes backwards. It gives
+  `updatedAt`, and it gives `ingestedAt`: to a record made by a write through the lake, the time
+  of the first stamp of that write; to a record that `apply` brings, the time of the lake's own
+  clock when the operations are applied.
+- A write reads the wall clock once, whatever number of changes it makes. That one reading is
+  the `createdAt` of its new records, the time a given `createdAt` is checked against, and what
+  its version stamps are made from.
+- So a record that is new, written without a `createdAt`, on a lake whose device clock runs
+  forward, has the same time in all three. `ingestedAt` minus `createdAt` is how long the data
+  took to reach this lake, as far as the two clocks agree.
+- Nothing says that `createdAt` lies before `updatedAt` or `ingestedAt`: a write may give a
+  `createdAt` up to `aheadOfClock` ahead, and the clock of a source may run ahead of the lake's.
+
+Other rules:
+
 - **An id the lake makes** is a UUID of version 7 (RFC 9562) in its usual text form. Its first
   48 bits are the lake's clock in milliseconds; its 74 random bits come from the platform's
   cryptographic random source. Ids made in the same millisecond are in no particular order.
@@ -150,11 +181,13 @@ A record is:
 One object, on one line, with the fields in this order:
 
 ```json
-{"id":"0193582a-6b2e-7c4f-9d1a-3b5e8f2a6c7d","createdAt":"2026-11-22T10:00:00.000Z","updatedAt":"2026-11-22T10:00:00.000Z","version":"0193582a6b2e-0000-0123456789abcdef","data":{"type":"run"}}
+{"id":"0193582a-6b2e-7c4f-9d1a-3b5e8f2a6c7d","createdAt":"2026-11-22T10:00:00.000Z","ingestedAt":"2026-11-22T10:00:00.000Z","updatedAt":"2026-11-22T10:00:00.000Z","version":"0193582a6b2e-0000-0123456789abcdef","data":{"type":"run"}}
 ```
 
-- `createdAt` and `updatedAt` are bare RFC 3339 strings, written in UTC with three fraction
-  digits. `version` is the text form of §6. `data` follows §3.
+- `createdAt`, `ingestedAt` and `updatedAt` are bare RFC 3339 strings, written in UTC with three
+  fraction digits. `version` is the text form of §6. `data` follows §3.
+- `ingestedAt` is that of the lake the record was read from. It is there to be read; a lake that
+  is handed the record again, as an operation, sets its own.
 - A deleted record has `"deleted":true` before `data`, and its `data` is `{}`. Any other record
   leaves `deleted` out.
 - Reading accepts the fields in any order and `"deleted":false`. It refuses a missing field
@@ -169,6 +202,9 @@ Every change to a lake is an operation on one record. There are two.
 |---|---|
 | `Put` | `collection`, `id`, `version`, `createdAt`, `updatedAt`, and the complete `data` of the new version |
 | `Delete` | `collection`, `id`, `version`, `createdAt`, `updatedAt` |
+
+An operation is what travels between copies of a lake, so it carries what is the same in every
+copy. `ingestedAt` is not part of it. `updatedAt` of an operation is the time in its `version`.
 
 - A `Put` always carries the whole record, never a difference. `patch` reads the record, applies
   a JSON merge patch (RFC 7396) and writes a `Put`. In a merge patch a field set to `null` is
@@ -187,10 +223,18 @@ Every change to a lake is an operation on one record. There are two.
 ### Operations that arrive from outside
 
 `LakePileAdmin.apply` takes operations that already have a version. Each passes the same checks
-as any other write (§7). In addition, an operation whose version is more than `versionAhead`
-(§7) ahead of the lake's wall clock is refused with `invalid_argument`, and then nothing of the
-call is applied. The caller can switch this check off by name (`acceptVersionsFromTheFuture`).
-After applying, the lake's own clock is past every version it applied.
+as any other write (§7), and these, each refused with `invalid_argument`, after which nothing of
+the call is applied:
+
+- `updatedAt` must be the time in the operation's `version`, to the millisecond.
+- The `version` must not be more than `aheadOfClock` (§7) ahead of the lake's wall clock.
+- `createdAt` must not be more than `aheadOfClock` ahead of the lake's wall clock.
+
+The caller can switch the last two off by name (`acceptVersionsFromTheFuture`), to restore data
+that a device with a wrong clock stamped. After applying, the lake's own clock is past every
+version it applied. A record that the operations bring, and that this lake did not hold or held
+only as a deletion, gets the lake's own clock at that moment as its `ingestedAt`; a record the
+lake holds keeps the one it has.
 
 ## 6. Version stamps
 
@@ -234,9 +278,9 @@ Every value that enters a lake passes the same checks, through whichever way it 
 | Text and field names in `data`: writable as UTF-8 | — | — | `invalid_argument` |
 | The length of a field name, in bytes of UTF-8 (`keyBytes`) | 1024 | 4096 | `limit_exceeded` |
 | The number of changes committed as one (`batchOperations`) | 100 000 | 1 000 000 | `limit_exceeded` |
-| How far ahead of the wall clock an applied version may be (`versionAhead`) | 5 minutes | 24 hours | `invalid_argument` |
+| How far ahead of the wall clock a time from outside may be (`aheadOfClock`): the version of an applied operation, and a `createdAt` that a write or an operation gives | 5 minutes | 24 hours | `invalid_argument` |
 
-- A limit is set when the lake is opened, between 1 (one second for `versionAhead`) and its hard
+- A limit is set when the lake is opened, between 1 (one second for `aheadOfClock`) and its hard
   maximum. A lake reports its limits.
 - The size of a record is measured on its JSON, not on what it takes in a file, so that a
   client in any language can work it out, and so that it does not depend on how a lake keeps its
@@ -255,9 +299,9 @@ Every value that enters a lake passes the same checks, through whichever way it 
 | Call | The id is free | The id is taken |
 |---|---|---|
 | `add` | creates the record, with an id from the lake | (the lake makes a new id) |
-| `insert` | creates the record | the same content: nothing changes, the existing record is returned. Other content: `already_exists` |
-| `put` | creates the record | replaces it; `createdAt` stays |
-| `patch` | `not_found` | merges the patch into it; `createdAt` stays |
+| `insert` | creates the record | the same content, and no `createdAt` given or the one the record has: nothing changes, the existing record is returned. Otherwise: `already_exists` |
+| `put` | creates the record | replaces it; `ingestedAt` stays, and `createdAt` stays unless the `put` gives one |
+| `patch` | `not_found` | merges the patch into it; `createdAt` and `ingestedAt` stay |
 | `delete` | nothing changes; returns `false` | deletes it; returns `true` |
 
 "Taken" means a record that is not deleted. `batch` and `putAll` make several of these changes
