@@ -79,6 +79,10 @@ shows no value.
 - The public types of the model have constructors that can fail with `invalid_query`, and with
   `limit_exceeded` for depth. The builders in Kotlin never build what the constructors refuse,
   apart from an object given as a value, which fails with a hint to pass a parameter.
+- The builders refuse one thing the model allows: a comparison whose left side is the result
+  of `and` or `or`. It is what `field("a") eq 1 and field("b") gt 2` builds when the
+  parentheses are forgotten, because Kotlin's infix functions bind alike, and with `ne` it
+  would be a condition that is true for every row.
 - `06-damql` of the design is corrected: its model, its grammar and its limits.
 - An application that wants a column of a `summarize` under a name it chooses writes the name.
   A name that the rule makes can change when the expression does.

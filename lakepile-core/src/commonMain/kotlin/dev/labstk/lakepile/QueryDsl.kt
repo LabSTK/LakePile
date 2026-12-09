@@ -28,7 +28,9 @@ public fun query(
  * of the text of a query: it travels as a parameter.
  *
  * The comparisons and `and`/`or` are infix functions and bind alike, so each side of an `and`
- * or `or` goes in parentheses: `(field("a") eq 1) and (field("b") gt 2)`.
+ * or `or` goes in parentheses: `(field("a") eq 1) and (field("b") gt 2)`. Without them Kotlin
+ * would compare the result of the `and`, which is another query; that is refused with
+ * `invalid_query` when the query is built.
  */
 @QueryDsl
 public open class ExprScope internal constructor() {
@@ -314,7 +316,20 @@ public open class ExprScope internal constructor() {
         name: String,
         left: Expr,
         right: Any?,
-    ): Expr = Expr.Call(name, listOf(left, toExpr(right)))
+    ): Expr {
+        // `a eq 1 and b gt 2` without parentheses is ((a eq 1) and b) gt 2 to Kotlin: a query that
+        // means something else, and with `ne` one that is true for every row. So it is not built.
+        if (left is Expr.Call && (left.name == QueryOperators.AND || left.name == QueryOperators.OR) &&
+            name in QueryOperators.comparators
+        ) {
+            throw LakePileException.InvalidQuery(
+                "A comparison is made of the result of '${left.name}'.",
+                "Put each side of and and or in parentheses: (field(\"a\") eq 1) and (field(\"b\") gt 2). " +
+                    "To compare a condition on purpose, write it on the right-hand side.",
+            )
+        }
+        return Expr.Call(name, listOf(left, toExpr(right)))
+    }
 
     internal fun toExpr(value: Any?): Expr =
         when (value) {

@@ -148,6 +148,7 @@ private const val WHOLE_NUMBER_HINT = "Write it as a fractional number, such as 
 private const val NO_REGULAR_EXPRESSIONS_HINT =
     "DamQL has no regular expressions. Use like with * and ?, or contains, startsWith and endsWith."
 private const val ALL_STAGES_HINT = "The stages are where, extend, project, summarize, sort, limit and distinct."
+private const val COLLECTION_IN_BACKTICKS_HINT = "A collection name that is no plain word is written in backticks: from `my-events`."
 private const val LIMIT_PARAMETER_HINT = "The count and the offset of limit are written as numbers. Neither can be a parameter."
 
 /**
@@ -364,9 +365,17 @@ internal class Parser(
                 advance()
                 when {
                     isName(current) -> {
-                        from = current.text
-                        source = span(current)
+                        val name = current
+                        from = name.text
+                        source = span(name)
                         advance()
+                        // `from my-events`: a name with '-' or '.' in it is no identifier, and reads as a name and a mark.
+                        val continues = (current.kind == TokenKind.Minus || current.kind == TokenKind.Dot) && current.start == name.end
+                        if (continues && name.kind == TokenKind.Identifier) return unexpected(COLLECTION_IN_BACKTICKS_HINT)
+                    }
+
+                    current.kind == TokenKind.Whole || current.kind == TokenKind.Fractional || current.kind == TokenKind.Duration -> {
+                        return unexpected(COLLECTION_IN_BACKTICKS_HINT)
                     }
 
                     current.kind == TokenKind.Text -> {

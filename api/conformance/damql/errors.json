@@ -157,6 +157,11 @@
       "diagnostics": [{"code": "unknown_stage", "start": 0, "end": 6}]
     },
     {
+      "name": "source-with-a-dash-and-no-backticks",
+      "damql": "from my-events | limit 1",
+      "diagnostics": [{"code": "syntax_error", "start": 7, "end": 8}]
+    },
+    {
       "name": "source-in-quotes",
       "damql": "from \"events\"",
       "diagnostics": [{"code": "syntax_error", "start": 5, "end": 13}]

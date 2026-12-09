@@ -368,13 +368,20 @@ class DamqlParserTest {
         assertEquals("Expected '='.", fault("set timeZone \"UTC\"").hint)
         assertEquals("Write the time zone as a text: set timeZone = \"Europe/Warsaw\".", fault("set timeZone = UTC").hint)
         assertEquals("Expected the name of a collection.", fault("from").hint)
-        assertEquals("Expected the name of a collection.", fault("from 5").hint)
+        assertEquals("Expected the name of a collection.", fault("from | limit 1").hint)
+        val notAWord = "A collection name that is no plain word is written in backticks: from `my-events`."
+        assertEquals(notAWord, fault("from 5").hint)
+        assertEquals(notAWord, fault("from 2026-events").hint)
+        assertEquals(notAWord, fault("from 7d").hint)
         assertEquals(
             "Write the name of a collection without quotes, or in backticks when it is no plain word: from `my-events`.",
             fault("from \"events\"").hint,
         )
         assertEquals("Expected '|' or the end of the query.", fault("from events events").hint)
-        assertEquals("Expected '|' or the end of the query.", fault("from events-2026").hint)
+        assertEquals(notAWord, fault("from events-2026").hint)
+        assertEquals("Unexpected '-', at line 1, column 12.", fault("from events-2026").message)
+        assertEquals(notAWord, fault("from events.archive | limit 1").hint)
+        assertEquals("Expected '|' or the end of the query.", fault("from events - 2026").hint)
     }
 
     @Test

@@ -5,6 +5,8 @@ import dev.labstk.lakepile.Query
 import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.damql.DamQL
 import dev.labstk.lakepile.query
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -15,6 +17,30 @@ import kotlin.test.assertNull
  * file, and each test runs what its snippet shows.
  */
 class WriteAQueryExample {
+    @Test
+    fun `the first program of the page runs and prints the query and that its text is the same query`() {
+        val printed = ByteArrayOutputStream()
+        val standardOutput = System.out
+        System.setOut(PrintStream(printed, true))
+        try {
+            dev.labstk.lakepile.guide.query
+                .main()
+        } finally {
+            System.setOut(standardOutput)
+        }
+
+        assertEquals(
+            listOf(
+                "from workouts",
+                "| where activity == \"run\" and distanceKilometers > 5",
+                "| sort _createdAt desc",
+                "| limit 12",
+                "true",
+            ),
+            printed.toString().trim().lines(),
+        )
+    }
+
     private fun longRuns(): Query {
         // snippet:start build-a-query
         val longRuns =

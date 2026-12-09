@@ -6,6 +6,38 @@ columns, group, sort, cut off. LakePile's query language is called DamQL.
 In this version a query can be written, checked and printed. Nothing runs one yet: that arrives
 with the next version, and what is on this page stays as it is.
 
+## A first program
+
+The dependency is the one of [the first page](store-anything.md): `lakepile` brings everything
+on this page with it.
+
+<!-- snippet: FirstQuery.kt#first-query -->
+```kotlin
+import dev.labstk.lakepile.damql.DamQL
+import dev.labstk.lakepile.query
+
+fun main() {
+    val longRuns =
+        query("workouts") {
+            where { (field("activity") eq "run") and (field("distanceKilometers") gt 5) }
+            sortByDesc(createdAt)
+            limit(12)
+        }
+
+    println(longRuns.toDamql(inlineLiterals = true).text)
+    // from workouts
+    // | where activity == "run" and distanceKilometers > 5
+    // | sort _createdAt desc
+    // | limit 12
+
+    val typed = DamQL.parse("from workouts | where activity == \"run\" and distanceKilometers > 5 | sort _createdAt desc | limit 12")
+    println(typed.query == longRuns) // true
+}
+```
+<!-- /snippet -->
+
+The rest of this page takes the parts one at a time.
+
 ## Two ways to write the same query
 
 In Kotlin, with builders:
@@ -215,11 +247,17 @@ val condition = parsed.expression // null when the text is not a condition; the 
 | `limit(10, offset = 20)` | `limit 10 offset 20` |
 
 In Kotlin the comparisons and `and`/`or` are infix functions that bind alike, so each side of an
-`and` or an `or` goes in parentheses: `(field("a") eq 1) and (field("b") gt 2)`.
+`and` or an `or` goes in parentheses: `(field("a") eq 1) and (field("b") gt 2)`. Leave them out
+and the builders refuse the query with `invalid_query`, because Kotlin would have built another
+one.
+
+`DamQL` is in the package `dev.labstk.lakepile.damql`. Everything else on this page is in
+`dev.labstk.lakepile`.
 
 In text, the words of the language can be written in any letter case, and they are words only
 where they can stand: a field may be called `limit` or `sort`. A name that is not a plain word
-goes in backticks: `` `my field` ``.
+goes in backticks: `` `my field` ``, and so does a collection called `my-events`:
+``from `my-events` ``.
 
 ## Limits
 

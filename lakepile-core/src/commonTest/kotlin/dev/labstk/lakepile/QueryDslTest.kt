@@ -66,4 +66,37 @@ class QueryDslTest {
         assertFailsWith<LakePileException.InvalidQuery> { query("t") { sort { } } }
         assertFailsWith<LakePileException.InvalidQuery> { query("t") { extend { column(field("a")) } } }
     }
+
+    @Test
+    fun aComparisonOfTheResultOfAndOrOrIsRefusedBecauseItIsWhatForgottenParenthesesBuild() {
+        // Without parentheses Kotlin reads this as ((a eq 1) and b) gt 2, which would be a query that means something else.
+        val failure =
+            assertFailsWith<LakePileException.InvalidQuery> {
+                query("t") { where { field("a") eq 1 and field("b") gt 2 } }
+            }
+
+        assertEquals("A comparison is made of the result of 'and'.", failure.message)
+        assertEquals(
+            "Put each side of and and or in parentheses: (field(\"a\") eq 1) and (field(\"b\") gt 2). " +
+                "To compare a condition on purpose, write it on the right-hand side.",
+            failure.hint,
+        )
+        assertFailsWith<LakePileException.InvalidQuery> { query("t") { where { field("a") ne 1 or field("b") ne 2 } } }
+        assertFailsWith<LakePileException.InvalidQuery> { query("t") { where { field("a") eq 1 and field("b") contains "x" } } }
+        assertFailsWith<LakePileException.InvalidQuery> { query("t") { where { field("a") eq 1 or field("b") isIn listOf(1, 2) } } }
+
+        // With the parentheses it is the query that was meant, and a condition can still be compared on purpose.
+        assertEquals(
+            "from t\n| where a == 1 and b > 2",
+            query("t") { where { (field("a") eq 1) and (field("b") gt 2) } }.toDamql(inlineLiterals = true).text,
+        )
+        assertEquals(
+            "from t\n| where done == (a and b)",
+            query("t") { where { field("done") eq (field("a") and field("b")) } }.toDamql(inlineLiterals = true).text,
+        )
+        assertEquals(
+            "from t\n| where a and b == c",
+            query("t") { where { field("a") and (field("b") eq field("c")) } }.toDamql(inlineLiterals = true).text,
+        )
+    }
 }
