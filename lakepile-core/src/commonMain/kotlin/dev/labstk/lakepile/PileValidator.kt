@@ -7,9 +7,18 @@ private const val LONGEST_NAME = 128
 private val WINDOWS_DEVICE_NAMES =
     setOf("CON", "PRN", "AUX", "NUL") + (1..9).map { "COM$it" } + (1..9).map { "LPT$it" }
 
-private const val NAME_HINT =
+internal const val NAME_HINT =
     "A name has 1 to $LONGEST_NAME characters: letters a-z and A-Z, digits, '_', '.' and '-'. " +
         "It starts with a letter or a digit and does not end with '.'."
+
+/** Whether [name] can be the name of a collection that an application uses. */
+internal fun isCollectionName(name: String): Boolean {
+    if (name.isEmpty() || name.length > LONGEST_NAME || name.endsWith('.')) return false
+    if (!isLetterOrDigit(name[0])) return false
+    return name.all { isLetterOrDigit(it) || it == '_' || it == '.' || it == '-' }
+}
+
+private fun isLetterOrDigit(character: Char): Boolean = character in 'a'..'z' || character in 'A'..'Z' || character in '0'..'9'
 
 /**
  * The one place that decides whether a name, an id or a record may enter a lake. Every way in
@@ -199,11 +208,5 @@ public class PileValidator(
         )
     }
 
-    private fun isName(name: String): Boolean {
-        if (name.isEmpty() || name.length > LONGEST_NAME || name.endsWith('.')) return false
-        if (!isLetterOrDigit(name[0])) return false
-        return name.all { isLetterOrDigit(it) || it == '_' || it == '.' || it == '-' }
-    }
-
-    private fun isLetterOrDigit(character: Char): Boolean = character in 'a'..'z' || character in 'A'..'Z' || character in '0'..'9'
+    private fun isName(name: String): Boolean = isCollectionName(name)
 }

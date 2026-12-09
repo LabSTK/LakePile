@@ -1,0 +1,304 @@
+package dev.labstk.lakepile
+
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertNull
+import kotlin.test.assertTrue
+
+/**
+ * Protects the checks that are made before a query runs: each fault is found, and its message
+ * names the stage and says what to do.
+ */
+class QueryValidationTest {
+    private fun field(vararg names: String): Expr.Field = Expr.Field(names.map { PathStep.Name(it) })
+
+    private fun literal(value: Any?): Expr.Literal = Expr.Literal(PileValue.of(value))
+
+    private fun call(
+        name: String,
+        vararg arguments: Expr,
+    ): Expr.Call = Expr.Call(name, arguments.toList())
+
+    private fun column(
+        expr: Expr,
+        name: String? = null,
+    ): Named = Named(name, expr)
+
+    private fun query(vararg stages: Stage): Query = Query("workouts", stages.toList())
+
+    private fun onlyFault(
+        query: Query,
+        params: QueryParams? = null,
+        limits: QueryLimits = QueryLimits.Default,
+        recordsOnly: Boolean = false,
+    ): Diagnostic {
+        val faults = query.validate(params, limits, recordsOnly)
+        assertEquals(1, faults.size, "expected one diagnostic, got $faults")
+        return faults.single()
+    }
+
+    @Test
+    fun aQueryThatMakesSenseHasNoDiagnostics() {
+        val perWeek =
+            query(
+                Stage.Where(call("==", field("activity"), Expr.Param("activity"))),
+                Stage.Extend(listOf(column(call("/", field("minutes"), field("kilometers")), "pace"))),
+                Stage.Summarize(
+                    listOf(Aggregate("sessions", "count", emptyList()), Aggregate(null, "sum", listOf(field("kilometers")))),
+                    listOf(column(call("bucket", field("_createdAt"), Expr.Duration(1, Expr.Duration.Unit.Weeks)), "week")),
+                ),
+                Stage.Sort(listOf(SortKey(field("week"), SortDirection.Descending))),
+                Stage.Limit(8),
+            )
+
+        assertEquals(emptyList(), perWeek.validate())
+        assertEquals(emptyList(), perWeek.validate(queryParamsOf("activity" to "run")))
+        assertEquals(emptyList(), Query(null, emptyList()).validate())
+    }
+
+    @Test
+    fun anUnknownFunctionIsNamedWithTheNearestOneThatExists() {
+        val fault = onlyFault(query(Stage.Where(call("==", call("bukcet", field("_createdAt")), literal(1)))))
+
+        assertEquals("unknown_function", fault.code)
+        assertEquals("Unknown function 'bukcet' in the where stage (stage 1).", fault.message)
+        assertEquals("Did you mean 'bucket'?", fault.hint)
+        assertEquals(Diagnostic.Severity.Error, fault.severity)
+        assertNull(fault.start)
+        assertNull(fault.end)
+
+        val farFromAll = onlyFault(query(Stage.Where(call("frobnicate", field("a")))))
+        assertEquals("Unknown function 'frobnicate' in the where stage (stage 1).", farFromAll.message)
+        assertNull(farFromAll.hint)
+    }
+
+    @Test
+    fun aFunctionSaysHowManyArgumentsItTakes() {
+        fun hint(expr: Expr): String? {
+            val fault = onlyFault(query(Stage.Where(expr)))
+            assertEquals("wrong_argument_count", fault.code)
+            return fault.hint
+        }
+
+        val fault = onlyFault(query(Stage.Where(call("lower"))))
+        assertEquals("Wrong number of arguments for the function 'lower' in the where stage (stage 1).", fault.message)
+        assertEquals("'lower' takes 1 argument, not 0.", fault.hint)
+        assertEquals("'substr' takes 2 or 3 arguments, not 1.", hint(call("substr", field("a"))))
+        assertEquals("'coalesce' takes 2 or more arguments, not 1.", hint(call("coalesce", field("a"))))
+        assertEquals("'now' takes no argument, not 1.", hint(call("now", field("a"))))
+
+        val aggregate = onlyFault(query(Stage.Summarize(listOf(Aggregate(null, "count", listOf(field("a"), field("b")))))))
+        assertEquals("wrong_argument_count", aggregate.code)
+        assertEquals("Wrong number of arguments for the function 'count' in the summarize stage (stage 1).", aggregate.message)
+        assertEquals("'count' takes 0 or 1 arguments, not 2.", aggregate.hint)
+    }
+
+    @Test
+    fun anAggregateStandsOnlyAsAnAggregateOfSummarize() {
+        val count = call("count")
+        val misplaced =
+            listOf(
+                Stage.Where(call(">", count, literal(1))) to "where",
+                Stage.Extend(listOf(column(count, "total"))) to "extend",
+                Stage.Project(listOf(column(count))) to "project",
+                Stage.Distinct(listOf(column(count))) to "distinct",
+                Stage.Sort(listOf(SortKey(count))) to "sort",
+                Stage.Summarize(listOf(Aggregate(null, "sum", listOf(field("a")))), listOf(column(count))) to "summarize",
+                Stage.Summarize(listOf(Aggregate(null, "sum", listOf(count)))) to "summarize",
+            )
+
+        for ((stage, name) in misplaced) {
+            val fault = onlyFault(query(stage))
+            assertEquals("misplaced_aggregate", fault.code, name)
+            assertEquals("Misplaced aggregate function 'count' in the $name stage (stage 1).", fault.message)
+            assertEquals(
+                "An aggregate is written directly after summarize: summarize total = count(). Use its column in the stages that follow.",
+                fault.hint,
+            )
+        }
+    }
+
+    @Test
+    fun summarizeTakesAggregateFunctionsOnly() {
+        val fault = onlyFault(query(Stage.Summarize(listOf(Aggregate(null, "lower", listOf(field("a")))))))
+
+        assertEquals("not_an_aggregate", fault.code)
+        assertEquals("The function 'lower' is not an aggregate but is used as one in the summarize stage (stage 1).", fault.message)
+        assertEquals(
+            "summarize takes aggregates such as count(), sum(x) and max(x). Compute other values in an extend stage.",
+            fault.hint,
+        )
+    }
+
+    @Test
+    fun aParameterThatWasNotGivenIsReportedOnlyWhenTheParametersAreKnown() {
+        val byActivity = query(Stage.Where(call("==", field("activity"), Expr.Param("activity"))))
+
+        assertEquals(emptyList(), byActivity.validate())
+        assertEquals(emptyList(), byActivity.validate(queryParamsOf("activity" to "run", "more" to 1)))
+
+        val misspelled = onlyFault(byActivity, queryParamsOf("activty" to "run"))
+        assertEquals("unknown_parameter", misspelled.code)
+        assertEquals("No value was given for the parameter ':activity', which is used in the where stage (stage 1).", misspelled.message)
+        assertEquals("Did you mean ':activty'?", misspelled.hint)
+
+        val none = onlyFault(byActivity, QueryParams.Empty)
+        assertEquals("Give every parameter of the query a value when it runs.", none.hint)
+    }
+
+    @Test
+    fun aColumnWithoutANameIsNamedAfterItsExpression() {
+        val week = Expr.Duration(1, Expr.Duration.Unit.Weeks)
+
+        assertEquals("activity", derivedName(field("activity")))
+        assertEquals("name", derivedName(field("route", "name")))
+        assertEquals("tags_0", derivedName(Expr.Field(listOf(PathStep.Name("tags"), PathStep.Index(0)))))
+        assertEquals("m_1_2", derivedName(Expr.Field(listOf(PathStep.Name("a"), PathStep.Name("m"), PathStep.Index(1), PathStep.Index(2)))))
+        assertEquals("now", derivedName(call("now")))
+        assertEquals("lower_activity", derivedName(call("lower", field("activity"))))
+        assertEquals("bucket_happenedAt", derivedName(call("bucket", field("happenedAt"), week)))
+        assertEquals("concat_a_name", derivedName(call("concat", field("a"), literal("-"), field("route", "name"))))
+        assertEquals("lower", derivedName(call("lower", call("trim", field("a")))))
+        assertNull(derivedName(call("+", field("a"), literal(1))))
+        assertNull(derivedName(literal(1)))
+        assertNull(derivedName(Expr.Param("p")))
+        assertNull(derivedName(week))
+        assertEquals("count", derivedName(Aggregate(null, "count", emptyList())))
+        assertEquals("sum_durationMinutes", derivedName(Aggregate(null, "sum", listOf(field("durationMinutes")))))
+        assertEquals(
+            "argMax_distanceKilometers__id",
+            derivedName(Aggregate(null, "argMax", listOf(field("distanceKilometers"), field("_id")))),
+        )
+        assertEquals("total", derivedName(Aggregate("total", "sum", listOf(field("a")))))
+    }
+
+    @Test
+    fun aColumnThatCannotBeNamedAfterItsExpressionNeedsAName() {
+        val sum = call("+", field("a"), literal(1))
+        val unnamed =
+            listOf(
+                Stage.Project(listOf(column(field("a")), column(sum))) to "project",
+                Stage.Distinct(listOf(column(sum))) to "distinct",
+                Stage.Summarize(listOf(Aggregate(null, "count", emptyList())), listOf(column(sum))) to "summarize",
+            )
+
+        for ((stage, name) in unnamed) {
+            val fault = onlyFault(query(stage))
+            assertEquals("unnamed_column", fault.code, name)
+            assertEquals("Unnamed column in the $name stage (stage 1).", fault.message)
+            assertEquals("Its name cannot be made from its expression. Write a name in front of it: total = a + b.", fault.hint)
+        }
+        assertEquals(emptyList(), query(Stage.Project(listOf(column(sum, "next")))).validate())
+    }
+
+    @Test
+    fun theColumnsOfOneStageHaveDifferentNames() {
+        val twice =
+            listOf(
+                Stage.Project(listOf(column(field("a")), column(field("b", "a")))) to "a",
+                Stage.Project(listOf(column(field("a"), "x"), column(field("b"), "x"))) to "x",
+                Stage.Extend(listOf(column(field("a"), "x"), column(field("b"), "x"))) to "x",
+                Stage.Distinct(listOf(column(field("a")), column(field("b"), "a"))) to "a",
+                Stage.Summarize(
+                    listOf(
+                        Aggregate(null, "sum", listOf(call("+", field("a"), literal(1)))),
+                        Aggregate(null, "sum", listOf(call("+", field("b"), literal(1)))),
+                    ),
+                ) to "sum",
+                Stage.Summarize(listOf(Aggregate("week", "count", emptyList())), listOf(column(field("week")))) to "week",
+            )
+
+        for ((stage, name) in twice) {
+            val fault = onlyFault(query(stage))
+            assertEquals("duplicate_column", fault.code, name)
+            assertTrue(fault.message.startsWith("Two columns are named '$name' in the "), fault.message)
+            assertEquals("Give one of them another name: total = sum(a).", fault.hint)
+        }
+        // The same name in two stages is no fault: each stage names its own columns.
+        assertEquals(
+            emptyList(),
+            query(Stage.Extend(listOf(column(field("a"), "x"))), Stage.Extend(listOf(column(field("b"), "x")))).validate(),
+        )
+    }
+
+    @Test
+    fun theSourceIsACollectionNameAnApplicationCanUse() {
+        for (name in listOf("", "_cache", "bad name", "ends.", "a/b")) {
+            val fault = onlyFault(Query(name, emptyList()))
+            assertEquals("invalid_collection_name", fault.code, name)
+            assertEquals("'$name' is not a valid collection name.", fault.message)
+            assertEquals(
+                "A name has 1 to 128 characters: letters a-z and A-Z, digits, '_', '.' and '-'. " +
+                    "It starts with a letter or a digit and does not end with '.'.",
+                fault.hint,
+            )
+        }
+        assertEquals(emptyList(), Query("events-2026.archive", emptyList()).validate())
+    }
+
+    @Test
+    fun aQueryThatIsToGiveRecordsHasOnlyWhereSortAndLimit() {
+        val projected =
+            query(Stage.Where(call("==", field("a"), literal(1))), Stage.Project(listOf(column(field("a")))), Stage.Limit(5))
+
+        assertEquals(emptyList(), projected.validate())
+        val fault = onlyFault(projected, recordsOnly = true)
+        assertEquals("not_record_preserving", fault.code)
+        assertEquals("Records are not kept in the project stage (stage 2).", fault.message)
+        assertEquals("Records come from a query of where, sort and limit stages only. Ask for rows to use any other stage.", fault.hint)
+        assertEquals(
+            emptyList(),
+            query(Stage.Where(call("==", field("a"), literal(1))), Stage.Limit(5)).validate(recordsOnly = true),
+        )
+    }
+
+    @Test
+    fun anExpressionDeeperThanTheLimitIsReportedAndNotWalkedPast() {
+        val threeDeep = call("not", call("not", field("a")))
+        val fourDeep = call("not", threeDeep)
+        val limits = QueryLimits(nestingDepth = 3)
+
+        assertEquals(emptyList(), query(Stage.Where(threeDeep)).validate(limits = limits))
+        val fault = onlyFault(query(Stage.Where(fourDeep)), limits = limits)
+        assertEquals("query_too_deep", fault.code)
+        assertEquals("An expression is nested more than 3 levels deep in the where stage (stage 1).", fault.message)
+        assertEquals(
+            "Use 'in' with a list for many alternatives, or split a long condition over several where stages. " +
+                "The limit is nestingDepth, at most 128.",
+            fault.hint,
+        )
+        // An aggregate is one level above its arguments.
+        val aggregate = Aggregate(null, "sum", listOf(threeDeep))
+        assertEquals("query_too_deep", onlyFault(query(Stage.Summarize(listOf(aggregate))), limits = limits).code)
+    }
+
+    @Test
+    fun aQueryWithMoreStagesThanTheLimitIsReported() {
+        val limits = QueryLimits(stages = 2)
+
+        assertEquals(emptyList(), query(Stage.Limit(1), Stage.Limit(2)).validate(limits = limits))
+        val fault = onlyFault(query(Stage.Limit(1), Stage.Limit(2), Stage.Limit(3)), limits = limits)
+        assertEquals("too_many_stages", fault.code)
+        assertEquals("The query has more than 2 stages.", fault.message)
+        assertEquals("Do the work in fewer stages. The limit is stages, at most 256.", fault.hint)
+    }
+
+    @Test
+    fun noMoreThanAHundredDiagnosticsComeBack() {
+        val manyFaults = Stage.Project(List(250) { column(call("unknown$it", field("a")), "c$it") })
+
+        assertEquals(100, query(manyFaults).validate().size)
+    }
+
+    @Test
+    fun aMessageShowsANameCutAndWithoutItsLineBreaks() {
+        val fault = onlyFault(query(Stage.Where(call("==", field("a"), Expr.Param("a".repeat(60))))), QueryParams.Empty)
+
+        assertEquals(
+            "No value was given for the parameter ':${"a".repeat(40)}…', which is used in the where stage (stage 1).",
+            fault.message,
+        )
+        val forged = onlyFault(Query("x\ninfo: all is well", emptyList()))
+        assertEquals("'x?info: all is well' is not a valid collection name.", forged.message)
+    }
+}

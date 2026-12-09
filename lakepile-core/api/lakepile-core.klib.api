@@ -531,6 +531,45 @@ final class dev.labstk.lakepile/CommitInfo { // dev.labstk.lakepile/CommitInfo|n
     final fun toString(): kotlin/String // dev.labstk.lakepile/CommitInfo.toString|toString(){}[0]
 }
 
+final class dev.labstk.lakepile/Diagnostic { // dev.labstk.lakepile/Diagnostic|null[0]
+    constructor <init>(kotlin/String, kotlin/String, kotlin/String? = ..., dev.labstk.lakepile/Diagnostic.Severity = ..., kotlin/Int? = ..., kotlin/Int? = ...) // dev.labstk.lakepile/Diagnostic.<init>|<init>(kotlin.String;kotlin.String;kotlin.String?;dev.labstk.lakepile.Diagnostic.Severity;kotlin.Int?;kotlin.Int?){}[0]
+
+    final val code // dev.labstk.lakepile/Diagnostic.code|{}code[0]
+        final fun <get-code>(): kotlin/String // dev.labstk.lakepile/Diagnostic.code.<get-code>|<get-code>(){}[0]
+    final val end // dev.labstk.lakepile/Diagnostic.end|{}end[0]
+        final fun <get-end>(): kotlin/Int? // dev.labstk.lakepile/Diagnostic.end.<get-end>|<get-end>(){}[0]
+    final val hint // dev.labstk.lakepile/Diagnostic.hint|{}hint[0]
+        final fun <get-hint>(): kotlin/String? // dev.labstk.lakepile/Diagnostic.hint.<get-hint>|<get-hint>(){}[0]
+    final val message // dev.labstk.lakepile/Diagnostic.message|{}message[0]
+        final fun <get-message>(): kotlin/String // dev.labstk.lakepile/Diagnostic.message.<get-message>|<get-message>(){}[0]
+    final val severity // dev.labstk.lakepile/Diagnostic.severity|{}severity[0]
+        final fun <get-severity>(): dev.labstk.lakepile/Diagnostic.Severity // dev.labstk.lakepile/Diagnostic.severity.<get-severity>|<get-severity>(){}[0]
+    final val start // dev.labstk.lakepile/Diagnostic.start|{}start[0]
+        final fun <get-start>(): kotlin/Int? // dev.labstk.lakepile/Diagnostic.start.<get-start>|<get-start>(){}[0]
+
+    final fun component1(): kotlin/String // dev.labstk.lakepile/Diagnostic.component1|component1(){}[0]
+    final fun component2(): kotlin/String // dev.labstk.lakepile/Diagnostic.component2|component2(){}[0]
+    final fun component3(): kotlin/String? // dev.labstk.lakepile/Diagnostic.component3|component3(){}[0]
+    final fun component4(): dev.labstk.lakepile/Diagnostic.Severity // dev.labstk.lakepile/Diagnostic.component4|component4(){}[0]
+    final fun component5(): kotlin/Int? // dev.labstk.lakepile/Diagnostic.component5|component5(){}[0]
+    final fun component6(): kotlin/Int? // dev.labstk.lakepile/Diagnostic.component6|component6(){}[0]
+    final fun copy(kotlin/String = ..., kotlin/String = ..., kotlin/String? = ..., dev.labstk.lakepile/Diagnostic.Severity = ..., kotlin/Int? = ..., kotlin/Int? = ...): dev.labstk.lakepile/Diagnostic // dev.labstk.lakepile/Diagnostic.copy|copy(kotlin.String;kotlin.String;kotlin.String?;dev.labstk.lakepile.Diagnostic.Severity;kotlin.Int?;kotlin.Int?){}[0]
+    final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/Diagnostic.equals|equals(kotlin.Any?){}[0]
+    final fun hashCode(): kotlin/Int // dev.labstk.lakepile/Diagnostic.hashCode|hashCode(){}[0]
+    final fun toString(): kotlin/String // dev.labstk.lakepile/Diagnostic.toString|toString(){}[0]
+
+    final enum class Severity : kotlin/Enum<dev.labstk.lakepile/Diagnostic.Severity> { // dev.labstk.lakepile/Diagnostic.Severity|null[0]
+        enum entry Error // dev.labstk.lakepile/Diagnostic.Severity.Error|null[0]
+        enum entry Warning // dev.labstk.lakepile/Diagnostic.Severity.Warning|null[0]
+
+        final val entries // dev.labstk.lakepile/Diagnostic.Severity.entries|#static{}entries[0]
+            final fun <get-entries>(): kotlin.enums/EnumEntries<dev.labstk.lakepile/Diagnostic.Severity> // dev.labstk.lakepile/Diagnostic.Severity.entries.<get-entries>|<get-entries>#static(){}[0]
+
+        final fun valueOf(kotlin/String): dev.labstk.lakepile/Diagnostic.Severity // dev.labstk.lakepile/Diagnostic.Severity.valueOf|valueOf#static(kotlin.String){}[0]
+        final fun values(): kotlin/Array<dev.labstk.lakepile/Diagnostic.Severity> // dev.labstk.lakepile/Diagnostic.Severity.values|values#static(){}[0]
+    }
+}
+
 final class dev.labstk.lakepile/HybridLogicalClock { // dev.labstk.lakepile/HybridLogicalClock|null[0]
     constructor <init>(kotlin.time/Clock, dev.labstk.lakepile/ReplicaId, dev.labstk.lakepile/HybridTimestamp? = ...) // dev.labstk.lakepile/HybridLogicalClock.<init>|<init>(kotlin.time.Clock;dev.labstk.lakepile.ReplicaId;dev.labstk.lakepile.HybridTimestamp?){}[0]
 
@@ -712,6 +751,7 @@ final class dev.labstk.lakepile/Query { // dev.labstk.lakepile/Query|null[0]
 
     final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/Query.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // dev.labstk.lakepile/Query.hashCode|hashCode(){}[0]
+    final fun validate(dev.labstk.lakepile/QueryParams? = ..., dev.labstk.lakepile/QueryLimits = ..., kotlin/Boolean = ...): kotlin.collections/List<dev.labstk.lakepile/Diagnostic> // dev.labstk.lakepile/Query.validate|validate(dev.labstk.lakepile.QueryParams?;dev.labstk.lakepile.QueryLimits;kotlin.Boolean){}[0]
 }
 
 final class dev.labstk.lakepile/QueryLimits { // dev.labstk.lakepile/QueryLimits|null[0]

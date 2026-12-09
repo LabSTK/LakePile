@@ -1,0 +1,390 @@
+@file:OptIn(InternalLakePileApi::class)
+
+package dev.labstk.lakepile
+
+/** The most diagnostics one check gives back, so that a query cannot make the answer large. */
+internal const val MAX_DIAGNOSTICS = 100
+
+private const val MISPLACED_AGGREGATE_HINT =
+    "An aggregate is written directly after summarize: summarize total = count(). Use its column in the stages that follow."
+
+/**
+ * Where in a query a finding points. A query that was read from text turns it into a position
+ * in that text.
+ *
+ * A stage has slots, counted from 0: the condition of a `where`; the columns of an `extend`, a
+ * `project` or a `distinct`; the keys of a `sort`; the aggregates of a `summarize` and then its
+ * group columns. A path leads from the expression of a slot down to one inside it, by the
+ * number of the argument at each step. For an aggregate the empty path is the aggregate itself.
+ */
+internal sealed interface QueryAnchor {
+    data object Source : QueryAnchor
+
+    data class StageAt(
+        val stage: Int,
+    ) : QueryAnchor
+
+    data class Column(
+        val stage: Int,
+        val slot: Int,
+    ) : QueryAnchor
+
+    data class Node(
+        val stage: Int,
+        val slot: Int,
+        val path: List<Int>,
+    ) : QueryAnchor
+}
+
+/** A fault that a check found, before it is worded for where the query came from. */
+internal class Finding(
+    val code: String,
+    /** What is wrong, as the start of a sentence, with no full stop. */
+    val what: String,
+    val hint: String?,
+    val anchor: QueryAnchor?,
+    /** The word of the stage the fault is in (`where`), or `null` when it is in no stage. */
+    val stageWord: String?,
+    /** The number of that stage, counted from 1. */
+    val stageNumber: Int,
+)
+
+/** The sentence of a [Finding], with [position] where the query came from text. */
+internal fun Finding.message(position: String?): String {
+    val stage = if (stageWord == null) "" else " in the $stageWord stage"
+    val place =
+        when {
+            position != null -> ", $position"
+            stageWord != null -> " (stage $stageNumber)"
+            else -> ""
+        }
+    return "$what$stage$place."
+}
+
+/** The word a stage is written with. */
+internal fun stageWord(stage: Stage): String =
+    when (stage) {
+        is Stage.Where -> "where"
+        is Stage.Extend -> "extend"
+        is Stage.Project -> "project"
+        is Stage.Summarize -> "summarize"
+        is Stage.Sort -> "sort"
+        is Stage.Limit -> "limit"
+        is Stage.Distinct -> "distinct"
+    }
+
+/**
+ * The name a column gets when it was given none, or `null` when none can be made: a field is
+ * named by the last name of its path (with `_` and each index that follows it), a function by
+ * its own name and the names of the fields among its arguments.
+ */
+internal fun derivedName(expr: Expr): String? =
+    when (expr) {
+        is Expr.Field -> fieldName(expr)
+        is Expr.Call -> if (QueryOperators.argumentCounts(expr.name) == null) callName(expr.name, expr.arguments) else null
+        else -> null
+    }
+
+/** The name of the column of an aggregate: the one it was given, or the one made from it. */
+internal fun derivedName(aggregate: Aggregate): String = aggregate.name ?: callName(aggregate.function, aggregate.arguments)
+
+private fun fieldName(field: Expr.Field): String {
+    val path = field.path
+    val lastName = path.indexOfLast { it is PathStep.Name }
+    val name = StringBuilder((path[lastName] as PathStep.Name).name)
+    for (index in lastName + 1 until path.size) name.append('_').append((path[index] as PathStep.Index).index)
+    return name.toString()
+}
+
+private fun callName(
+    function: String,
+    arguments: List<Expr>,
+): String {
+    val name = StringBuilder(function)
+    for (argument in arguments) {
+        if (argument is Expr.Field) name.append('_').append(fieldName(argument))
+    }
+    return name.toString()
+}
+
+/** Checks a query, or one condition, and collects what is wrong with it. */
+internal class QueryChecker(
+    private val parameterNames: Set<String>?,
+    private val limits: QueryLimits,
+) {
+    val findings = ArrayList<Finding>()
+
+    private val path = ArrayList<Int>()
+    private var stage = 0
+    private var stageWord: String? = null
+    private var slot = 0
+
+    fun query(
+        query: Query,
+        recordsOnly: Boolean,
+    ) {
+        if (query.stages.size > limits.stages) {
+            add(
+                "too_many_stages",
+                "The query has more than ${limits.stages} stages",
+                "Do the work in fewer stages. The limit is stages, at most ${QueryLimits.MAX_STAGES}.",
+                QueryAnchor.StageAt(limits.stages),
+                inStage = false,
+            )
+        }
+        val from = query.from
+        if (from != null && !isCollectionName(from)) {
+            add(
+                "invalid_collection_name",
+                "'${printable(from)}' is not a valid collection name",
+                NAME_HINT,
+                QueryAnchor.Source,
+                inStage = false,
+            )
+        }
+        var recordsKept = true
+        for ((index, each) in query.stages.withIndex()) {
+            // What lies beyond the limit is reported above and not looked at.
+            if (index >= limits.stages) break
+            stage = index
+            stageWord = stageWord(each)
+            if (recordsOnly && recordsKept && !(each is Stage.Where || each is Stage.Sort || each is Stage.Limit)) {
+                recordsKept = false
+                add(
+                    "not_record_preserving",
+                    "Records are not kept",
+                    "Records come from a query of where, sort and limit stages only. Ask for rows to use any other stage.",
+                    QueryAnchor.StageAt(index),
+                )
+            }
+            stage(each)
+        }
+    }
+
+    /** Checks one condition on its own, as a `where` would hold it, in no stage. */
+    fun condition(expr: Expr) {
+        stage = 0
+        stageWord = null
+        expression(expr, 0)
+    }
+
+    private fun stage(stage: Stage) {
+        when (stage) {
+            is Stage.Where -> {
+                expression(stage.condition, 0)
+            }
+
+            is Stage.Extend -> {
+                columns(stage.columns, 0)
+                names(stage.columns.map { it.name })
+            }
+
+            is Stage.Project -> {
+                columns(stage.columns, 0)
+                names(stage.columns.map { it.name ?: derivedName(it.expr) })
+            }
+
+            is Stage.Distinct -> {
+                columns(stage.columns, 0)
+                names(stage.columns.map { it.name ?: derivedName(it.expr) })
+            }
+
+            is Stage.Summarize -> {
+                for ((index, aggregate) in stage.aggregates.withIndex()) aggregate(aggregate, index)
+                columns(stage.by, stage.aggregates.size)
+                names(stage.aggregates.map { derivedName(it) } + stage.by.map { it.name ?: derivedName(it.expr) })
+            }
+
+            is Stage.Sort -> {
+                for ((index, key) in stage.keys.withIndex()) expression(key.expr, index)
+            }
+
+            is Stage.Limit -> {}
+        }
+    }
+
+    private fun columns(
+        columns: List<Named>,
+        firstSlot: Int,
+    ) {
+        for ((index, column) in columns.withIndex()) expression(column.expr, firstSlot + index)
+    }
+
+    /** The names of the columns of one stage, by slot: each is there, and no two are the same. */
+    private fun names(names: List<String?>) {
+        val seen = HashSet<String>()
+        for ((index, name) in names.withIndex()) {
+            if (name == null) {
+                add(
+                    "unnamed_column",
+                    "Unnamed column",
+                    "Its name cannot be made from its expression. Write a name in front of it: total = a + b.",
+                    QueryAnchor.Column(stage, index),
+                )
+            } else if (!seen.add(name)) {
+                add(
+                    "duplicate_column",
+                    "Two columns are named '${printable(name)}'",
+                    "Give one of them another name: total = sum(a).",
+                    QueryAnchor.Column(stage, index),
+                )
+            }
+        }
+    }
+
+    private fun aggregate(
+        aggregate: Aggregate,
+        slot: Int,
+    ) {
+        this.slot = slot
+        path.clear()
+        val depth = 1 + (aggregate.arguments.maxOfOrNull { depthOf(it) } ?: 0)
+        if (depth > limits.nestingDepth) {
+            tooDeep()
+            return
+        }
+        val name = aggregate.function
+        val signature = QueryFunctions.find(name)
+        when {
+            signature == null -> {
+                unknownFunction(name)
+            }
+
+            !signature.aggregate -> {
+                add(
+                    "not_an_aggregate",
+                    "The function '$name' is not an aggregate but is used as one",
+                    "summarize takes aggregates such as count(), sum(x) and max(x). Compute other values in an extend stage.",
+                    node(),
+                )
+            }
+
+            aggregate.arguments.size !in signature.arguments -> {
+                wrongArgumentCount(signature, aggregate.arguments.size)
+            }
+        }
+        for ((index, argument) in aggregate.arguments.withIndex()) {
+            path.add(index)
+            walk(argument)
+            path.removeAt(path.lastIndex)
+        }
+    }
+
+    private fun expression(
+        expr: Expr,
+        slot: Int,
+    ) {
+        this.slot = slot
+        path.clear()
+        if (depthOf(expr) > limits.nestingDepth) {
+            tooDeep()
+            return
+        }
+        walk(expr)
+    }
+
+    private fun walk(expr: Expr) {
+        when (expr) {
+            is Expr.Param -> {
+                if (parameterNames != null && expr.name !in parameterNames) unknownParameter(expr.name, parameterNames)
+            }
+
+            is Expr.Call -> {
+                if (QueryOperators.argumentCounts(expr.name) == null) function(expr.name, expr.arguments.size)
+                for ((index, argument) in expr.arguments.withIndex()) {
+                    path.add(index)
+                    walk(argument)
+                    path.removeAt(path.lastIndex)
+                }
+            }
+
+            else -> {}
+        }
+    }
+
+    private fun function(
+        name: String,
+        argumentCount: Int,
+    ) {
+        val signature = QueryFunctions.find(name)
+        when {
+            signature == null -> unknownFunction(name)
+            signature.aggregate -> add("misplaced_aggregate", "Misplaced aggregate function '$name'", MISPLACED_AGGREGATE_HINT, node())
+            argumentCount !in signature.arguments -> wrongArgumentCount(signature, argumentCount)
+        }
+    }
+
+    private fun unknownFunction(name: String) {
+        val nearest = nearest(name, QueryFunctions.all.map { it.name })
+        add("unknown_function", "Unknown function '${printable(name)}'", nearest?.let { "Did you mean '$it'?" }, node())
+    }
+
+    private fun wrongArgumentCount(
+        signature: FunctionSignature,
+        argumentCount: Int,
+    ) {
+        val counts = signature.arguments
+        val takes =
+            when {
+                counts.last == Int.MAX_VALUE -> "${counts.first} or more arguments"
+                counts.first != counts.last -> "${counts.first} or ${counts.last} arguments"
+                counts.first == 0 -> "no argument"
+                counts.first == 1 -> "1 argument"
+                else -> "${counts.first} arguments"
+            }
+        add(
+            "wrong_argument_count",
+            "Wrong number of arguments for the function '${signature.name}'",
+            "'${signature.name}' takes $takes, not $argumentCount.",
+            node(),
+        )
+    }
+
+    private fun unknownParameter(
+        name: String,
+        given: Set<String>,
+    ) {
+        val nearest = nearest(name, given)
+        add(
+            "unknown_parameter",
+            "No value was given for the parameter ':${printable(name)}', which is used",
+            if (nearest == null) "Give every parameter of the query a value when it runs." else "Did you mean ':${printable(nearest)}'?",
+            node(),
+        )
+    }
+
+    private fun tooDeep() {
+        add(
+            "query_too_deep",
+            "An expression is nested more than ${limits.nestingDepth} levels deep",
+            "Use 'in' with a list for many alternatives, or split a long condition over several where stages. " +
+                "The limit is nestingDepth, at most ${QueryLimits.MAX_NESTING_DEPTH}.",
+            node(),
+        )
+    }
+
+    private fun node(): QueryAnchor = QueryAnchor.Node(stage, slot, path.toList())
+
+    private fun add(
+        code: String,
+        what: String,
+        hint: String?,
+        anchor: QueryAnchor,
+        inStage: Boolean = true,
+    ) {
+        if (findings.size >= MAX_DIAGNOSTICS) return
+        findings.add(Finding(code, what, hint, anchor, if (inStage) stageWord else null, stage + 1))
+    }
+}
+
+/** Checks [query] as a query that did not come from text: a diagnostic names the stage, and has no position. */
+internal fun validateQuery(
+    query: Query,
+    params: QueryParams?,
+    limits: QueryLimits,
+    recordsOnly: Boolean,
+): List<Diagnostic> {
+    val checker = QueryChecker(params?.names, limits)
+    checker.query(query, recordsOnly)
+    return checker.findings.map { Diagnostic(it.code, it.message(position = null), it.hint) }
+}

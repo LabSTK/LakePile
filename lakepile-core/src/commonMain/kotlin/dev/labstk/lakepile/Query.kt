@@ -35,6 +35,26 @@ public class Query(
     public val isRecordPreserving: Boolean
         get() = stages.all { it is Stage.Where || it is Stage.Sort || it is Stage.Limit }
 
+    /**
+     * Checks the query before it runs, and gives what is wrong with it: a function that does not
+     * exist or is given the wrong number of arguments, an aggregate outside `summarize`, two
+     * columns of one stage with the same name, a source that is no collection name, and more.
+     * An empty list means the query can run.
+     *
+     * [params] are the parameters the query will run with. Default `null`: they are not known,
+     * and a parameter that the query uses is not looked for. [limits] bound how deep an
+     * expression is nested and how many stages the query has. Default [QueryLimits.Default].
+     * [recordsOnly] says that the query is to give back records, which only a query of `where`,
+     * `sort` and `limit` stages does. Default `false`.
+     *
+     * Never fails: every fault is a [Diagnostic]. At most 100 come back.
+     */
+    public fun validate(
+        params: QueryParams? = null,
+        limits: QueryLimits = QueryLimits.Default,
+        recordsOnly: Boolean = false,
+    ): List<Diagnostic> = validateQuery(this, params, limits, recordsOnly)
+
     /** Two queries are equal when they have the same source, equal stages and the same time zone. */
     override fun equals(other: Any?): Boolean = other is Query && other.from == from && other.stages == stages && other.timeZone == timeZone
 
