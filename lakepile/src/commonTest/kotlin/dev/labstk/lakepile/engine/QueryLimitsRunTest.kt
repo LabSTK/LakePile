@@ -3,7 +3,6 @@ package dev.labstk.lakepile.engine
 import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.RecordDraft
-import dev.labstk.lakepile.deleteWhere
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.testkit.LakeUnderTest
 import dev.labstk.lakepile.testkit.SteppingTimeSource

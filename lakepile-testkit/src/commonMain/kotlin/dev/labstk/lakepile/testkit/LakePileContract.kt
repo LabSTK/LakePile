@@ -14,9 +14,6 @@ import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.QueryResult
 import dev.labstk.lakepile.RecordDraft
-import dev.labstk.lakepile.deleteWhere
-import dev.labstk.lakepile.explain
-import dev.labstk.lakepile.find
 import dev.labstk.lakepile.pileListOf
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.query

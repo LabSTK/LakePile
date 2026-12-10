@@ -7,7 +7,6 @@ import dev.labstk.lakepile.PileLimits
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.RecordDraft
-import dev.labstk.lakepile.deleteWhere
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.queryParamsOf
 import kotlinx.coroutines.test.TestResult

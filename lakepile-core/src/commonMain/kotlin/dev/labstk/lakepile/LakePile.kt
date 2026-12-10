@@ -34,8 +34,9 @@ public interface LakePile : AutoCloseable {
      *
      * `lake.query("from workouts | where activity == :activity | limit 5", "activity" to "run")`
      *
-     * [params] are the values of the parameters the text uses (`:activity`); a value is handed
-     * over next to the text and is never made part of it. Default: none.
+     * [params] are the values of the parameters the text uses (`:activity`), each a name and
+     * anything [PileValue.of] accepts. A value is handed over next to the text and is never made
+     * part of it.
      *
      * A text that is not a query, a query that uses a parameter that was not given, and one that
      * names no collection fail with `invalid_query` before a record is read; the failure carries
@@ -47,7 +48,13 @@ public interface LakePile : AutoCloseable {
      */
     public suspend fun query(
         damql: String,
-        params: QueryParams = QueryParams.Empty,
+        vararg params: Pair<String, Any?>,
+    ): QueryResult = query(damql, queryParamsOf(*params))
+
+    /** Runs a query that is written as DamQL text, with the values of its parameters as [QueryParams]. */
+    public suspend fun query(
+        damql: String,
+        params: QueryParams,
     ): QueryResult
 
     /** Runs a query that was built in Kotlin (`query("workouts") { … }`), as [query] runs text. */
@@ -63,7 +70,13 @@ public interface LakePile : AutoCloseable {
      */
     public suspend fun explain(
         damql: String,
-        params: QueryParams = QueryParams.Empty,
+        vararg params: Pair<String, Any?>,
+    ): QueryExplanation = explain(damql, queryParamsOf(*params))
+
+    /** Explains a query that is written as DamQL text, with the values of its parameters as [QueryParams]. */
+    public suspend fun explain(
+        damql: String,
+        params: QueryParams,
     ): QueryExplanation
 
     /** Explains a query that was built in Kotlin, as [explain] explains text. */
@@ -157,11 +170,30 @@ public interface PileCollection {
         params: QueryParams = QueryParams.Empty,
     ): List<PileRecord>
 
-    /** The records that a query written as DamQL text gives: `find("where activity == :activity", "activity" to "run")`. */
+    /**
+     * The records that a query written as DamQL text gives, with the values of its parameters as
+     * pairs: `workouts.find("where activity == :activity | limit 20", "activity" to "run")`.
+     */
     public suspend fun find(
         damql: String,
-        params: QueryParams = QueryParams.Empty,
+        vararg params: Pair<String, Any?>,
+    ): List<PileRecord> = find(damql, queryParamsOf(*params))
+
+    /** The records that a query written as DamQL text gives, with the values of its parameters as [QueryParams]. */
+    public suspend fun find(
+        damql: String,
+        params: QueryParams,
     ): List<PileRecord>
+
+    /**
+     * The records that a query built here gives:
+     *
+     * `workouts.find { where { field("activity") eq "run" }; sortByDesc(createdAt); limit(20) }`
+     *
+     * The block takes what `query("…") { }` takes, without the name of the collection: it is the
+     * one the call is made on.
+     */
+    public suspend fun find(block: QueryBuilder.() -> Unit): List<PileRecord> = find(QueryBuilder(null).apply(block).build())
 
     /**
      * Deletes the records for which [condition] is true, and returns how many were deleted.
@@ -178,11 +210,26 @@ public interface PileCollection {
         params: QueryParams = QueryParams.Empty,
     ): Long
 
-    /** Deletes by a condition written as DamQL text: `deleteWhere("activity == :activity", "activity" to "test")`. */
+    /**
+     * Deletes by a condition written as DamQL text, with the values of its parameters as pairs:
+     * `workouts.deleteWhere("activity == :activity", "activity" to "test")`.
+     */
     public suspend fun deleteWhere(
         condition: String,
-        params: QueryParams = QueryParams.Empty,
+        vararg params: Pair<String, Any?>,
+    ): Long = deleteWhere(condition, queryParamsOf(*params))
+
+    /** Deletes by a condition written as DamQL text, with the values of its parameters as [QueryParams]. */
+    public suspend fun deleteWhere(
+        condition: String,
+        params: QueryParams,
     ): Long
+
+    /**
+     * Deletes by a condition built here: `workouts.deleteWhere { field("activity") eq "test" }`.
+     * The block takes what `where { }` takes.
+     */
+    public suspend fun deleteWhere(condition: ExprScope.() -> Expr): Long = deleteWhere(ExprScope().condition())
 
     /**
      * What the records of this collection hold: every field at the top of their content and one

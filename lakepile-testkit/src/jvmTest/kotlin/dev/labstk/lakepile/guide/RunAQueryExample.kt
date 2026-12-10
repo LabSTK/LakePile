@@ -7,9 +7,6 @@ import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.PileRecord
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.QueryLimits
-import dev.labstk.lakepile.deleteWhere
-import dev.labstk.lakepile.explain
-import dev.labstk.lakepile.find
 import dev.labstk.lakepile.inMemory
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.query

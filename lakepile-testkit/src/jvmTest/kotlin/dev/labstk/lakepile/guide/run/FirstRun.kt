@@ -2,10 +2,8 @@ package dev.labstk.lakepile.guide.run
 
 // snippet:start first-run
 import dev.labstk.lakepile.LakePile
-import dev.labstk.lakepile.find
 import dev.labstk.lakepile.inMemory
 import dev.labstk.lakepile.pileObject
-import dev.labstk.lakepile.query
 
 suspend fun main() {
     val lake = LakePile.inMemory()

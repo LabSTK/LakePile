@@ -10,7 +10,6 @@ import dev.labstk.lakepile.ExplainStep.Kind.Top
 import dev.labstk.lakepile.ExplainStep.Kind.Where
 import dev.labstk.lakepile.QueryExplanation
 import dev.labstk.lakepile.RecordDraft
-import dev.labstk.lakepile.explain
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.query
 import kotlinx.coroutines.test.TestResult
