@@ -1,0 +1,108 @@
+{
+  "about": "Twelve records whose field 'v' holds one value of every kind, a null, and nothing at all. 'name' says which. For the cases that pin what a query means when its data has no schema.",
+  "collection": "things",
+  "records": [
+    {
+      "id": "k01",
+      "createdAt": "2025-06-01T00:00:00.000Z",
+      "data": {
+        "v": null,
+        "name": "null"
+      }
+    },
+    {
+      "id": "k02",
+      "createdAt": "2025-06-01T00:00:01.000Z",
+      "data": {
+        "v": true,
+        "name": "true"
+      }
+    },
+    {
+      "id": "k03",
+      "createdAt": "2025-06-01T00:00:02.000Z",
+      "data": {
+        "v": false,
+        "name": "false"
+      }
+    },
+    {
+      "id": "k04",
+      "createdAt": "2025-06-01T00:00:03.000Z",
+      "data": {
+        "v": 2,
+        "name": "two"
+      }
+    },
+    {
+      "id": "k05",
+      "createdAt": "2025-06-01T00:00:04.000Z",
+      "data": {
+        "v": 2.0,
+        "name": "two point zero"
+      }
+    },
+    {
+      "id": "k06",
+      "createdAt": "2025-06-01T00:00:05.000Z",
+      "data": {
+        "v": -1.5,
+        "name": "minus one and a half"
+      }
+    },
+    {
+      "id": "k07",
+      "createdAt": "2025-06-01T00:00:06.000Z",
+      "data": {
+        "v": {
+          "@time": "2025-03-01T12:00:00.000Z"
+        },
+        "name": "a time"
+      }
+    },
+    {
+      "id": "k08",
+      "createdAt": "2025-06-01T00:00:07.000Z",
+      "data": {
+        "v": "b",
+        "name": "text b"
+      }
+    },
+    {
+      "id": "k09",
+      "createdAt": "2025-06-01T00:00:08.000Z",
+      "data": {
+        "v": "B",
+        "name": "text B"
+      }
+    },
+    {
+      "id": "k10",
+      "createdAt": "2025-06-01T00:00:09.000Z",
+      "data": {
+        "v": [
+          1,
+          "a"
+        ],
+        "name": "a list"
+      }
+    },
+    {
+      "id": "k11",
+      "createdAt": "2025-06-01T00:00:10.000Z",
+      "data": {
+        "v": {
+          "x": 1
+        },
+        "name": "an object"
+      }
+    },
+    {
+      "id": "k12",
+      "createdAt": "2025-06-01T00:00:11.000Z",
+      "data": {
+        "name": "missing"
+      }
+    }
+  ]
+}

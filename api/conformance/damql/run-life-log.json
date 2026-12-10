@@ -1,0 +1,565 @@
+{
+  "about": "Queries run on the three hundred records of data/life-log-small.json, with the rows they give and, where a case says so, how many records the lake read and which steps it took: what a lake does to answer sooner, and that it changes no row.",
+  "cases": [
+    {
+      "name": "the-five-records-that-arrived-last-are-read-and-no-other",
+      "data": "life-log-small",
+      "damql": "from events | sort _ingestedAt desc | limit 5 | project _id",
+      "rows": [
+        {
+          "_id": "e300"
+        },
+        {
+          "_id": "e299"
+        },
+        {
+          "_id": "e298"
+        },
+        {
+          "_id": "e297"
+        },
+        {
+          "_id": "e296"
+        }
+      ],
+      "rowsScannedAtMost": 5,
+      "steps": [
+        "read",
+        "limit",
+        "project"
+      ]
+    },
+    {
+      "name": "the-five-records-that-arrived-first",
+      "data": "life-log-small",
+      "damql": "from events | sort _ingestedAt | limit 5 | project _id",
+      "rows": [
+        {
+          "_id": "e001"
+        },
+        {
+          "_id": "e002"
+        },
+        {
+          "_id": "e003"
+        },
+        {
+          "_id": "e004"
+        },
+        {
+          "_id": "e005"
+        }
+      ],
+      "rowsScannedAtMost": 5,
+      "steps": [
+        "read",
+        "limit",
+        "project"
+      ]
+    },
+    {
+      "name": "the-five-records-made-last-are-a-top-five-over-all-of-them",
+      "data": "life-log-small",
+      "damql": "from events | sort _createdAt desc | limit 5 | project _id",
+      "rows": [
+        {
+          "_id": "e300"
+        },
+        {
+          "_id": "e299"
+        },
+        {
+          "_id": "e298"
+        },
+        {
+          "_id": "e297"
+        },
+        {
+          "_id": "e296"
+        }
+      ],
+      "steps": [
+        "read",
+        "top",
+        "project"
+      ]
+    },
+    {
+      "name": "the-three-longest-runs",
+      "data": "life-log-small",
+      "damql": "from events | where type == \"workout\" and activity == \"run\" | sort distanceKilometers desc | limit 3 | project _id, distanceKilometers",
+      "rows": [
+        {
+          "_id": "e109",
+          "distanceKilometers": 41.8
+        },
+        {
+          "_id": "e150",
+          "distanceKilometers": 41.0
+        },
+        {
+          "_id": "e065",
+          "distanceKilometers": 40.8
+        }
+      ],
+      "steps": [
+        "read",
+        "where",
+        "top",
+        "project"
+      ]
+    },
+    {
+      "name": "records-by-their-ids-are-read-and-no-other",
+      "data": "life-log-small",
+      "damql": "from events | where _id in [\"e299\", \"e007\", \"e150\", \"nobody\"] | project _id, type",
+      "rows": [
+        {
+          "_id": "e007",
+          "type": "meal"
+        },
+        {
+          "_id": "e150",
+          "type": "workout"
+        },
+        {
+          "_id": "e299",
+          "type": "workout"
+        }
+      ],
+      "rowsScannedAtMost": 3
+    },
+    {
+      "name": "a-week-by-the-time-of-creation-is-read-and-no-other",
+      "data": "life-log-small",
+      "damql": "from events | where _createdAt >= @2025-11-01T00:00:00Z and _createdAt < @2025-11-08T00:00:00Z | project _id",
+      "rows": [
+        {
+          "_id": "e209"
+        },
+        {
+          "_id": "e210"
+        },
+        {
+          "_id": "e211"
+        },
+        {
+          "_id": "e212"
+        },
+        {
+          "_id": "e213"
+        },
+        {
+          "_id": "e214"
+        },
+        {
+          "_id": "e215"
+        },
+        {
+          "_id": "e216"
+        },
+        {
+          "_id": "e217"
+        },
+        {
+          "_id": "e218"
+        },
+        {
+          "_id": "e219"
+        },
+        {
+          "_id": "e220"
+        },
+        {
+          "_id": "e221"
+        },
+        {
+          "_id": "e222"
+        },
+        {
+          "_id": "e223"
+        },
+        {
+          "_id": "e224"
+        },
+        {
+          "_id": "e225"
+        },
+        {
+          "_id": "e226"
+        },
+        {
+          "_id": "e227"
+        },
+        {
+          "_id": "e228"
+        },
+        {
+          "_id": "e229"
+        },
+        {
+          "_id": "e230"
+        },
+        {
+          "_id": "e231"
+        },
+        {
+          "_id": "e232"
+        },
+        {
+          "_id": "e233"
+        }
+      ],
+      "rowsScannedAtMost": 25
+    },
+    {
+      "name": "three-days-by-a-time-of-the-content",
+      "data": "life-log-small",
+      "damql": "from events | where happenedAt >= :from and happenedAt < :to | sort happenedAt | project _id, happenedAt",
+      "params": {
+        "from": {
+          "@time": "2025-10-01T00:00:00.000Z"
+        },
+        "to": {
+          "@time": "2025-10-04T00:00:00.000Z"
+        }
+      },
+      "rows": [
+        {
+          "_id": "e103",
+          "happenedAt": {
+            "@time": "2025-10-01T02:56:00.000Z"
+          }
+        },
+        {
+          "_id": "e104",
+          "happenedAt": {
+            "@time": "2025-10-01T06:35:00.000Z"
+          }
+        },
+        {
+          "_id": "e248",
+          "happenedAt": {
+            "@time": "2025-10-01T06:53:00.000Z"
+          }
+        },
+        {
+          "_id": "e105",
+          "happenedAt": {
+            "@time": "2025-10-01T14:21:00.000Z"
+          }
+        },
+        {
+          "_id": "e106",
+          "happenedAt": {
+            "@time": "2025-10-01T22:23:00.000Z"
+          }
+        },
+        {
+          "_id": "e107",
+          "happenedAt": {
+            "@time": "2025-10-02T03:30:00.000Z"
+          }
+        },
+        {
+          "_id": "e108",
+          "happenedAt": {
+            "@time": "2025-10-02T12:32:00.000Z"
+          }
+        },
+        {
+          "_id": "e109",
+          "happenedAt": {
+            "@time": "2025-10-02T19:03:00.000Z"
+          }
+        },
+        {
+          "_id": "e110",
+          "happenedAt": {
+            "@time": "2025-10-03T02:49:00.000Z"
+          }
+        },
+        {
+          "_id": "e111",
+          "happenedAt": {
+            "@time": "2025-10-03T09:47:00.000Z"
+          }
+        },
+        {
+          "_id": "e113",
+          "happenedAt": {
+            "@time": "2025-10-03T22:37:00.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a-time-handed-over-as-a-text-finds-nothing-and-says-why",
+      "data": "life-log-small",
+      "damql": "from events | where happenedAt >= :since | project _id",
+      "params": {
+        "since": "2025-11-01T00:00:00Z"
+      },
+      "rows": [],
+      "warnings": [
+        {
+          "code": "kind_mismatch",
+          "message": "The comparison happenedAt >= :since was true for no row: in 300 rows it compared a time with a text in the where stage, at line 1, column 32.",
+          "hint": "A time and a text are never in order. Give the value as a time, or turn the text into one: time(…)."
+        }
+      ]
+    },
+    {
+      "name": "the-same-time-as-a-text-turned-into-a-time",
+      "data": "life-log-small",
+      "damql": "from events | where happenedAt >= time(:since) | sort happenedAt desc | limit 1 | project _id",
+      "params": {
+        "since": "2025-11-01T00:00:00Z"
+      },
+      "rows": [
+        {
+          "_id": "e300"
+        }
+      ]
+    },
+    {
+      "name": "a-field-of-two-kinds-sorts-its-texts-after-its-numbers",
+      "data": "life-log-small",
+      "damql": "from events | where exists(mood) | sort mood desc | limit 4 | project _id, mood",
+      "rows": [
+        {
+          "_id": "e009",
+          "mood": "tired"
+        },
+        {
+          "_id": "e070",
+          "mood": "tired"
+        },
+        {
+          "_id": "e098",
+          "mood": "tired"
+        },
+        {
+          "_id": "e100",
+          "mood": "tired"
+        }
+      ]
+    },
+    {
+      "name": "a-field-of-two-kinds-sorts-its-numbers-first",
+      "data": "life-log-small",
+      "damql": "from events | where exists(mood) | sort mood | limit 4 | project _id, mood",
+      "rows": [
+        {
+          "_id": "e008",
+          "mood": 1
+        },
+        {
+          "_id": "e010",
+          "mood": 1
+        },
+        {
+          "_id": "e036",
+          "mood": 1
+        },
+        {
+          "_id": "e041",
+          "mood": 1
+        }
+      ]
+    },
+    {
+      "name": "the-types-in-the-order-they-first-arrive",
+      "data": "life-log-small",
+      "damql": "from events | distinct type",
+      "rows": [
+        {
+          "type": "sleep"
+        },
+        {
+          "type": "workout"
+        },
+        {
+          "type": "fuel"
+        },
+        {
+          "type": "meal"
+        },
+        {
+          "type": "note"
+        }
+      ]
+    },
+    {
+      "name": "a-limit-moves-in-front-of-what-keeps-every-row",
+      "data": "life-log-small",
+      "damql": "from events | extend hours = durationMinutes / 60 | project _id, hours | limit 2 offset 1",
+      "rows": [
+        {
+          "_id": "e002",
+          "hours": null
+        },
+        {
+          "_id": "e003",
+          "hours": 1.2
+        }
+      ],
+      "rowsScannedAtMost": 3,
+      "steps": [
+        "read",
+        "limit",
+        "extend",
+        "project"
+      ]
+    },
+    {
+      "name": "a-limit-stops-the-reading-when-it-has-its-rows",
+      "data": "life-log-small",
+      "damql": "from events | where type == \"fuel\" | limit 2 | project _id",
+      "rows": [
+        {
+          "_id": "e004"
+        },
+        {
+          "_id": "e014"
+        }
+      ],
+      "rowsScannedAtMost": 14,
+      "steps": [
+        "read",
+        "where",
+        "limit",
+        "project"
+      ]
+    },
+    {
+      "name": "what-is-the-same-for-every-row-is-worked-out-once",
+      "data": "life-log-small",
+      "damql": "from events | where durationMinutes > 30 + 30 and 1 == 1 | sort durationMinutes desc, _id | limit 3 | project _id, durationMinutes",
+      "rows": [
+        {
+          "_id": "e212",
+          "durationMinutes": 179
+        },
+        {
+          "_id": "e299",
+          "durationMinutes": 177
+        },
+        {
+          "_id": "e279",
+          "durationMinutes": 175
+        }
+      ]
+    },
+    {
+      "name": "a-path-into-an-object-inside-an-object",
+      "data": "life-log-small",
+      "damql": "from events | where station.location.lat > 53 | limit 3 | project _id, city = station.city, lat = station.location.lat",
+      "rows": [
+        {
+          "_id": "e035",
+          "city": "Poznan",
+          "lat": 54.289
+        },
+        {
+          "_id": "e067",
+          "city": "Krakow",
+          "lat": 54.28
+        },
+        {
+          "_id": "e070",
+          "city": "Krakow",
+          "lat": 53.519
+        }
+      ]
+    },
+    {
+      "name": "a-value-in-a-list",
+      "data": "life-log-small",
+      "damql": "from events | where has(tags, \"morning\") | limit 3 | project _id, tags",
+      "rows": [
+        {
+          "_id": "e006",
+          "tags": [
+            "morning",
+            "idea"
+          ]
+        },
+        {
+          "_id": "e042",
+          "tags": [
+            "morning"
+          ]
+        },
+        {
+          "_id": "e044",
+          "tags": [
+            "todo",
+            "morning"
+          ]
+        }
+      ]
+    },
+    {
+      "name": "a-field-that-is-missing-equals-null",
+      "data": "life-log-small",
+      "damql": "from events | where type == \"sleep\" and quality == null | limit 4 | project _id, hours",
+      "rows": [
+        {
+          "_id": "e002",
+          "hours": 5.2
+        },
+        {
+          "_id": "e076",
+          "hours": 6.7
+        },
+        {
+          "_id": "e113",
+          "hours": 9.1
+        },
+        {
+          "_id": "e153",
+          "hours": 7.6
+        }
+      ]
+    },
+    {
+      "name": "a-number-compared-where-some-records-hold-a-text",
+      "data": "life-log-small",
+      "damql": "from events | where type == \"meal\" and calories > 1000 | limit 3 | project _id, calories",
+      "rows": [
+        {
+          "_id": "e005",
+          "calories": 1058
+        },
+        {
+          "_id": "e007",
+          "calories": 1161
+        },
+        {
+          "_id": "e051",
+          "calories": 1051
+        }
+      ]
+    },
+    {
+      "name": "what-was-logged-longest-after-it-happened",
+      "data": "life-log-small",
+      "damql": "from events | extend late = _createdAt - happenedAt | sort late desc | limit 3 | project _id, days = floor(late / 1d)",
+      "rows": [
+        {
+          "_id": "e231",
+          "days": 58
+        },
+        {
+          "_id": "e061",
+          "days": 57
+        },
+        {
+          "_id": "e129",
+          "days": 52
+        }
+      ]
+    }
+  ]
+}

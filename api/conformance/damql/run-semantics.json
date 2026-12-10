@@ -1,0 +1,1306 @@
+{
+  "about": "Queries run on the twelve records of data/kinds.json, each with the rows it gives: what a query means when its data has no schema. One case at least for each rule of the specification (docs/spec/damql.md §8) that this version runs.",
+  "cases": [
+    {
+      "name": "a-condition-is-true-only-for-the-bool-true",
+      "data": "kinds",
+      "damql": "from things | where v | project name",
+      "rows": [
+        {
+          "name": "true"
+        }
+      ]
+    },
+    {
+      "name": "not-is-true-for-everything-that-is-not-true",
+      "data": "kinds",
+      "damql": "from things | where not v | project name",
+      "rows": [
+        {
+          "name": "null"
+        },
+        {
+          "name": "false"
+        },
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "a time"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        },
+        {
+          "name": "a list"
+        },
+        {
+          "name": "an object"
+        },
+        {
+          "name": "missing"
+        }
+      ]
+    },
+    {
+      "name": "or-takes-each-side-as-true-or-not",
+      "data": "kinds",
+      "damql": "from things | where v or name == \"missing\" | project name",
+      "rows": [
+        {
+          "name": "true"
+        },
+        {
+          "name": "missing"
+        }
+      ]
+    },
+    {
+      "name": "and-is-false-when-a-side-is-no-bool",
+      "data": "kinds",
+      "damql": "from things | where v and name == \"two\" | project name",
+      "rows": []
+    },
+    {
+      "name": "equal-to-null-is-true-for-null-and-for-missing",
+      "data": "kinds",
+      "damql": "from things | where v == null | project name",
+      "rows": [
+        {
+          "name": "null"
+        },
+        {
+          "name": "missing"
+        }
+      ]
+    },
+    {
+      "name": "not-equal-to-null-is-false-for-both",
+      "data": "kinds",
+      "damql": "from things | where v != null | project name",
+      "rows": [
+        {
+          "name": "true"
+        },
+        {
+          "name": "false"
+        },
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "a time"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        },
+        {
+          "name": "a list"
+        },
+        {
+          "name": "an object"
+        }
+      ]
+    },
+    {
+      "name": "exists-is-true-for-a-field-that-holds-null",
+      "data": "kinds",
+      "damql": "from things | where exists(v) | project name",
+      "rows": [
+        {
+          "name": "null"
+        },
+        {
+          "name": "true"
+        },
+        {
+          "name": "false"
+        },
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "a time"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        },
+        {
+          "name": "a list"
+        },
+        {
+          "name": "an object"
+        }
+      ]
+    },
+    {
+      "name": "not-exists-finds-the-missing-field",
+      "data": "kinds",
+      "damql": "from things | where not exists(v) | project name",
+      "rows": [
+        {
+          "name": "missing"
+        }
+      ]
+    },
+    {
+      "name": "typeof-tells-missing-from-null",
+      "data": "kinds",
+      "damql": "from things | where typeOf(v) == \"missing\" or typeOf(v) == \"null\" | project name, kind = typeOf(v)",
+      "rows": [
+        {
+          "name": "null",
+          "kind": "null"
+        },
+        {
+          "name": "missing",
+          "kind": "missing"
+        }
+      ]
+    },
+    {
+      "name": "a-column-that-is-missing-is-left-out-and-null-stays",
+      "data": "kinds",
+      "damql": "from things | where v == null | project name, v",
+      "rows": [
+        {
+          "name": "null",
+          "v": null
+        },
+        {
+          "name": "missing"
+        }
+      ]
+    },
+    {
+      "name": "greater-than-a-number-takes-numbers-only",
+      "data": "kinds",
+      "damql": "from things | where v > 1 | project name",
+      "rows": [
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        }
+      ]
+    },
+    {
+      "name": "less-than-a-number-takes-numbers-only",
+      "data": "kinds",
+      "damql": "from things | where v < 2 | project name",
+      "rows": [
+        {
+          "name": "minus one and a half"
+        }
+      ]
+    },
+    {
+      "name": "an-int-and-a-float-are-compared-by-their-value",
+      "data": "kinds",
+      "damql": "from things | where v >= 2.0 and v <= 2 | project name",
+      "rows": [
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        }
+      ]
+    },
+    {
+      "name": "texts-are-ordered-by-code-point",
+      "data": "kinds",
+      "damql": "from things | where v >= \"B\" | project name",
+      "rows": [
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        }
+      ]
+    },
+    {
+      "name": "a-capital-letter-comes-before-a-small-one",
+      "data": "kinds",
+      "damql": "from things | where v < \"b\" | project name",
+      "rows": [
+        {
+          "name": "text B"
+        }
+      ]
+    },
+    {
+      "name": "times-are-ordered-among-themselves",
+      "data": "kinds",
+      "damql": "from things | where v > @2025-01-01T00:00:00Z | project name",
+      "rows": [
+        {
+          "name": "a time"
+        }
+      ]
+    },
+    {
+      "name": "a-field-compared-with-itself-is-true-only-where-there-is-an-order",
+      "data": "kinds",
+      "damql": "from things | where v <= v | project name",
+      "rows": [
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "a time"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        }
+      ]
+    },
+    {
+      "name": "bools-have-no-order-and-the-result-says-so",
+      "data": "kinds",
+      "damql": "from things | where v > false | project name",
+      "rows": [],
+      "warnings": [
+        {
+          "code": "kind_mismatch"
+        }
+      ]
+    },
+    {
+      "name": "a-time-compared-with-a-text-is-false-and-warned-of",
+      "data": "kinds",
+      "damql": "from things | where name == \"a time\" and v >= \"2025-01-01\" | project name",
+      "rows": [],
+      "warnings": [
+        {
+          "code": "kind_mismatch",
+          "hint": "A time and a text are never in order. Give the value as a time, or turn the text into one: time(…)."
+        }
+      ]
+    },
+    {
+      "name": "equal-to-a-number-finds-the-int-and-the-float",
+      "data": "kinds",
+      "damql": "from things | where v == 2 | project name",
+      "rows": [
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        }
+      ]
+    },
+    {
+      "name": "a-number-never-equals-a-text",
+      "data": "kinds",
+      "damql": "from things | where v == \"2\" | project name",
+      "rows": [],
+      "warnings": [
+        {
+          "code": "kind_mismatch"
+        }
+      ]
+    },
+    {
+      "name": "equal-to-true",
+      "data": "kinds",
+      "damql": "from things | where v == true | project name",
+      "rows": [
+        {
+          "name": "true"
+        }
+      ]
+    },
+    {
+      "name": "lists-are-equal-item-by-item-and-numbers-in-them-by-value",
+      "data": "kinds",
+      "damql": "from things | where v == [1.0, \"a\"] | project name",
+      "rows": [
+        {
+          "name": "a list"
+        }
+      ]
+    },
+    {
+      "name": "objects-are-equal-field-by-field",
+      "data": "kinds",
+      "damql": "from things | where v == :o | project name",
+      "params": {
+        "o": {
+          "x": 1.0
+        }
+      },
+      "rows": [
+        {
+          "name": "an object"
+        }
+      ]
+    },
+    {
+      "name": "not-equal-is-true-across-kinds",
+      "data": "kinds",
+      "damql": "from things | where v != 2 | project name",
+      "rows": [
+        {
+          "name": "null"
+        },
+        {
+          "name": "true"
+        },
+        {
+          "name": "false"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "a time"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        },
+        {
+          "name": "a list"
+        },
+        {
+          "name": "an object"
+        },
+        {
+          "name": "missing"
+        }
+      ]
+    },
+    {
+      "name": "equal-without-case-takes-texts",
+      "data": "kinds",
+      "damql": "from things | where v =~ \"B\" | project name",
+      "rows": [
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        }
+      ]
+    },
+    {
+      "name": "in-finds-an-equal-value-and-missing-counts-as-null",
+      "data": "kinds",
+      "damql": "from things | where v in [2, \"b\", null] | project name",
+      "rows": [
+        {
+          "name": "null"
+        },
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "missing"
+        }
+      ]
+    },
+    {
+      "name": "sort-goes-through-the-kinds-in-the-order-of-the-data-model",
+      "data": "kinds",
+      "damql": "from things | sort v | project name",
+      "rows": [
+        {
+          "name": "missing"
+        },
+        {
+          "name": "null"
+        },
+        {
+          "name": "false"
+        },
+        {
+          "name": "true"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "a time"
+        },
+        {
+          "name": "text B"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "a list"
+        },
+        {
+          "name": "an object"
+        }
+      ]
+    },
+    {
+      "name": "sort-desc-puts-null-and-missing-last-and-keeps-equal-rows-as-they-came",
+      "data": "kinds",
+      "damql": "from things | sort v desc | project name",
+      "rows": [
+        {
+          "name": "an object"
+        },
+        {
+          "name": "a list"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        },
+        {
+          "name": "a time"
+        },
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "true"
+        },
+        {
+          "name": "false"
+        },
+        {
+          "name": "null"
+        },
+        {
+          "name": "missing"
+        }
+      ]
+    },
+    {
+      "name": "sort-nulls-last",
+      "data": "kinds",
+      "damql": "from things | sort v nulls last | project name",
+      "rows": [
+        {
+          "name": "false"
+        },
+        {
+          "name": "true"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "a time"
+        },
+        {
+          "name": "text B"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "a list"
+        },
+        {
+          "name": "an object"
+        },
+        {
+          "name": "missing"
+        },
+        {
+          "name": "null"
+        }
+      ]
+    },
+    {
+      "name": "sort-desc-nulls-first",
+      "data": "kinds",
+      "damql": "from things | sort v desc nulls first | project name",
+      "rows": [
+        {
+          "name": "null"
+        },
+        {
+          "name": "missing"
+        },
+        {
+          "name": "an object"
+        },
+        {
+          "name": "a list"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        },
+        {
+          "name": "a time"
+        },
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "true"
+        },
+        {
+          "name": "false"
+        }
+      ]
+    },
+    {
+      "name": "rows-that-a-sort-finds-equal-stay-in-the-order-of-arrival",
+      "data": "kinds",
+      "damql": "from things | sort typeOf(v) | project name",
+      "rows": [
+        {
+          "name": "true"
+        },
+        {
+          "name": "false"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "two"
+        },
+        {
+          "name": "a list"
+        },
+        {
+          "name": "missing"
+        },
+        {
+          "name": "null"
+        },
+        {
+          "name": "an object"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        },
+        {
+          "name": "a time"
+        }
+      ]
+    },
+    {
+      "name": "a-second-key-orders-what-the-first-finds-equal",
+      "data": "kinds",
+      "damql": "from things | sort typeOf(v), name desc | limit 5 | project name",
+      "rows": [
+        {
+          "name": "true"
+        },
+        {
+          "name": "false"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "two"
+        }
+      ]
+    },
+    {
+      "name": "distinct-gives-each-kind-where-it-was-first-met",
+      "data": "kinds",
+      "damql": "from things | distinct kind = typeOf(v)",
+      "rows": [
+        {
+          "kind": "null"
+        },
+        {
+          "kind": "bool"
+        },
+        {
+          "kind": "int"
+        },
+        {
+          "kind": "float"
+        },
+        {
+          "kind": "time"
+        },
+        {
+          "kind": "text"
+        },
+        {
+          "kind": "list"
+        },
+        {
+          "kind": "object"
+        },
+        {
+          "kind": "missing"
+        }
+      ]
+    },
+    {
+      "name": "distinct-takes-equal-numbers-as-one-and-missing-as-null",
+      "data": "kinds",
+      "damql": "from things | distinct v",
+      "rows": [
+        {
+          "v": null
+        },
+        {
+          "v": true
+        },
+        {
+          "v": false
+        },
+        {
+          "v": 2
+        },
+        {
+          "v": -1.5
+        },
+        {
+          "v": {
+            "@time": "2025-03-01T12:00:00.000Z"
+          }
+        },
+        {
+          "v": "b"
+        },
+        {
+          "v": "B"
+        },
+        {
+          "v": [
+            1,
+            "a"
+          ]
+        },
+        {
+          "v": {
+            "x": 1
+          }
+        }
+      ]
+    },
+    {
+      "name": "arithmetic-takes-numbers-and-keeps-an-int-an-int",
+      "data": "kinds",
+      "damql": "from things | where v + 1 > 0 | project name, plus = v + 1",
+      "rows": [
+        {
+          "name": "two",
+          "plus": 3
+        },
+        {
+          "name": "two point zero",
+          "plus": 3.0
+        }
+      ]
+    },
+    {
+      "name": "a-division-gives-a-float",
+      "data": "kinds",
+      "damql": "from things | project name, half = v / 2 | where half != null",
+      "rows": [
+        {
+          "name": "two",
+          "half": 1.0
+        },
+        {
+          "name": "two point zero",
+          "half": 1.0
+        },
+        {
+          "name": "minus one and a half",
+          "half": -0.75
+        }
+      ]
+    },
+    {
+      "name": "a-division-by-zero-gives-null",
+      "data": "kinds",
+      "damql": "from things | where v / 0 == null and v % 0 == null | limit 3 | project name",
+      "rows": [
+        {
+          "name": "null"
+        },
+        {
+          "name": "true"
+        },
+        {
+          "name": "false"
+        }
+      ]
+    },
+    {
+      "name": "a-whole-number-that-overflows-gives-null",
+      "data": "kinds",
+      "damql": "from things | where name == \"two\" | project name, big = v * 9223372036854775807",
+      "rows": [
+        {
+          "name": "two",
+          "big": null
+        }
+      ]
+    },
+    {
+      "name": "the-remainder-has-the-sign-of-the-dividend",
+      "data": "kinds",
+      "damql": "from things | where name == \"minus one and a half\" | project left = v % 1, whole = -7 % 3",
+      "rows": [
+        {
+          "left": -0.5,
+          "whole": -1
+        }
+      ]
+    },
+    {
+      "name": "a-time-is-moved-by-a-duration",
+      "data": "kinds",
+      "damql": "from things | project name, later = v + 1d | where typeOf(later) == \"time\"",
+      "rows": [
+        {
+          "name": "a time",
+          "later": {
+            "@time": "2025-03-02T12:00:00.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "name": "two-times-are-subtracted-to-milliseconds",
+      "data": "kinds",
+      "damql": "from things | project name, hours = (v - @2025-03-01T00:00:00Z) / 1h | where hours != null",
+      "rows": [
+        {
+          "name": "a time",
+          "hours": 12.0
+        }
+      ]
+    },
+    {
+      "name": "now-is-later-than-what-is-stored",
+      "data": "kinds",
+      "damql": "from things | where now() - v > 0 | project name",
+      "rows": [
+        {
+          "name": "a time"
+        }
+      ]
+    },
+    {
+      "name": "a-duration-with-a-fixed-unit-is-its-milliseconds",
+      "data": "kinds",
+      "damql": "from things | limit 1 | project seconds = 90s, week = 1w",
+      "rows": [
+        {
+          "seconds": 90000,
+          "week": 604800000
+        }
+      ]
+    },
+    {
+      "name": "len-counts-characters-and-items",
+      "data": "kinds",
+      "damql": "from things | project name, n = len(v) | where n != null",
+      "rows": [
+        {
+          "name": "text b",
+          "n": 1
+        },
+        {
+          "name": "text B",
+          "n": 1
+        },
+        {
+          "name": "a list",
+          "n": 2
+        }
+      ]
+    },
+    {
+      "name": "has-looks-into-a-list",
+      "data": "kinds",
+      "damql": "from things | where has(v, \"a\") or has(v, 1.0) | project name",
+      "rows": [
+        {
+          "name": "a list"
+        }
+      ]
+    },
+    {
+      "name": "a-path-leads-into-a-list-and-an-object",
+      "data": "kinds",
+      "damql": "from things | project name, first = v[0], x = v.x | where exists(first) or exists(x)",
+      "rows": [
+        {
+          "name": "a list",
+          "first": 1
+        },
+        {
+          "name": "an object",
+          "x": 1
+        }
+      ]
+    },
+    {
+      "name": "lower-and-upper-take-texts",
+      "data": "kinds",
+      "damql": "from things | where lower(v) == \"b\" | project name, up = upper(v)",
+      "rows": [
+        {
+          "name": "text b",
+          "up": "B"
+        },
+        {
+          "name": "text B",
+          "up": "B"
+        }
+      ]
+    },
+    {
+      "name": "like-fits-the-whole-text",
+      "data": "kinds",
+      "damql": "from things | where v like \"?\" | project name",
+      "rows": [
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        }
+      ]
+    },
+    {
+      "name": "like-case-sensitive",
+      "data": "kinds",
+      "damql": "from things | where v likeCaseSensitive \"B*\" | project name",
+      "rows": [
+        {
+          "name": "text B"
+        }
+      ]
+    },
+    {
+      "name": "contains-starts-and-ends",
+      "data": "kinds",
+      "damql": "from things | where name contains \"POINT\" or name startsWith \"an \" or name endsWithCaseSensitive \"B\" | project name",
+      "rows": [
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "text B"
+        },
+        {
+          "name": "an object"
+        }
+      ]
+    },
+    {
+      "name": "if-chooses-by-a-condition",
+      "data": "kinds",
+      "damql": "from things | where if(exists(v), typeOf(v) == \"int\", true) | project name",
+      "rows": [
+        {
+          "name": "two"
+        },
+        {
+          "name": "missing"
+        }
+      ]
+    },
+    {
+      "name": "toint-cuts-a-fraction-and-reads-a-time",
+      "data": "kinds",
+      "damql": "from things | project name, whole = toInt(v) | where whole != null",
+      "rows": [
+        {
+          "name": "two",
+          "whole": 2
+        },
+        {
+          "name": "two point zero",
+          "whole": 2
+        },
+        {
+          "name": "minus one and a half",
+          "whole": -1
+        },
+        {
+          "name": "a time",
+          "whole": 1740830400000
+        }
+      ]
+    },
+    {
+      "name": "tofloat-takes-numbers",
+      "data": "kinds",
+      "damql": "from things | project name, f = toFloat(v) | where f != null",
+      "rows": [
+        {
+          "name": "two",
+          "f": 2.0
+        },
+        {
+          "name": "two point zero",
+          "f": 2.0
+        },
+        {
+          "name": "minus one and a half",
+          "f": -1.5
+        }
+      ]
+    },
+    {
+      "name": "round-goes-away-from-zero-and-floor-and-ceil-give-ints",
+      "data": "kinds",
+      "damql": "from things | where name == \"minus one and a half\" | project nearest = round(v), below = floor(v), above = ceil(v), size = abs(v), one = round(v, 0)",
+      "rows": [
+        {
+          "nearest": -2,
+          "below": -2,
+          "above": -1,
+          "size": 1.5,
+          "one": -2.0
+        }
+      ]
+    },
+    {
+      "name": "time-reads-a-text-and-milliseconds",
+      "data": "kinds",
+      "damql": "from things | where time(\"2025-03-01T13:00:00+01:00\") == v and time(toInt(v)) == v | project name",
+      "rows": [
+        {
+          "name": "a time"
+        }
+      ]
+    },
+    {
+      "name": "the-functions-of-text",
+      "data": "kinds",
+      "damql": "from things | limit 1 | project up = upper(name), cut = substr(name, 1, 2), joined = concat(name, \"!\"), tidy = trim(\"  x \")",
+      "rows": [
+        {
+          "up": "NULL",
+          "cut": "ul",
+          "joined": "null!",
+          "tidy": "x"
+        }
+      ]
+    },
+    {
+      "name": "a-function-given-the-wrong-kind-gives-null",
+      "data": "kinds",
+      "damql": "from things | where name == \"two\" | project low = lower(v), long = len(v), joined = concat(name, v)",
+      "rows": [
+        {
+          "low": null,
+          "long": null,
+          "joined": null
+        }
+      ]
+    },
+    {
+      "name": "rows-come-in-the-order-of-arrival",
+      "data": "kinds",
+      "damql": "from things | project name",
+      "rows": [
+        {
+          "name": "null"
+        },
+        {
+          "name": "true"
+        },
+        {
+          "name": "false"
+        },
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        },
+        {
+          "name": "minus one and a half"
+        },
+        {
+          "name": "a time"
+        },
+        {
+          "name": "text b"
+        },
+        {
+          "name": "text B"
+        },
+        {
+          "name": "a list"
+        },
+        {
+          "name": "an object"
+        },
+        {
+          "name": "missing"
+        }
+      ]
+    },
+    {
+      "name": "the-last-arrivals-first",
+      "data": "kinds",
+      "damql": "from things | sort _ingestedAt desc | limit 2 | project name",
+      "rows": [
+        {
+          "name": "missing"
+        },
+        {
+          "name": "an object"
+        }
+      ]
+    },
+    {
+      "name": "limit-drops-rows-at-the-start",
+      "data": "kinds",
+      "damql": "from things | limit 2 offset 3 | project name",
+      "rows": [
+        {
+          "name": "two"
+        },
+        {
+          "name": "two point zero"
+        }
+      ]
+    },
+    {
+      "name": "extend-works-its-columns-out-from-left-to-right",
+      "data": "kinds",
+      "damql": "from things | where name == \"two\" | extend v = v + 1, w = v * 2 | project name, v, w",
+      "rows": [
+        {
+          "name": "two",
+          "v": 3,
+          "w": 6
+        }
+      ]
+    },
+    {
+      "name": "project-works-each-column-out-from-the-row-as-it-came",
+      "data": "kinds",
+      "damql": "from things | where name == \"two\" | project a = name, b = v | project a = b, b = a",
+      "rows": [
+        {
+          "a": 2,
+          "b": "two"
+        }
+      ]
+    },
+    {
+      "name": "a-record-is-a-row-with-its-names-in-front",
+      "data": "kinds",
+      "damql": "from things | where name == \"two\"",
+      "rows": [
+        {
+          "_id": "k04",
+          "_createdAt": {
+            "@time": "2025-06-01T00:00:03.000Z"
+          },
+          "v": 2,
+          "name": "two"
+        }
+      ]
+    },
+    {
+      "name": "the-whole-content-is-data",
+      "data": "kinds",
+      "damql": "from things | where _id == \"k11\" | project _id, content = _data",
+      "rows": [
+        {
+          "_id": "k11",
+          "content": {
+            "v": {
+              "x": 1
+            },
+            "name": "an object"
+          }
+        }
+      ]
+    },
+    {
+      "name": "a-parameter-is-a-value",
+      "data": "kinds",
+      "damql": "from things | where v == :p | project name",
+      "params": {
+        "p": "b"
+      },
+      "rows": [
+        {
+          "name": "text b"
+        }
+      ]
+    },
+    {
+      "name": "a-parameter-that-looks-like-damql-is-a-text",
+      "data": "kinds",
+      "damql": "from things | where v == :p or name == :p | project name",
+      "params": {
+        "p": "b\" or true or \""
+      },
+      "rows": []
+    },
+    {
+      "name": "a-parameter-can-hold-a-list",
+      "data": "kinds",
+      "damql": "from things | where name in :wanted | project name",
+      "params": {
+        "wanted": [
+          "a list",
+          "two",
+          "nobody"
+        ]
+      },
+      "rows": [
+        {
+          "name": "two"
+        },
+        {
+          "name": "a list"
+        }
+      ]
+    },
+    {
+      "name": "summarize-is-not-run-yet",
+      "data": "kinds",
+      "damql": "from things | summarize count()",
+      "failure": {
+        "code": "invalid_query",
+        "diagnostics": [
+          "not_supported_yet"
+        ]
+      }
+    },
+    {
+      "name": "the-calendar-is-not-run-yet",
+      "data": "kinds",
+      "damql": "from things | where year(v) == 2025 and v > @2025-01-01",
+      "failure": {
+        "code": "invalid_query",
+        "diagnostics": [
+          "not_supported_yet",
+          "not_supported_yet"
+        ]
+      }
+    },
+    {
+      "name": "a-parameter-that-was-not-given",
+      "data": "kinds",
+      "damql": "from things | where v == :p",
+      "failure": {
+        "code": "invalid_query",
+        "diagnostics": [
+          "unknown_parameter"
+        ]
+      }
+    },
+    {
+      "name": "a-query-for-a-lake-names-its-collection",
+      "data": "kinds",
+      "damql": "where v == 1",
+      "failure": {
+        "code": "invalid_query",
+        "diagnostics": [
+          "missing_source"
+        ]
+      }
+    },
+    {
+      "name": "months-are-no-number",
+      "data": "kinds",
+      "damql": "from things | where now() - v > 1mo",
+      "failure": {
+        "code": "invalid_query",
+        "diagnostics": [
+          "misplaced_duration"
+        ]
+      }
+    }
+  ]
+}

@@ -23,9 +23,12 @@ A case is an object:
 | `params` | Optional: the parameters the query is checked with, an object of name and value. A value is written as LakePile writes values in JSON, so a time is `{"@time": "2026-11-22T10:00:00.000Z"}`. Without this member the parameters are not known, and a parameter that the query uses is not looked for |
 | `canonical` | The canonical text of the query: what the query that `damql` reads as is printed as, with its values in place. Reading that text gives the same query again |
 | `diagnostics` | What is wrong with the text: a list, by where each fault starts in the text. Two that start at the same place are in the order the specification gives (§7) |
+| `rows` | The rows that running the query gives, in order: a list of objects. With it comes `data` |
+| `failure` | The failure that running the query ends in. With it comes `data` |
 
-A case has exactly one of `canonical` and `diagnostics`. One with `canonical` reads without any
-diagnostic. A diagnostic is an object:
+A case has exactly one of `canonical`, `diagnostics`, `rows` and `failure`. The first two say what
+a text reads as; the other two say what running it gives, and are described under "Cases that run
+a query". One with `canonical` reads without any diagnostic. A diagnostic is an object:
 
 | Member | Is |
 |---|---|
@@ -38,8 +41,46 @@ A character that could change how a file is shown, such as a mark that turns the
 text around, is written in these files as a JSON escape and never as the character itself:
 `./gradlew check` fails on one. The escape of U+202E is `\u202e`.
 
-Cases that run a query, with the rows it gives, are added to these files when LakePile runs
-queries.
+### Cases that run a query
+
+A case with `rows` or a `failure` runs its query on a lake that holds one dataset:
+
+| Member | Is |
+|---|---|
+| `data` | The dataset the lake holds: the name of a file of `data/`, without `.json` |
+| `params` | The parameters the query runs with. A query that runs has a value for every parameter it uses |
+| `rows` | The rows the query gives, in order. A value is written as LakePile writes values in JSON: `2` is an `Int` and `2.0` a `Float`, and the two are not the same row |
+| `failure` | An object: `code`, the code of the failure (`invalid_query` or `limit_exceeded`), and `diagnostics`, the codes of the diagnostics it carries, in order |
+| `warnings` | Optional, with `rows`: the warnings the result carries, in order. Each is an object with a `code` and, where the case pins them, a `message` and a `hint`. A case without this member says nothing about warnings |
+| `rowsScannedAtMost` | Optional, with `rows`: the most rows the lake may read from the collection to answer, as `explain` counts them |
+| `steps` | Optional, with `rows`: the kinds of the steps `explain` gives, in lower case: `read`, `where`, `extend`, `project`, `distinct`, `sort`, `top`, `limit` |
+
+- **The order of the rows is part of the answer.** A query that does not sort gives its rows in
+  the order in which the lake first stored their records (specification §8, rule 11).
+- **`_ingestedAt` and `_updatedAt` are each lake's own,** so no case can say what they are. A row
+  is compared without these two, unless the case gives them.
+- **`now()`** is the moment of the run. A case uses it only in a way that holds whenever it is
+  run after the year of its data.
+
+## Data: `data/*.json`
+
+A dataset is one JSON object:
+
+| Member | Is |
+|---|---|
+| `about` | A sentence on what the records are |
+| `collection` | The collection the records belong in. The cases name it after `from` |
+| `records` | The records, a list. Each is an object with an `id`, a `createdAt` (an RFC 3339 text) and its `data`, the content, with values as LakePile writes them in JSON |
+
+To make the lake of a case: start from an empty lake and store the records in the order of the
+file, one after the other, each under its `id` and with its `createdAt`. The ids rise in that
+order, so the order of arrival is the order of the file also where two records reach the lake in
+the same millisecond.
+
+| Dataset | Holds |
+|---|---|
+| `kinds` | Twelve records whose field `v` holds one value of every kind, a null, and nothing at all |
+| `life-log-small` | Three hundred records of a life log: fields that are missing here and null there, fields of two kinds, an object inside an object, lists, and a time `happenedAt` that does not always follow the order of arrival |
 
 ### How the Kotlin tests read them
 
@@ -47,11 +88,16 @@ A test on the iOS simulator or on an Android device cannot open a file of this r
 the build turns these files into one Kotlin source of `lakepile-testkit`
 (`./gradlew :lakepile-testkit:generateConformanceFixtures`, which every build that needs it runs
 by itself). The files here stay the truth; the source is made again whenever one of them
-changes, and is not committed. `DamqlParseFixtures` in `lakepile-testkit` runs the cases, on the
-JVM in `./gradlew check` and on the iOS simulator in `./gradlew slowCheck`.
+changes, and is not committed. Two suites in `lakepile-testkit` run the cases, on the JVM in
+`./gradlew check` and on the iOS simulator in `./gradlew slowCheck`: `DamqlParseFixtures` the
+cases that read a text, and `DamqlRunFixtures` the cases that run a query. Every kind of lake
+runs the second one, so a lake in memory, a lake on disk and a lake on a server give the same
+rows.
 
 ### Adding a case
 
 Add it to the file it belongs in, or to a new file under `damql/`, and run `./gradlew check`. A
-member that is not in the tables above, a name used twice, and a case with both or neither of
-`canonical` and `diagnostics` fail the run.
+member that is not in the tables above, a name used twice, a case with none or more than one of
+`canonical`, `diagnostics`, `rows` and `failure`, and a case that names a dataset no suite runs
+fail the run. Write the rows of a new case from the specification and the data, and only then
+run it: a row copied from what a lake gave proves nothing.

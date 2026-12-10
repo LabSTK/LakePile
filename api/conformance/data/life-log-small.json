@@ -1,0 +1,4415 @@
+{
+  "about": "Three hundred records of a life log: workouts, meals, fuel, sleep and notes. Fields are missing here and null there, 'mood' and 'calories' hold a number in one record and a text in another, a fuel stop has an object inside an object, and 'happenedAt' is a time that does not always follow the order in which the records arrive.",
+  "collection": "events",
+  "records": [
+    {
+      "id": "e001",
+      "createdAt": "2025-09-01T09:36:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-01T08:46:00.000Z"
+        },
+        "hours": 6.9,
+        "quality": 5
+      }
+    },
+    {
+      "id": "e002",
+      "createdAt": "2025-09-01T15:05:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-01T14:56:00.000Z"
+        },
+        "hours": 5.2,
+        "mood": 3
+      }
+    },
+    {
+      "id": "e003",
+      "createdAt": "2025-09-01T20:50:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-01T19:48:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 72
+      }
+    },
+    {
+      "id": "e004",
+      "createdAt": "2025-09-02T06:26:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-02T05:27:00.000Z"
+        },
+        "litres": 46.8,
+        "odometer": 40111,
+        "station": {
+          "name": "River",
+          "city": "Gdansk",
+          "location": {
+            "lat": 52.504,
+            "lon": 14.857
+          }
+        }
+      }
+    },
+    {
+      "id": "e005",
+      "createdAt": "2025-09-02T12:43:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-02T12:13:00.000Z"
+        },
+        "calories": 1058,
+        "with": [
+          "Dee",
+          "Ben"
+        ],
+        "note": null,
+        "mood": 2
+      }
+    },
+    {
+      "id": "e006",
+      "createdAt": "2025-09-02T19:28:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-09-02T18:41:00.000Z"
+        },
+        "text": "new shoes",
+        "tags": [
+          "morning",
+          "idea"
+        ]
+      }
+    },
+    {
+      "id": "e007",
+      "createdAt": "2025-09-03T02:03:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-03T01:51:00.000Z"
+        },
+        "calories": 1161,
+        "with": [
+          "Cyd",
+          "Ada"
+        ]
+      }
+    },
+    {
+      "id": "e008",
+      "createdAt": "2025-09-03T09:42:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-03T08:54:00.000Z"
+        },
+        "calories": 886,
+        "with": [
+          "Cyd"
+        ],
+        "mood": 1
+      }
+    },
+    {
+      "id": "e009",
+      "createdAt": "2025-09-03T15:10:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-03T14:03:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 170,
+        "distanceKilometers": 19.2,
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "e010",
+      "createdAt": "2025-09-03T21:26:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-08-13T20:54:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 109,
+        "mood": 1
+      }
+    },
+    {
+      "id": "e011",
+      "createdAt": "2025-09-04T07:49:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-04T07:09:00.000Z"
+        },
+        "hours": 8.9,
+        "quality": 2
+      }
+    },
+    {
+      "id": "e012",
+      "createdAt": "2025-09-04T11:03:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-04T10:38:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 153,
+        "distanceKilometers": 39,
+        "tags": [
+          "hard",
+          "evening"
+        ],
+        "mood": 3
+      }
+    },
+    {
+      "id": "e013",
+      "createdAt": "2025-09-04T19:19:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-04T18:06:00.000Z"
+        },
+        "calories": 226,
+        "with": [
+          "Cyd"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e014",
+      "createdAt": "2025-09-05T03:05:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-05T02:21:00.000Z"
+        },
+        "litres": 55.3,
+        "odometer": 40481,
+        "station": {
+          "name": "North",
+          "city": "Poznan",
+          "location": {
+            "lat": 50.15,
+            "lon": 17.718
+          }
+        },
+        "mood": 2
+      }
+    },
+    {
+      "id": "e015",
+      "createdAt": "2025-09-05T11:26:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-05T10:54:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 86,
+        "distanceKilometers": 33.7,
+        "mood": 2
+      }
+    },
+    {
+      "id": "e016",
+      "createdAt": "2025-09-05T17:41:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-05T16:54:00.000Z"
+        },
+        "calories": 718,
+        "with": []
+      }
+    },
+    {
+      "id": "e017",
+      "createdAt": "2025-09-06T01:35:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-06T00:15:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 151,
+        "tags": [
+          "race",
+          "rain"
+        ]
+      }
+    },
+    {
+      "id": "e018",
+      "createdAt": "2025-09-06T07:50:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-06T06:41:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 103,
+        "distanceKilometers": 32.5
+      }
+    },
+    {
+      "id": "e019",
+      "createdAt": "2025-09-06T15:15:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-06T15:02:00.000Z"
+        },
+        "calories": 443,
+        "with": [
+          "Ada"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e020",
+      "createdAt": "2025-09-06T21:12:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-06T20:48:00.000Z"
+        },
+        "litres": 24.9,
+        "odometer": 40703,
+        "station": {
+          "name": "Hill",
+          "city": "Poznan",
+          "location": {
+            "lat": 49.799,
+            "lon": 15.56
+          }
+        }
+      }
+    },
+    {
+      "id": "e021",
+      "createdAt": "2025-09-07T02:33:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-07T01:39:00.000Z"
+        },
+        "hours": 4.4,
+        "quality": 2
+      }
+    },
+    {
+      "id": "e022",
+      "createdAt": "2025-09-07T12:09:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-07T11:35:00.000Z"
+        },
+        "hours": 9.8,
+        "quality": 3,
+        "mood": 2
+      }
+    },
+    {
+      "id": "e023",
+      "createdAt": "2025-09-07T16:33:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-07T15:15:00.000Z"
+        },
+        "calories": 858,
+        "with": [
+          "Ada"
+        ]
+      }
+    },
+    {
+      "id": "e024",
+      "createdAt": "2025-09-07T23:41:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-07T23:39:00.000Z"
+        },
+        "litres": 23.1,
+        "odometer": 40851,
+        "station": {
+          "name": "Hill",
+          "city": "Poznan",
+          "location": {
+            "lat": 50.88,
+            "lon": 21.78
+          }
+        }
+      }
+    },
+    {
+      "id": "e025",
+      "createdAt": "2025-09-08T09:47:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-08T08:33:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 64,
+        "distanceKilometers": 12.5
+      }
+    },
+    {
+      "id": "e026",
+      "createdAt": "2025-09-08T15:16:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-08T14:12:00.000Z"
+        },
+        "calories": 703,
+        "with": [],
+        "mood": "good"
+      }
+    },
+    {
+      "id": "e027",
+      "createdAt": "2025-09-08T21:33:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-08-12T21:10:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": []
+      }
+    },
+    {
+      "id": "e028",
+      "createdAt": "2025-09-09T04:23:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-09T03:12:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 136,
+        "distanceKilometers": 33.6,
+        "mood": 5
+      }
+    },
+    {
+      "id": "e029",
+      "createdAt": "2025-09-09T12:00:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-09T11:03:00.000Z"
+        },
+        "litres": 58.0,
+        "odometer": 41036,
+        "station": {
+          "name": "River",
+          "city": "Krakow",
+          "location": {
+            "lat": 51.291,
+            "lon": 16.125
+          }
+        },
+        "mood": "good"
+      }
+    },
+    {
+      "id": "e030",
+      "createdAt": "2025-09-09T20:41:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-09T20:15:00.000Z"
+        },
+        "calories": 894,
+        "with": [
+          "Ben",
+          "Ada"
+        ]
+      }
+    },
+    {
+      "id": "e031",
+      "createdAt": "2025-09-10T00:35:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-09T23:26:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 72,
+        "distanceKilometers": 30.2
+      }
+    },
+    {
+      "id": "e032",
+      "createdAt": "2025-09-10T07:35:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-10T06:36:00.000Z"
+        },
+        "hours": 7.8,
+        "quality": 5
+      }
+    },
+    {
+      "id": "e033",
+      "createdAt": "2025-09-10T17:30:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-10T17:02:00.000Z"
+        },
+        "litres": 30.1,
+        "odometer": 41184,
+        "station": {
+          "name": "North",
+          "city": "Krakow",
+          "location": {
+            "lat": 51.922,
+            "lon": 22.69
+          }
+        }
+      }
+    },
+    {
+      "id": "e034",
+      "createdAt": "2025-09-11T00:51:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-10T23:53:00.000Z"
+        },
+        "litres": 44.1,
+        "odometer": 41221,
+        "station": {
+          "name": "North",
+          "city": "Krakow",
+          "location": {
+            "lat": 52.397,
+            "lon": 17.163
+          }
+        }
+      }
+    },
+    {
+      "id": "e035",
+      "createdAt": "2025-09-11T07:33:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-11T06:45:00.000Z"
+        },
+        "litres": 22.2,
+        "odometer": 41258,
+        "station": {
+          "name": "North",
+          "city": "Poznan",
+          "location": {
+            "lat": 54.289,
+            "lon": 22.323
+          }
+        },
+        "mood": 4
+      }
+    },
+    {
+      "id": "e036",
+      "createdAt": "2025-09-11T11:49:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-11T10:41:00.000Z"
+        },
+        "hours": 9.4,
+        "quality": 4,
+        "mood": 1
+      }
+    },
+    {
+      "id": "e037",
+      "createdAt": "2025-09-11T21:05:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-09-11T21:03:00.000Z"
+        },
+        "text": "call the garage",
+        "tags": []
+      }
+    },
+    {
+      "id": "e038",
+      "createdAt": "2025-09-12T01:40:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-12T00:55:00.000Z"
+        },
+        "litres": 29.8,
+        "odometer": 41369,
+        "station": {
+          "name": "Hill",
+          "city": "Gdansk",
+          "location": {
+            "lat": 51.466,
+            "lon": 23.427
+          }
+        },
+        "mood": 3
+      }
+    },
+    {
+      "id": "e039",
+      "createdAt": "2025-09-12T10:33:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-12T10:16:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 62
+      }
+    },
+    {
+      "id": "e040",
+      "createdAt": "2025-09-12T18:31:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-12T18:18:00.000Z"
+        },
+        "calories": "unknown",
+        "with": [
+          "Ada"
+        ]
+      }
+    },
+    {
+      "id": "e041",
+      "createdAt": "2025-09-13T01:04:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-13T01:01:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 17,
+        "distanceKilometers": 6.8,
+        "mood": 1
+      }
+    },
+    {
+      "id": "e042",
+      "createdAt": "2025-09-13T05:41:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-09-13T04:17:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": [
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e043",
+      "createdAt": "2025-09-13T12:10:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-13T11:36:00.000Z"
+        },
+        "calories": 184,
+        "with": [],
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e044",
+      "createdAt": "2025-09-13T21:06:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-08-20T20:33:00.000Z"
+        },
+        "text": "call the garage",
+        "tags": [
+          "todo",
+          "morning"
+        ],
+        "mood": 1
+      }
+    },
+    {
+      "id": "e045",
+      "createdAt": "2025-09-14T02:23:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-14T01:49:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 16,
+        "distanceKilometers": 24,
+        "tags": [
+          "hard"
+        ],
+        "mood": "good"
+      }
+    },
+    {
+      "id": "e046",
+      "createdAt": "2025-09-14T11:38:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-14T11:06:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 157,
+        "distanceKilometers": 25.9
+      }
+    },
+    {
+      "id": "e047",
+      "createdAt": "2025-09-14T16:07:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-14T15:37:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 51,
+        "distanceKilometers": 36.0,
+        "mood": 2
+      }
+    },
+    {
+      "id": "e048",
+      "createdAt": "2025-09-15T00:43:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-15T00:40:00.000Z"
+        },
+        "hours": 6.6,
+        "quality": 5
+      }
+    },
+    {
+      "id": "e049",
+      "createdAt": "2025-09-15T06:49:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-15T05:20:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 158
+      }
+    },
+    {
+      "id": "e050",
+      "createdAt": "2025-09-15T13:38:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-15T13:02:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 165,
+        "tags": [
+          "race"
+        ]
+      }
+    },
+    {
+      "id": "e051",
+      "createdAt": "2025-09-15T20:19:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-15T19:48:00.000Z"
+        },
+        "calories": 1051,
+        "with": [],
+        "note": null
+      }
+    },
+    {
+      "id": "e052",
+      "createdAt": "2025-09-16T03:16:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-16T01:48:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 16
+      }
+    },
+    {
+      "id": "e053",
+      "createdAt": "2025-09-16T13:16:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-16T12:38:00.000Z"
+        },
+        "litres": 47.8,
+        "odometer": 41924,
+        "station": {
+          "name": "Hill",
+          "city": "Gdansk",
+          "location": {
+            "lat": 50.771,
+            "lon": 20.766
+          }
+        }
+      }
+    },
+    {
+      "id": "e054",
+      "createdAt": "2025-09-16T19:08:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-16T18:00:00.000Z"
+        },
+        "hours": 10.0,
+        "quality": 5
+      }
+    },
+    {
+      "id": "e055",
+      "createdAt": "2025-09-17T02:43:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-17T02:08:00.000Z"
+        },
+        "calories": 184,
+        "with": [
+          "Ada",
+          "Cyd"
+        ],
+        "note": null,
+        "mood": 1
+      }
+    },
+    {
+      "id": "e056",
+      "createdAt": "2025-09-17T07:44:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-17T06:56:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 75,
+        "distanceKilometers": 17
+      }
+    },
+    {
+      "id": "e057",
+      "createdAt": "2025-09-17T14:52:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-17T14:44:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 85,
+        "distanceKilometers": 40.4
+      }
+    },
+    {
+      "id": "e058",
+      "createdAt": "2025-09-18T00:41:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-17T23:20:00.000Z"
+        },
+        "litres": 58.9,
+        "odometer": 42109,
+        "station": {
+          "name": "North",
+          "city": "Gdansk",
+          "location": {
+            "lat": 49.801,
+            "lon": 19.208
+          }
+        }
+      }
+    },
+    {
+      "id": "e059",
+      "createdAt": "2025-09-18T06:01:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-18T05:38:00.000Z"
+        },
+        "hours": 9.0,
+        "quality": 3,
+        "mood": 2
+      }
+    },
+    {
+      "id": "e060",
+      "createdAt": "2025-09-18T12:05:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-18T11:09:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 48,
+        "distanceKilometers": 37.5,
+        "tags": [
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e061",
+      "createdAt": "2025-09-18T20:46:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-07-23T19:48:00.000Z"
+        },
+        "calories": 1105,
+        "with": [
+          "Cyd",
+          "Dee"
+        ],
+        "note": null,
+        "mood": "good"
+      }
+    },
+    {
+      "id": "e062",
+      "createdAt": "2025-09-19T04:10:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-19T03:15:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 40,
+        "distanceKilometers": 19.8
+      }
+    },
+    {
+      "id": "e063",
+      "createdAt": "2025-09-19T09:17:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-19T08:58:00.000Z"
+        },
+        "calories": 968,
+        "with": [
+          "Cyd"
+        ]
+      }
+    },
+    {
+      "id": "e064",
+      "createdAt": "2025-09-19T17:33:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-19T16:12:00.000Z"
+        },
+        "hours": 5.8,
+        "quality": 1
+      }
+    },
+    {
+      "id": "e065",
+      "createdAt": "2025-09-20T00:57:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-19T23:43:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 174,
+        "distanceKilometers": 40.8
+      }
+    },
+    {
+      "id": "e066",
+      "createdAt": "2025-09-20T05:29:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-20T04:06:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 32,
+        "distanceKilometers": 39.1,
+        "mood": 2
+      }
+    },
+    {
+      "id": "e067",
+      "createdAt": "2025-09-20T12:26:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-20T11:01:00.000Z"
+        },
+        "litres": 35.6,
+        "odometer": 42442,
+        "station": {
+          "name": "River",
+          "city": "Krakow",
+          "location": {
+            "lat": 54.28,
+            "lon": 18.593
+          }
+        },
+        "mood": 1
+      }
+    },
+    {
+      "id": "e068",
+      "createdAt": "2025-09-20T22:05:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-09-20T21:43:00.000Z"
+        },
+        "text": "long week",
+        "tags": [],
+        "mood": 1
+      }
+    },
+    {
+      "id": "e069",
+      "createdAt": "2025-09-21T03:44:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-21T03:32:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 133,
+        "mood": 4
+      }
+    },
+    {
+      "id": "e070",
+      "createdAt": "2025-09-21T09:03:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-21T08:50:00.000Z"
+        },
+        "litres": 23.0,
+        "odometer": 42553,
+        "station": {
+          "name": "North",
+          "city": "Krakow",
+          "location": {
+            "lat": 53.519,
+            "lon": 15.465
+          }
+        },
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "e071",
+      "createdAt": "2025-09-21T19:25:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-21T18:38:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 122,
+        "distanceKilometers": 13.9,
+        "tags": [
+          "evening",
+          "easy"
+        ],
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e072",
+      "createdAt": "2025-09-22T02:17:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-22T01:50:00.000Z"
+        },
+        "litres": 51.6,
+        "odometer": 42627,
+        "station": {
+          "name": "Hill",
+          "city": "Krakow",
+          "location": {
+            "lat": 51.129,
+            "lon": 17.864
+          }
+        },
+        "mood": 4
+      }
+    },
+    {
+      "id": "e073",
+      "createdAt": "2025-09-22T09:13:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-22T08:24:00.000Z"
+        },
+        "calories": 878,
+        "with": [],
+        "note": null
+      }
+    },
+    {
+      "id": "e074",
+      "createdAt": "2025-09-22T14:42:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-22T14:35:00.000Z"
+        },
+        "calories": 730,
+        "with": [
+          "Cyd",
+          "Dee"
+        ]
+      }
+    },
+    {
+      "id": "e075",
+      "createdAt": "2025-09-22T22:07:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-22T22:06:00.000Z"
+        },
+        "calories": 161,
+        "with": []
+      }
+    },
+    {
+      "id": "e076",
+      "createdAt": "2025-09-23T03:51:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-23T03:29:00.000Z"
+        },
+        "hours": 6.7
+      }
+    },
+    {
+      "id": "e077",
+      "createdAt": "2025-09-23T13:18:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-23T13:15:00.000Z"
+        },
+        "calories": 865,
+        "with": [],
+        "mood": 2
+      }
+    },
+    {
+      "id": "e078",
+      "createdAt": "2025-09-23T19:15:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-08-08T17:54:00.000Z"
+        },
+        "calories": 208,
+        "with": [
+          "Ben"
+        ],
+        "mood": 4
+      }
+    },
+    {
+      "id": "e079",
+      "createdAt": "2025-09-24T01:55:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-24T01:10:00.000Z"
+        },
+        "calories": "unknown",
+        "with": [
+          "Dee",
+          "Ada"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e080",
+      "createdAt": "2025-09-24T08:41:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-09-24T08:18:00.000Z"
+        },
+        "text": "",
+        "tags": [
+          "todo",
+          "idea"
+        ]
+      }
+    },
+    {
+      "id": "e081",
+      "createdAt": "2025-09-24T17:59:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-09-24T16:45:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": [
+          "idea",
+          "todo"
+        ]
+      }
+    },
+    {
+      "id": "e082",
+      "createdAt": "2025-09-24T22:24:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-24T22:13:00.000Z"
+        },
+        "calories": 248,
+        "with": []
+      }
+    },
+    {
+      "id": "e083",
+      "createdAt": "2025-09-25T06:51:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-25T06:10:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 149,
+        "distanceKilometers": 29.3
+      }
+    },
+    {
+      "id": "e084",
+      "createdAt": "2025-09-25T13:30:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-25T12:45:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 113,
+        "distanceKilometers": 38.7
+      }
+    },
+    {
+      "id": "e085",
+      "createdAt": "2025-09-25T18:51:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-09-25T17:47:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": [
+          "todo"
+        ],
+        "mood": 1
+      }
+    },
+    {
+      "id": "e086",
+      "createdAt": "2025-09-26T01:57:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-26T01:24:00.000Z"
+        },
+        "litres": 28.1,
+        "odometer": 43145,
+        "station": {
+          "name": "River",
+          "city": "Gdansk",
+          "location": {
+            "lat": 52.951,
+            "lon": 16.75
+          }
+        }
+      }
+    },
+    {
+      "id": "e087",
+      "createdAt": "2025-09-26T08:07:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-26T06:42:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 26
+      }
+    },
+    {
+      "id": "e088",
+      "createdAt": "2025-09-26T18:41:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-26T17:30:00.000Z"
+        },
+        "calories": 564,
+        "with": [
+          "Cyd"
+        ]
+      }
+    },
+    {
+      "id": "e089",
+      "createdAt": "2025-09-26T22:41:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-26T21:54:00.000Z"
+        },
+        "calories": 1090,
+        "with": [
+          "Ada"
+        ],
+        "mood": 1
+      }
+    },
+    {
+      "id": "e090",
+      "createdAt": "2025-09-27T05:22:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-09-27T04:27:00.000Z"
+        },
+        "hours": 6.2,
+        "quality": 4
+      }
+    },
+    {
+      "id": "e091",
+      "createdAt": "2025-09-27T13:07:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-27T11:46:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 101,
+        "distanceKilometers": 10.0
+      }
+    },
+    {
+      "id": "e092",
+      "createdAt": "2025-09-27T19:16:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-27T18:57:00.000Z"
+        },
+        "calories": "unknown",
+        "with": [
+          "Ben",
+          "Cyd"
+        ],
+        "note": null,
+        "mood": 3
+      }
+    },
+    {
+      "id": "e093",
+      "createdAt": "2025-09-28T02:54:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-28T02:48:00.000Z"
+        },
+        "calories": 249,
+        "with": [],
+        "mood": 4
+      }
+    },
+    {
+      "id": "e094",
+      "createdAt": "2025-09-28T09:32:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-28T08:05:00.000Z"
+        },
+        "calories": 872,
+        "with": [
+          "Dee"
+        ]
+      }
+    },
+    {
+      "id": "e095",
+      "createdAt": "2025-09-28T16:39:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-08-24T16:38:00.000Z"
+        },
+        "calories": 735,
+        "with": [
+          "Dee",
+          "Cyd"
+        ]
+      }
+    },
+    {
+      "id": "e096",
+      "createdAt": "2025-09-29T00:31:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-28T23:24:00.000Z"
+        },
+        "litres": 32.1,
+        "odometer": 43515,
+        "station": {
+          "name": "North",
+          "city": "Gdansk",
+          "location": {
+            "lat": 52.684,
+            "lon": 20.86
+          }
+        }
+      }
+    },
+    {
+      "id": "e097",
+      "createdAt": "2025-09-29T07:41:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-29T06:48:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 162,
+        "distanceKilometers": 33.3
+      }
+    },
+    {
+      "id": "e098",
+      "createdAt": "2025-09-29T14:41:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-29T14:10:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 109,
+        "distanceKilometers": 8.7,
+        "tags": [
+          "evening",
+          "easy"
+        ],
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "e099",
+      "createdAt": "2025-09-29T22:44:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-09-29T22:19:00.000Z"
+        },
+        "litres": 47.9,
+        "odometer": 43626,
+        "station": {
+          "name": "North",
+          "city": "Krakow",
+          "location": {
+            "lat": 49.947,
+            "lon": 21.046
+          }
+        }
+      }
+    },
+    {
+      "id": "e100",
+      "createdAt": "2025-09-30T04:11:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-30T03:58:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 128,
+        "distanceKilometers": 12,
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "e101",
+      "createdAt": "2025-09-30T11:29:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-30T10:26:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 66,
+        "distanceKilometers": 20.5,
+        "tags": [
+          "evening",
+          "morning",
+          "hard"
+        ],
+        "mood": 4
+      }
+    },
+    {
+      "id": "e102",
+      "createdAt": "2025-09-30T20:49:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-30T19:49:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 145,
+        "distanceKilometers": 36.9,
+        "tags": [
+          "hard",
+          "easy",
+          "rain"
+        ],
+        "mood": 5
+      }
+    },
+    {
+      "id": "e103",
+      "createdAt": "2025-10-01T03:55:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-01T02:56:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 141,
+        "distanceKilometers": 28.0,
+        "tags": [
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e104",
+      "createdAt": "2025-10-01T07:32:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-01T06:35:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 117,
+        "distanceKilometers": 25.7,
+        "tags": [
+          "race",
+          "evening",
+          "rain"
+        ]
+      }
+    },
+    {
+      "id": "e105",
+      "createdAt": "2025-10-01T15:40:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-01T14:21:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 167,
+        "distanceKilometers": 41.1
+      }
+    },
+    {
+      "id": "e106",
+      "createdAt": "2025-10-01T22:44:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-01T22:23:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 144
+      }
+    },
+    {
+      "id": "e107",
+      "createdAt": "2025-10-02T04:18:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-02T03:30:00.000Z"
+        },
+        "text": "long week",
+        "tags": [
+          "idea",
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e108",
+      "createdAt": "2025-10-02T14:01:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-02T12:32:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 105,
+        "distanceKilometers": 27.6
+      }
+    },
+    {
+      "id": "e109",
+      "createdAt": "2025-10-02T19:51:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-02T19:03:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 74,
+        "distanceKilometers": 41.8
+      }
+    },
+    {
+      "id": "e110",
+      "createdAt": "2025-10-03T04:06:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-03T02:49:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 158,
+        "distanceKilometers": 38.8,
+        "mood": 4
+      }
+    },
+    {
+      "id": "e111",
+      "createdAt": "2025-10-03T10:14:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-03T09:47:00.000Z"
+        },
+        "calories": 332,
+        "with": [
+          "Ada"
+        ]
+      }
+    },
+    {
+      "id": "e112",
+      "createdAt": "2025-10-03T15:56:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-08-17T14:31:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 89,
+        "distanceKilometers": 20.0,
+        "tags": [
+          "hard",
+          "evening"
+        ]
+      }
+    },
+    {
+      "id": "e113",
+      "createdAt": "2025-10-03T23:27:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-10-03T22:37:00.000Z"
+        },
+        "hours": 9.1,
+        "mood": 5
+      }
+    },
+    {
+      "id": "e114",
+      "createdAt": "2025-10-04T07:29:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-04T06:52:00.000Z"
+        },
+        "text": "long week",
+        "tags": [
+          "idea",
+          "todo"
+        ]
+      }
+    },
+    {
+      "id": "e115",
+      "createdAt": "2025-10-04T12:50:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-04T12:26:00.000Z"
+        },
+        "calories": 502,
+        "with": [
+          "Ben",
+          "Cyd"
+        ]
+      }
+    },
+    {
+      "id": "e116",
+      "createdAt": "2025-10-04T19:39:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-04T18:57:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 133,
+        "distanceKilometers": 17.2
+      }
+    },
+    {
+      "id": "e117",
+      "createdAt": "2025-10-05T04:44:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-05T03:54:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 18,
+        "distanceKilometers": 14.8,
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "e118",
+      "createdAt": "2025-10-05T11:09:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-05T09:57:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": [
+          "todo",
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e119",
+      "createdAt": "2025-10-05T19:12:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-05T18:00:00.000Z"
+        },
+        "text": "",
+        "tags": [
+          "morning",
+          "todo"
+        ],
+        "mood": 2
+      }
+    },
+    {
+      "id": "e120",
+      "createdAt": "2025-10-06T01:57:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-06T00:35:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": [
+          "todo"
+        ],
+        "mood": "good"
+      }
+    },
+    {
+      "id": "e121",
+      "createdAt": "2025-10-06T07:16:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-06T07:06:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 44,
+        "distanceKilometers": 15.2,
+        "tags": [
+          "hard"
+        ]
+      }
+    },
+    {
+      "id": "e122",
+      "createdAt": "2025-10-06T15:23:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-06T15:12:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 77,
+        "distanceKilometers": 20
+      }
+    },
+    {
+      "id": "e123",
+      "createdAt": "2025-10-06T22:20:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-06T22:04:00.000Z"
+        },
+        "text": "",
+        "tags": [
+          "idea",
+          "morning"
+        ],
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e124",
+      "createdAt": "2025-10-07T06:45:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-07T05:48:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 81,
+        "distanceKilometers": 11.2,
+        "mood": 4
+      }
+    },
+    {
+      "id": "e125",
+      "createdAt": "2025-10-07T11:10:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-07T11:03:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 97,
+        "distanceKilometers": 7.5
+      }
+    },
+    {
+      "id": "e126",
+      "createdAt": "2025-10-07T20:54:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-07T20:20:00.000Z"
+        },
+        "text": "",
+        "tags": [
+          "morning"
+        ],
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e127",
+      "createdAt": "2025-10-08T02:04:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-10-08T01:40:00.000Z"
+        },
+        "litres": 36.8,
+        "odometer": 44662,
+        "station": {
+          "name": "North",
+          "city": "Krakow",
+          "location": {
+            "lat": 49.595,
+            "lon": 22.407
+          }
+        }
+      }
+    },
+    {
+      "id": "e128",
+      "createdAt": "2025-10-08T08:18:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-08T06:57:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": [
+          "idea",
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e129",
+      "createdAt": "2025-10-08T15:59:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-08-17T14:34:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 28,
+        "distanceKilometers": 30.2,
+        "mood": 3
+      }
+    },
+    {
+      "id": "e130",
+      "createdAt": "2025-10-08T21:55:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-08T21:15:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 156,
+        "distanceKilometers": 39.2
+      }
+    },
+    {
+      "id": "e131",
+      "createdAt": "2025-10-09T04:21:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-09T03:08:00.000Z"
+        },
+        "calories": "unknown",
+        "with": []
+      }
+    },
+    {
+      "id": "e132",
+      "createdAt": "2025-10-09T12:30:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-10-09T12:18:00.000Z"
+        },
+        "litres": 56.6,
+        "odometer": 44847,
+        "station": {
+          "name": "River",
+          "city": "Poznan",
+          "location": {
+            "lat": 50.263,
+            "lon": 23.217
+          }
+        },
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "e133",
+      "createdAt": "2025-10-09T18:43:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-09T17:51:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 89,
+        "distanceKilometers": 17,
+        "mood": "good"
+      }
+    },
+    {
+      "id": "e134",
+      "createdAt": "2025-10-10T03:51:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-10T02:36:00.000Z"
+        },
+        "text": "call the garage",
+        "tags": [
+          "idea"
+        ]
+      }
+    },
+    {
+      "id": "e135",
+      "createdAt": "2025-10-10T11:43:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-10T10:30:00.000Z"
+        },
+        "text": "call the garage",
+        "tags": [
+          "todo"
+        ],
+        "mood": 5
+      }
+    },
+    {
+      "id": "e136",
+      "createdAt": "2025-10-10T16:19:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-10T15:38:00.000Z"
+        },
+        "calories": 581,
+        "with": [],
+        "note": null
+      }
+    },
+    {
+      "id": "e137",
+      "createdAt": "2025-10-11T00:10:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-10T22:55:00.000Z"
+        },
+        "text": "long week",
+        "tags": [
+          "idea",
+          "todo"
+        ]
+      }
+    },
+    {
+      "id": "e138",
+      "createdAt": "2025-10-11T08:45:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-11T08:03:00.000Z"
+        },
+        "calories": 173,
+        "with": [
+          "Cyd",
+          "Ben"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e139",
+      "createdAt": "2025-10-11T12:17:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-11T12:01:00.000Z"
+        },
+        "text": "new shoes",
+        "tags": [
+          "idea"
+        ]
+      }
+    },
+    {
+      "id": "e140",
+      "createdAt": "2025-10-11T21:23:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-11T20:27:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 54,
+        "distanceKilometers": 6.6,
+        "mood": 5
+      }
+    },
+    {
+      "id": "e141",
+      "createdAt": "2025-10-12T05:19:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-12T04:38:00.000Z"
+        },
+        "calories": 392,
+        "with": [
+          "Cyd"
+        ],
+        "mood": 5
+      }
+    },
+    {
+      "id": "e142",
+      "createdAt": "2025-10-12T12:39:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-12T12:01:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 19,
+        "distanceKilometers": 38.3,
+        "tags": [
+          "evening",
+          "rain",
+          "easy"
+        ],
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e143",
+      "createdAt": "2025-10-12T16:10:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-10-12T15:00:00.000Z"
+        },
+        "litres": 47.2,
+        "odometer": 45254,
+        "station": {
+          "name": "River",
+          "city": "Krakow",
+          "location": {
+            "lat": 49.631,
+            "lon": 22.102
+          }
+        }
+      }
+    },
+    {
+      "id": "e144",
+      "createdAt": "2025-10-12T23:56:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-12T23:03:00.000Z"
+        },
+        "calories": "unknown",
+        "with": [],
+        "note": null,
+        "mood": "good"
+      }
+    },
+    {
+      "id": "e145",
+      "createdAt": "2025-10-13T06:37:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-13T05:16:00.000Z"
+        },
+        "calories": 770,
+        "with": [],
+        "note": null
+      }
+    },
+    {
+      "id": "e146",
+      "createdAt": "2025-10-13T13:21:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-08-24T12:09:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 157,
+        "distanceKilometers": 16.3,
+        "mood": 1
+      }
+    },
+    {
+      "id": "e147",
+      "createdAt": "2025-10-13T20:59:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-13T19:47:00.000Z"
+        },
+        "calories": 523,
+        "with": [
+          "Ada",
+          "Cyd"
+        ]
+      }
+    },
+    {
+      "id": "e148",
+      "createdAt": "2025-10-14T05:03:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-14T04:44:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 127
+      }
+    },
+    {
+      "id": "e149",
+      "createdAt": "2025-10-14T11:36:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-14T11:19:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 112,
+        "tags": [
+          "evening"
+        ],
+        "mood": 5
+      }
+    },
+    {
+      "id": "e150",
+      "createdAt": "2025-10-14T19:19:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-14T19:07:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 163,
+        "distanceKilometers": 41.0
+      }
+    },
+    {
+      "id": "e151",
+      "createdAt": "2025-10-15T00:40:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-15T00:35:00.000Z"
+        },
+        "text": "new shoes",
+        "tags": []
+      }
+    },
+    {
+      "id": "e152",
+      "createdAt": "2025-10-15T07:00:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-10-15T05:52:00.000Z"
+        },
+        "litres": 36.8,
+        "odometer": 45587,
+        "station": {
+          "name": "Hill",
+          "city": "Poznan",
+          "location": {
+            "lat": 51.161,
+            "lon": 19.765
+          }
+        }
+      }
+    },
+    {
+      "id": "e153",
+      "createdAt": "2025-10-15T17:49:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-10-15T17:33:00.000Z"
+        },
+        "hours": 7.6
+      }
+    },
+    {
+      "id": "e154",
+      "createdAt": "2025-10-15T21:49:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-15T20:41:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 118,
+        "distanceKilometers": 36.7,
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e155",
+      "createdAt": "2025-10-16T07:52:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-10-16T07:04:00.000Z"
+        },
+        "litres": 24.4,
+        "odometer": 45698,
+        "station": {
+          "name": "Hill",
+          "city": "Krakow",
+          "location": {
+            "lat": 50.646,
+            "lon": 22.182
+          }
+        }
+      }
+    },
+    {
+      "id": "e156",
+      "createdAt": "2025-10-16T11:49:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-16T11:29:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 62,
+        "distanceKilometers": 8.5,
+        "mood": 3
+      }
+    },
+    {
+      "id": "e157",
+      "createdAt": "2025-10-16T18:55:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-16T18:18:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": []
+      }
+    },
+    {
+      "id": "e158",
+      "createdAt": "2025-10-17T01:15:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-17T00:52:00.000Z"
+        },
+        "calories": 206,
+        "with": [
+          "Ada",
+          "Cyd"
+        ]
+      }
+    },
+    {
+      "id": "e159",
+      "createdAt": "2025-10-17T10:56:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-17T10:35:00.000Z"
+        },
+        "calories": 944,
+        "with": [
+          "Ada",
+          "Cyd"
+        ]
+      }
+    },
+    {
+      "id": "e160",
+      "createdAt": "2025-10-17T17:19:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-17T16:45:00.000Z"
+        },
+        "text": "long week",
+        "tags": []
+      }
+    },
+    {
+      "id": "e161",
+      "createdAt": "2025-10-18T01:40:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-18T00:12:00.000Z"
+        },
+        "calories": 401,
+        "with": [],
+        "note": null,
+        "mood": 1
+      }
+    },
+    {
+      "id": "e162",
+      "createdAt": "2025-10-18T08:14:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-18T06:59:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 64,
+        "distanceKilometers": 15.4,
+        "tags": [
+          "evening",
+          "rain"
+        ]
+      }
+    },
+    {
+      "id": "e163",
+      "createdAt": "2025-10-18T12:01:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-22T11:00:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 47
+      }
+    },
+    {
+      "id": "e164",
+      "createdAt": "2025-10-18T20:14:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-18T19:08:00.000Z"
+        },
+        "calories": 191,
+        "with": [
+          "Dee",
+          "Ben"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e165",
+      "createdAt": "2025-10-19T02:46:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-19T02:35:00.000Z"
+        },
+        "calories": 1012,
+        "with": [],
+        "mood": 4
+      }
+    },
+    {
+      "id": "e166",
+      "createdAt": "2025-10-19T10:50:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-19T10:29:00.000Z"
+        },
+        "calories": 900,
+        "with": [],
+        "note": null
+      }
+    },
+    {
+      "id": "e167",
+      "createdAt": "2025-10-19T19:47:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-19T19:23:00.000Z"
+        },
+        "calories": 556,
+        "with": [
+          "Ada"
+        ]
+      }
+    },
+    {
+      "id": "e168",
+      "createdAt": "2025-10-20T01:57:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-20T01:25:00.000Z"
+        },
+        "calories": 711,
+        "with": [
+          "Ada",
+          "Cyd"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e169",
+      "createdAt": "2025-10-20T08:16:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-20T07:53:00.000Z"
+        },
+        "calories": 905,
+        "with": [
+          "Ben"
+        ],
+        "mood": 3
+      }
+    },
+    {
+      "id": "e170",
+      "createdAt": "2025-10-20T14:32:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-20T13:41:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 151,
+        "distanceKilometers": 26.6
+      }
+    },
+    {
+      "id": "e171",
+      "createdAt": "2025-10-20T23:29:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-10-20T22:30:00.000Z"
+        },
+        "litres": 49.9,
+        "odometer": 46290,
+        "station": {
+          "name": "North",
+          "city": "Krakow",
+          "location": {
+            "lat": 51.913,
+            "lon": 21.754
+          }
+        },
+        "mood": "good"
+      }
+    },
+    {
+      "id": "e172",
+      "createdAt": "2025-10-21T06:28:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-21T05:49:00.000Z"
+        },
+        "calories": 1024,
+        "with": []
+      }
+    },
+    {
+      "id": "e173",
+      "createdAt": "2025-10-21T12:02:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-21T11:49:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 64,
+        "distanceKilometers": 6.0
+      }
+    },
+    {
+      "id": "e174",
+      "createdAt": "2025-10-21T18:30:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-10-21T17:24:00.000Z"
+        },
+        "hours": 8.9,
+        "quality": 2
+      }
+    },
+    {
+      "id": "e175",
+      "createdAt": "2025-10-22T02:24:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-22T01:28:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 68,
+        "distanceKilometers": 34.0,
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e176",
+      "createdAt": "2025-10-22T08:05:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-22T07:35:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 57,
+        "distanceKilometers": 2.8
+      }
+    },
+    {
+      "id": "e177",
+      "createdAt": "2025-10-22T17:10:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-22T16:47:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 97,
+        "mood": 3
+      }
+    },
+    {
+      "id": "e178",
+      "createdAt": "2025-10-22T22:14:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-22T21:24:00.000Z"
+        },
+        "text": "",
+        "tags": [
+          "morning",
+          "idea"
+        ]
+      }
+    },
+    {
+      "id": "e179",
+      "createdAt": "2025-10-23T04:04:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-23T03:49:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 58,
+        "distanceKilometers": 28.0,
+        "tags": [
+          "easy",
+          "morning",
+          "rain"
+        ],
+        "mood": 5
+      }
+    },
+    {
+      "id": "e180",
+      "createdAt": "2025-10-23T11:42:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-18T10:42:00.000Z"
+        },
+        "calories": 730,
+        "with": []
+      }
+    },
+    {
+      "id": "e181",
+      "createdAt": "2025-10-23T21:04:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-23T20:23:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 55,
+        "distanceKilometers": 9.4,
+        "tags": [
+          "easy",
+          "rain"
+        ]
+      }
+    },
+    {
+      "id": "e182",
+      "createdAt": "2025-10-24T01:29:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-24T01:26:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": [
+          "idea",
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e183",
+      "createdAt": "2025-10-24T09:20:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-24T09:16:00.000Z"
+        },
+        "calories": "unknown",
+        "with": [
+          "Ada",
+          "Dee"
+        ],
+        "mood": 2
+      }
+    },
+    {
+      "id": "e184",
+      "createdAt": "2025-10-24T15:39:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-24T14:25:00.000Z"
+        },
+        "calories": 410,
+        "with": []
+      }
+    },
+    {
+      "id": "e185",
+      "createdAt": "2025-10-24T22:42:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-24T22:35:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 147,
+        "mood": 3
+      }
+    },
+    {
+      "id": "e186",
+      "createdAt": "2025-10-25T07:14:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-25T05:57:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 152,
+        "distanceKilometers": 14.9,
+        "tags": [
+          "race",
+          "evening"
+        ]
+      }
+    },
+    {
+      "id": "e187",
+      "createdAt": "2025-10-25T12:04:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-25T11:06:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 142,
+        "distanceKilometers": 39.8
+      }
+    },
+    {
+      "id": "e188",
+      "createdAt": "2025-10-25T19:56:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-25T18:49:00.000Z"
+        },
+        "calories": 431,
+        "with": []
+      }
+    },
+    {
+      "id": "e189",
+      "createdAt": "2025-10-26T02:17:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-26T01:22:00.000Z"
+        },
+        "calories": 597,
+        "with": []
+      }
+    },
+    {
+      "id": "e190",
+      "createdAt": "2025-10-26T11:13:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-26T10:52:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 54,
+        "distanceKilometers": 8.7
+      }
+    },
+    {
+      "id": "e191",
+      "createdAt": "2025-10-26T19:03:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-10-26T18:42:00.000Z"
+        },
+        "litres": 38.0,
+        "odometer": 47030,
+        "station": {
+          "name": "Hill",
+          "city": "Poznan",
+          "location": {
+            "lat": 49.518,
+            "lon": 21.809
+          }
+        }
+      }
+    },
+    {
+      "id": "e192",
+      "createdAt": "2025-10-26T23:30:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-26T22:20:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 136,
+        "distanceKilometers": 21.2,
+        "mood": 3
+      }
+    },
+    {
+      "id": "e193",
+      "createdAt": "2025-10-27T07:41:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-10-27T07:40:00.000Z"
+        },
+        "hours": 6.5,
+        "quality": 3
+      }
+    },
+    {
+      "id": "e194",
+      "createdAt": "2025-10-27T15:00:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-27T14:51:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 93,
+        "distanceKilometers": 26.6,
+        "tags": [
+          "evening",
+          "easy"
+        ]
+      }
+    },
+    {
+      "id": "e195",
+      "createdAt": "2025-10-27T23:25:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-27T22:08:00.000Z"
+        },
+        "calories": 421,
+        "with": [],
+        "note": null,
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e196",
+      "createdAt": "2025-10-28T06:45:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-28T06:20:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 23,
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e197",
+      "createdAt": "2025-10-28T13:23:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-16T12:02:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 132,
+        "distanceKilometers": 38.8,
+        "tags": [
+          "easy",
+          "morning"
+        ],
+        "mood": 2
+      }
+    },
+    {
+      "id": "e198",
+      "createdAt": "2025-10-28T19:16:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-10-28T18:59:00.000Z"
+        },
+        "litres": 23.7,
+        "odometer": 47289,
+        "station": {
+          "name": "North",
+          "city": "Poznan",
+          "location": {
+            "lat": 49.86,
+            "lon": 15.749
+          }
+        },
+        "mood": 1
+      }
+    },
+    {
+      "id": "e199",
+      "createdAt": "2025-10-29T03:40:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-10-29T03:00:00.000Z"
+        },
+        "litres": 45.0,
+        "odometer": 47326,
+        "station": {
+          "name": "Hill",
+          "city": "Poznan",
+          "location": {
+            "lat": 51.489,
+            "lon": 15.988
+          }
+        }
+      }
+    },
+    {
+      "id": "e200",
+      "createdAt": "2025-10-29T10:24:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-10-29T09:01:00.000Z"
+        },
+        "text": "new shoes",
+        "tags": [
+          "idea",
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e201",
+      "createdAt": "2025-10-29T14:56:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-29T13:34:00.000Z"
+        },
+        "calories": 871,
+        "with": [
+          "Dee"
+        ],
+        "note": null,
+        "mood": "good"
+      }
+    },
+    {
+      "id": "e202",
+      "createdAt": "2025-10-29T21:27:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-29T20:32:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 86,
+        "distanceKilometers": 4.0,
+        "tags": [
+          "rain"
+        ]
+      }
+    },
+    {
+      "id": "e203",
+      "createdAt": "2025-10-30T06:28:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-10-30T05:25:00.000Z"
+        },
+        "hours": 9.2
+      }
+    },
+    {
+      "id": "e204",
+      "createdAt": "2025-10-30T11:12:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-30T09:43:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 148,
+        "mood": 1
+      }
+    },
+    {
+      "id": "e205",
+      "createdAt": "2025-10-30T18:36:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-10-30T17:16:00.000Z"
+        },
+        "hours": 6.1,
+        "quality": 3
+      }
+    },
+    {
+      "id": "e206",
+      "createdAt": "2025-10-31T04:35:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-31T03:20:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 75,
+        "distanceKilometers": 8.4
+      }
+    },
+    {
+      "id": "e207",
+      "createdAt": "2025-10-31T08:25:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-10-31T08:20:00.000Z"
+        },
+        "litres": 39.3,
+        "odometer": 47622,
+        "station": {
+          "name": "River",
+          "city": "Poznan",
+          "location": {
+            "lat": 50.089,
+            "lon": 15.269
+          }
+        },
+        "mood": 4
+      }
+    },
+    {
+      "id": "e208",
+      "createdAt": "2025-10-31T15:56:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-10-31T15:33:00.000Z"
+        },
+        "hours": 5.2,
+        "quality": 2,
+        "mood": 4
+      }
+    },
+    {
+      "id": "e209",
+      "createdAt": "2025-11-01T01:52:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-11-01T01:13:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": [
+          "idea"
+        ]
+      }
+    },
+    {
+      "id": "e210",
+      "createdAt": "2025-11-01T06:01:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-01T05:50:00.000Z"
+        },
+        "calories": 617,
+        "with": [
+          "Cyd",
+          "Ben"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e211",
+      "createdAt": "2025-11-01T13:48:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-01T12:40:00.000Z"
+        },
+        "calories": 739,
+        "with": [
+          "Cyd"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e212",
+      "createdAt": "2025-11-01T19:27:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-01T18:26:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 179,
+        "distanceKilometers": 24.6
+      }
+    },
+    {
+      "id": "e213",
+      "createdAt": "2025-11-02T05:51:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-02T05:41:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 82,
+        "distanceKilometers": 24.6,
+        "tags": [
+          "evening",
+          "rain",
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e214",
+      "createdAt": "2025-11-02T11:58:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-16T10:53:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 96,
+        "mood": 1
+      }
+    },
+    {
+      "id": "e215",
+      "createdAt": "2025-11-02T16:39:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-02T15:49:00.000Z"
+        },
+        "calories": 594,
+        "with": [
+          "Ben",
+          "Dee"
+        ]
+      }
+    },
+    {
+      "id": "e216",
+      "createdAt": "2025-11-03T02:06:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-03T00:56:00.000Z"
+        },
+        "calories": 610,
+        "with": [
+          "Cyd"
+        ],
+        "mood": 1
+      }
+    },
+    {
+      "id": "e217",
+      "createdAt": "2025-11-03T07:37:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-03T07:05:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 44,
+        "distanceKilometers": 39.1
+      }
+    },
+    {
+      "id": "e218",
+      "createdAt": "2025-11-03T16:00:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-03T15:50:00.000Z"
+        },
+        "calories": 547,
+        "with": [],
+        "note": null,
+        "mood": 4
+      }
+    },
+    {
+      "id": "e219",
+      "createdAt": "2025-11-03T23:32:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-03T22:39:00.000Z"
+        },
+        "calories": 238,
+        "with": [],
+        "note": null
+      }
+    },
+    {
+      "id": "e220",
+      "createdAt": "2025-11-04T03:42:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-04T02:47:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 33,
+        "distanceKilometers": 13.1
+      }
+    },
+    {
+      "id": "e221",
+      "createdAt": "2025-11-04T11:09:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-04T10:55:00.000Z"
+        },
+        "calories": 930,
+        "with": [],
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e222",
+      "createdAt": "2025-11-04T20:26:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-04T19:34:00.000Z"
+        },
+        "calories": "unknown",
+        "with": [
+          "Dee"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e223",
+      "createdAt": "2025-11-05T02:40:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-11-05T01:50:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": []
+      }
+    },
+    {
+      "id": "e224",
+      "createdAt": "2025-11-05T10:08:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-05T08:49:00.000Z"
+        },
+        "hours": 4.6,
+        "quality": 5
+      }
+    },
+    {
+      "id": "e225",
+      "createdAt": "2025-11-05T15:22:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-05T14:13:00.000Z"
+        },
+        "calories": 905,
+        "with": [],
+        "mood": 2
+      }
+    },
+    {
+      "id": "e226",
+      "createdAt": "2025-11-05T22:17:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-05T20:54:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 136,
+        "distanceKilometers": 11.1,
+        "mood": 3
+      }
+    },
+    {
+      "id": "e227",
+      "createdAt": "2025-11-06T07:14:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-06T06:29:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 161,
+        "distanceKilometers": 22.6,
+        "tags": [
+          "rain"
+        ],
+        "mood": 5
+      }
+    },
+    {
+      "id": "e228",
+      "createdAt": "2025-11-06T13:39:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-06T12:42:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 142,
+        "distanceKilometers": 29.4
+      }
+    },
+    {
+      "id": "e229",
+      "createdAt": "2025-11-06T20:11:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-11-06T18:59:00.000Z"
+        },
+        "text": "long week",
+        "tags": [],
+        "mood": 4
+      }
+    },
+    {
+      "id": "e230",
+      "createdAt": "2025-11-07T03:11:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-07T02:24:00.000Z"
+        },
+        "calories": 842,
+        "with": [
+          "Ben"
+        ]
+      }
+    },
+    {
+      "id": "e231",
+      "createdAt": "2025-11-07T11:26:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-09-10T11:06:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 24,
+        "distanceKilometers": 14.7
+      }
+    },
+    {
+      "id": "e232",
+      "createdAt": "2025-11-07T18:57:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-07T18:55:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 113,
+        "tags": [
+          "easy"
+        ],
+        "mood": 4
+      }
+    },
+    {
+      "id": "e233",
+      "createdAt": "2025-11-07T22:28:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-07T22:14:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 121,
+        "distanceKilometers": 15.4,
+        "mood": 1
+      }
+    },
+    {
+      "id": "e234",
+      "createdAt": "2025-11-08T06:01:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-11-08T05:34:00.000Z"
+        },
+        "text": "",
+        "tags": []
+      }
+    },
+    {
+      "id": "e235",
+      "createdAt": "2025-11-08T14:10:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-08T13:28:00.000Z"
+        },
+        "hours": 6.9
+      }
+    },
+    {
+      "id": "e236",
+      "createdAt": "2025-11-08T21:44:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-08T20:18:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 108,
+        "distanceKilometers": 3.0,
+        "tags": [
+          "easy"
+        ],
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "e237",
+      "createdAt": "2025-11-09T05:33:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-09T05:31:00.000Z"
+        },
+        "calories": 332,
+        "with": [
+          "Dee",
+          "Ada"
+        ],
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "e238",
+      "createdAt": "2025-11-09T12:22:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-09T11:21:00.000Z"
+        },
+        "calories": 937,
+        "with": [
+          "Ben",
+          "Cyd"
+        ],
+        "mood": "good"
+      }
+    },
+    {
+      "id": "e239",
+      "createdAt": "2025-11-09T18:43:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-09T17:27:00.000Z"
+        },
+        "calories": 369,
+        "with": [
+          "Ada",
+          "Cyd"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e240",
+      "createdAt": "2025-11-09T23:04:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-09T22:22:00.000Z"
+        },
+        "hours": 8.3,
+        "quality": 3
+      }
+    },
+    {
+      "id": "e241",
+      "createdAt": "2025-11-10T06:36:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-11-10T05:16:00.000Z"
+        },
+        "text": "call the garage",
+        "tags": [
+          "todo",
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e242",
+      "createdAt": "2025-11-10T16:04:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-10T15:36:00.000Z"
+        },
+        "calories": 684,
+        "with": [
+          "Ada",
+          "Dee"
+        ],
+        "mood": 5
+      }
+    },
+    {
+      "id": "e243",
+      "createdAt": "2025-11-10T23:30:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-10T23:23:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 141
+      }
+    },
+    {
+      "id": "e244",
+      "createdAt": "2025-11-11T05:25:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-11T04:15:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 69,
+        "distanceKilometers": 30.4,
+        "tags": [
+          "hard"
+        ],
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "e245",
+      "createdAt": "2025-11-11T11:35:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-11-11T10:06:00.000Z"
+        },
+        "text": "call the garage",
+        "tags": []
+      }
+    },
+    {
+      "id": "e246",
+      "createdAt": "2025-11-11T19:33:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-11T19:14:00.000Z"
+        },
+        "calories": 936,
+        "with": [
+          "Dee",
+          "Cyd"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e247",
+      "createdAt": "2025-11-12T01:19:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-12T01:05:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 61,
+        "distanceKilometers": 26.4
+      }
+    },
+    {
+      "id": "e248",
+      "createdAt": "2025-11-12T07:41:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-10-01T06:53:00.000Z"
+        },
+        "calories": "unknown",
+        "with": [],
+        "note": null
+      }
+    },
+    {
+      "id": "e249",
+      "createdAt": "2025-11-12T14:53:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-12T13:48:00.000Z"
+        },
+        "hours": 9.1,
+        "quality": 2
+      }
+    },
+    {
+      "id": "e250",
+      "createdAt": "2025-11-12T21:19:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-12T20:37:00.000Z"
+        },
+        "hours": 7.9,
+        "quality": 1
+      }
+    },
+    {
+      "id": "e251",
+      "createdAt": "2025-11-13T04:25:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-13T03:18:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 170,
+        "distanceKilometers": 33.8,
+        "tags": [
+          "race",
+          "easy",
+          "hard"
+        ],
+        "mood": 3
+      }
+    },
+    {
+      "id": "e252",
+      "createdAt": "2025-11-13T13:01:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-13T12:50:00.000Z"
+        },
+        "hours": 9.8,
+        "quality": 2,
+        "mood": 1
+      }
+    },
+    {
+      "id": "e253",
+      "createdAt": "2025-11-13T21:22:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-13T20:21:00.000Z"
+        },
+        "hours": 4.9,
+        "quality": 2
+      }
+    },
+    {
+      "id": "e254",
+      "createdAt": "2025-11-14T03:35:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-14T02:40:00.000Z"
+        },
+        "calories": 654,
+        "with": []
+      }
+    },
+    {
+      "id": "e255",
+      "createdAt": "2025-11-14T09:57:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-14T09:56:00.000Z"
+        },
+        "hours": 8.4,
+        "quality": 1
+      }
+    },
+    {
+      "id": "e256",
+      "createdAt": "2025-11-14T17:53:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-14T17:15:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 127,
+        "distanceKilometers": 2.9
+      }
+    },
+    {
+      "id": "e257",
+      "createdAt": "2025-11-14T22:55:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-14T21:53:00.000Z"
+        },
+        "hours": 6.7,
+        "quality": 5,
+        "mood": 4
+      }
+    },
+    {
+      "id": "e258",
+      "createdAt": "2025-11-15T08:04:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-11-15T07:15:00.000Z"
+        },
+        "text": "long week",
+        "tags": [
+          "morning",
+          "idea"
+        ]
+      }
+    },
+    {
+      "id": "e259",
+      "createdAt": "2025-11-15T15:22:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-11-15T14:49:00.000Z"
+        },
+        "litres": 24.7,
+        "odometer": 49546,
+        "station": {
+          "name": "Hill",
+          "city": "Poznan",
+          "location": {
+            "lat": 50.306,
+            "lon": 16.532
+          }
+        }
+      }
+    },
+    {
+      "id": "e260",
+      "createdAt": "2025-11-15T20:51:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-15T20:39:00.000Z"
+        },
+        "calories": 610,
+        "with": [
+          "Dee",
+          "Cyd"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e261",
+      "createdAt": "2025-11-16T05:14:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-11-16T04:25:00.000Z"
+        },
+        "text": "long week",
+        "tags": [
+          "todo"
+        ]
+      }
+    },
+    {
+      "id": "e262",
+      "createdAt": "2025-11-16T12:08:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-16T11:05:00.000Z"
+        },
+        "calories": 821,
+        "with": [
+          "Cyd"
+        ],
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "e263",
+      "createdAt": "2025-11-16T18:46:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-16T18:09:00.000Z"
+        },
+        "calories": 702,
+        "with": [],
+        "note": null,
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e264",
+      "createdAt": "2025-11-17T01:22:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-11-17T00:35:00.000Z"
+        },
+        "litres": 27.4,
+        "odometer": 49731,
+        "station": {
+          "name": "Hill",
+          "city": "Poznan",
+          "location": {
+            "lat": 53.636,
+            "lon": 21.909
+          }
+        }
+      }
+    },
+    {
+      "id": "e265",
+      "createdAt": "2025-11-17T06:31:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-09-30T06:00:00.000Z"
+        },
+        "calories": 221,
+        "with": []
+      }
+    },
+    {
+      "id": "e266",
+      "createdAt": "2025-11-17T15:28:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-17T14:29:00.000Z"
+        },
+        "calories": 233,
+        "with": [
+          "Cyd",
+          "Ben"
+        ],
+        "mood": 3
+      }
+    },
+    {
+      "id": "e267",
+      "createdAt": "2025-11-17T23:14:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-17T22:42:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 162
+      }
+    },
+    {
+      "id": "e268",
+      "createdAt": "2025-11-18T06:26:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-18T05:07:00.000Z"
+        },
+        "calories": 1004,
+        "with": [
+          "Dee",
+          "Cyd"
+        ],
+        "mood": 4
+      }
+    },
+    {
+      "id": "e269",
+      "createdAt": "2025-11-18T10:10:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-18T09:15:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 87,
+        "tags": [
+          "rain"
+        ]
+      }
+    },
+    {
+      "id": "e270",
+      "createdAt": "2025-11-18T18:17:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-18T17:03:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 109,
+        "distanceKilometers": 3.5
+      }
+    },
+    {
+      "id": "e271",
+      "createdAt": "2025-11-19T02:17:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-11-19T00:53:00.000Z"
+        },
+        "text": "rain all day",
+        "tags": [
+          "idea",
+          "todo"
+        ]
+      }
+    },
+    {
+      "id": "e272",
+      "createdAt": "2025-11-19T07:11:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-19T05:42:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 44,
+        "distanceKilometers": 1.8
+      }
+    },
+    {
+      "id": "e273",
+      "createdAt": "2025-11-19T15:32:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-11-19T15:26:00.000Z"
+        },
+        "litres": 55.9,
+        "odometer": 50064,
+        "station": {
+          "name": "Hill",
+          "city": "Gdansk",
+          "location": {
+            "lat": 54.316,
+            "lon": 15.862
+          }
+        },
+        "mood": 4
+      }
+    },
+    {
+      "id": "e274",
+      "createdAt": "2025-11-20T00:16:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-19T23:41:00.000Z"
+        },
+        "hours": 9.5,
+        "quality": 2,
+        "mood": 4
+      }
+    },
+    {
+      "id": "e275",
+      "createdAt": "2025-11-20T04:49:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-20T03:51:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 158,
+        "tags": [
+          "evening",
+          "rain",
+          "hard"
+        ],
+        "mood": "bad"
+      }
+    },
+    {
+      "id": "e276",
+      "createdAt": "2025-11-20T11:31:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-20T10:14:00.000Z"
+        },
+        "calories": 180,
+        "with": [],
+        "note": null
+      }
+    },
+    {
+      "id": "e277",
+      "createdAt": "2025-11-20T21:29:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-20T21:15:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 44,
+        "distanceKilometers": 35.4,
+        "tags": [
+          "hard"
+        ]
+      }
+    },
+    {
+      "id": "e278",
+      "createdAt": "2025-11-21T04:25:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-21T03:36:00.000Z"
+        },
+        "calories": 1134,
+        "with": [],
+        "note": null
+      }
+    },
+    {
+      "id": "e279",
+      "createdAt": "2025-11-21T08:59:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-21T08:19:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 175,
+        "distanceKilometers": 36.1,
+        "tags": [
+          "race",
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e280",
+      "createdAt": "2025-11-21T18:44:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-21T18:03:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 161,
+        "distanceKilometers": 17.3
+      }
+    },
+    {
+      "id": "e281",
+      "createdAt": "2025-11-22T01:55:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-22T01:38:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 129,
+        "distanceKilometers": 28.1,
+        "mood": 2
+      }
+    },
+    {
+      "id": "e282",
+      "createdAt": "2025-11-22T05:00:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-10-20T03:36:00.000Z"
+        },
+        "litres": 39.6,
+        "odometer": 50397,
+        "station": {
+          "name": "River",
+          "city": "Krakow",
+          "location": {
+            "lat": 51.84,
+            "lon": 18.14
+          }
+        },
+        "mood": 2
+      }
+    },
+    {
+      "id": "e283",
+      "createdAt": "2025-11-22T12:47:00.000Z",
+      "data": {
+        "type": "note",
+        "happenedAt": {
+          "@time": "2025-11-22T11:58:00.000Z"
+        },
+        "text": "call the garage",
+        "tags": [],
+        "mood": "tired"
+      }
+    },
+    {
+      "id": "e284",
+      "createdAt": "2025-11-22T20:44:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-22T20:30:00.000Z"
+        },
+        "hours": 4.7
+      }
+    },
+    {
+      "id": "e285",
+      "createdAt": "2025-11-23T03:42:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-23T03:13:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 54,
+        "tags": [
+          "morning"
+        ]
+      }
+    },
+    {
+      "id": "e286",
+      "createdAt": "2025-11-23T09:05:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-23T08:44:00.000Z"
+        },
+        "calories": 199,
+        "with": [
+          "Cyd"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e287",
+      "createdAt": "2025-11-23T17:38:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-23T17:13:00.000Z"
+        },
+        "activity": "swim",
+        "durationMinutes": 83,
+        "mood": 3
+      }
+    },
+    {
+      "id": "e288",
+      "createdAt": "2025-11-24T02:37:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-24T01:40:00.000Z"
+        },
+        "hours": 5.8
+      }
+    },
+    {
+      "id": "e289",
+      "createdAt": "2025-11-24T09:58:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-24T09:02:00.000Z"
+        },
+        "hours": 9.2,
+        "quality": 2
+      }
+    },
+    {
+      "id": "e290",
+      "createdAt": "2025-11-24T16:55:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-24T16:29:00.000Z"
+        },
+        "calories": 1066,
+        "with": [
+          "Ada",
+          "Ben"
+        ]
+      }
+    },
+    {
+      "id": "e291",
+      "createdAt": "2025-11-24T20:20:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-24T18:55:00.000Z"
+        },
+        "hours": 9.6
+      }
+    },
+    {
+      "id": "e292",
+      "createdAt": "2025-11-25T03:46:00.000Z",
+      "data": {
+        "type": "fuel",
+        "happenedAt": {
+          "@time": "2025-11-25T03:18:00.000Z"
+        },
+        "litres": 47.5,
+        "odometer": 50767,
+        "station": {
+          "name": "Hill",
+          "city": "Poznan",
+          "location": {
+            "lat": 54.492,
+            "lon": 17.506
+          }
+        }
+      }
+    },
+    {
+      "id": "e293",
+      "createdAt": "2025-11-25T12:06:00.000Z",
+      "data": {
+        "type": "meal",
+        "happenedAt": {
+          "@time": "2025-11-25T11:04:00.000Z"
+        },
+        "calories": 1052,
+        "with": [
+          "Ada"
+        ],
+        "note": null
+      }
+    },
+    {
+      "id": "e294",
+      "createdAt": "2025-11-25T19:39:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-25T18:12:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 145,
+        "distanceKilometers": 17.6,
+        "tags": [
+          "evening",
+          "hard",
+          "easy"
+        ]
+      }
+    },
+    {
+      "id": "e295",
+      "createdAt": "2025-11-26T00:14:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-25T23:13:00.000Z"
+        },
+        "activity": "run",
+        "durationMinutes": 117,
+        "distanceKilometers": 29.3
+      }
+    },
+    {
+      "id": "e296",
+      "createdAt": "2025-11-26T07:13:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-26T06:33:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 60,
+        "distanceKilometers": 16.9
+      }
+    },
+    {
+      "id": "e297",
+      "createdAt": "2025-11-26T16:46:00.000Z",
+      "data": {
+        "type": "sleep",
+        "happenedAt": {
+          "@time": "2025-11-26T16:04:00.000Z"
+        },
+        "hours": 5.3
+      }
+    },
+    {
+      "id": "e298",
+      "createdAt": "2025-11-26T23:14:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-26T22:09:00.000Z"
+        },
+        "activity": "bike",
+        "durationMinutes": 149,
+        "distanceKilometers": 28,
+        "mood": 3
+      }
+    },
+    {
+      "id": "e299",
+      "createdAt": "2025-11-27T04:03:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-10-16T03:43:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 177,
+        "distanceKilometers": 40.1,
+        "tags": [
+          "hard",
+          "evening",
+          "rain"
+        ]
+      }
+    },
+    {
+      "id": "e300",
+      "createdAt": "2025-11-27T13:09:00.000Z",
+      "data": {
+        "type": "workout",
+        "happenedAt": {
+          "@time": "2025-11-27T12:39:00.000Z"
+        },
+        "activity": "walk",
+        "durationMinutes": 115,
+        "distanceKilometers": 23.8
+      }
+    }
+  ]
+}
