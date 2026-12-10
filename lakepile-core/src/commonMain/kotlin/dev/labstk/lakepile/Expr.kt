@@ -192,6 +192,12 @@ public sealed interface PathStep {
         init {
             checkWritable(name, "A field name")
         }
+
+        /**
+         * The name as the text of a query writes it: as it is when it is an identifier, and in
+         * backticks otherwise, with a character that could start a new line written as an escape.
+         */
+        override fun toString(): String = printedName(name)
     }
 
     /** The item at [index] of a list, counted from 0. */

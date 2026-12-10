@@ -235,6 +235,13 @@ public data class Named(
     init {
         if (name != null) checkWritable(name, "A column name")
     }
+
+    /**
+     * The column as DamQL text, with a parameter name in place of each value: `week = bucket(_createdAt, :literal1)`.
+     * No value is printed, and the name is written as the text of a query writes it, so that it
+     * cannot start a new line.
+     */
+    override fun toString(): String = printed(this)
 }
 
 /**

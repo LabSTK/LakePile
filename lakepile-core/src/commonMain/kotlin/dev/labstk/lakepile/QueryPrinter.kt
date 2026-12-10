@@ -48,6 +48,20 @@ internal fun printed(aggregate: Aggregate): String {
     return DamqlWriter(inlineLiterals = false, names).also { it.aggregate(aggregate) }.result().text
 }
 
+/** [column] as text with its values lifted out: its name, when it has one, and its expression. */
+internal fun printed(column: Named): String {
+    val names = HashSet<String>()
+    collectParameterNames(column.expr, names)
+    return DamqlWriter(inlineLiterals = false, names).also { it.column(column) }.result().text
+}
+
+/**
+ * [name] as the printer writes a name: as it is when it is an identifier, and in backticks
+ * otherwise, with every character that could start a line or turn the text around as an escape.
+ */
+internal fun printedName(name: String): String =
+    DamqlWriter(inlineLiterals = false, emptySet()).also { it.name(name, startsOperand = false) }.result().text
+
 /** The names of the parameters that [query] uses. */
 internal fun parameterNames(query: Query): Set<String> {
     val names = HashSet<String>()
@@ -215,11 +229,15 @@ internal class DamqlWriter(
         arguments(aggregate.arguments)
     }
 
+    fun column(column: Named) {
+        columnName(column.name)
+        expression(column.expr)
+    }
+
     private fun columns(columns: List<Named>) {
         for ((index, column) in columns.withIndex()) {
             if (index > 0) text.append(", ")
-            columnName(column.name)
-            expression(column.expr)
+            column(column)
         }
     }
 
@@ -330,7 +348,7 @@ internal class DamqlWriter(
      * A name: as it is when it is an identifier, in backticks otherwise. Where an operand
      * starts, `true`, `false`, `null` and `not` would be read as words, so they are quoted too.
      */
-    private fun name(
+    fun name(
         name: String,
         startsOperand: Boolean,
     ) {

@@ -340,6 +340,40 @@ class QueryPrinterTest {
     }
 
     @Test
+    fun printingAnyPartOfAQueryShowsANameWithNoLineBreakAndNoMarkOfDirection() {
+        // A name comes from the text of a query, so from whoever wrote it. Printed as it is, it could forge a line of a log.
+        val forged = "line\nbreak \u202E turned"
+        val asAName = "`line\\nbreak \\u202e turned`"
+        val step = PathStep.Name(forged)
+        val column = Named(forged, call("==", Expr.Field(listOf(step)), literal("anna@example.org")))
+
+        assertEquals(asAName, step.toString())
+        assertEquals("$asAName = $asAName == :literal1", column.toString())
+        assertEquals("week = bucket(_createdAt, :literal1)", Named("week", call("bucket", field("_createdAt"), literal(7))).toString())
+        assertEquals("a", Named(null, a).toString())
+        assertEquals("route", PathStep.Name("route").toString())
+        assertEquals("`first name`", PathStep.Name("first name").toString())
+        for (printed in listOf(
+            step.toString(),
+            column.toString(),
+            listOf(step, PathStep.Index(0)).toString(),
+            Aggregate(forged, "max", listOf(Expr.Field(listOf(step)))).toString(),
+            SortKey(Expr.Field(listOf(step))).toString(),
+            Stage.Project(listOf(column)).toString(),
+            Query(forged, listOf(Stage.Extend(listOf(column))), forged).toString(),
+        )) {
+            // A query has a line for each stage. The line break of the name is in none of them.
+            assertFalse("line\nbreak" in printed, printed)
+            assertFalse('\u202E' in printed)
+            assertFalse("anna" in printed, printed)
+        }
+        // Both are still compared, copied and taken apart by what they hold.
+        assertEquals(PathStep.Name(forged), step.copy())
+        assertEquals(column, column.copy())
+        assertEquals(forged, column.component1())
+    }
+
+    @Test
     fun aPartOfAQueryPrintsItsNamesAndItsShape() {
         assertEquals("route.name", field("route", "name").toString())
         assertEquals(":activity", Expr.Param("activity").toString())
