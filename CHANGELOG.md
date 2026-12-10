@@ -6,6 +6,67 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.7 (2026-12-10)
+
+A lake runs queries. The stages `where`, `extend`, `project`, `sort`, `limit` and `distinct` run,
+from DamQL text and from a query built in Kotlin. Grouping and time zones are not run yet. Still
+a lake in memory, with no files. The decisions behind this version are in
+`docs/adr/0013-what-running-a-query-settled-beyond-its-design.md`, and what a query means is in
+`docs/spec/damql.md` §6 and §8.
+
+### Added
+
+- `lake.query(…)` runs a query and gives a `QueryResult`: its `rows`, the names of its
+  `columns`, `statistics` on what the run cost, and `warnings`. It takes DamQL text with its
+  parameters as pairs or as `QueryParams`, or a query built in Kotlin.
+- `collection.find(…)` gives the records of a collection that a query chooses: from text, from a
+  block (`find { where { … }; limit(20) }`), or all of them. It takes a query of `where`, `sort`
+  and `limit` stages only, and says so when it is given another.
+- `collection.deleteWhere(…)` deletes the records a condition is true for. It finds them all
+  before it deletes one, and refuses a condition that is true without looking at a record: that
+  is what `clear()` is for.
+- `lake.explain(…)` runs a query and gives the steps the lake took, with the rows that went
+  through each, as data and as text for a person.
+- `collection.describe()` gives the fields the records of a collection hold, with the kinds of
+  value in each and the number of records it is in.
+- A query that does not sort gives its rows in the order of arrival: by `_ingestedAt`, then by
+  `_id`. `sort _ingestedAt desc | limit n` reads the last `n` records and no other.
+- Limits on running a query, in `QueryLimits`: the rows it reads (`rowsScanned`, 10 000 000), the
+  rows it gives (`rowsReturned`, 10 000), the data it holds (`memoryBytes`, 64 MiB) and the time
+  it takes (`runTime`, 30 seconds). A query that goes beyond one fails with `limit_exceeded` and
+  gives nothing. They are set where a lake is opened (`queryLimits = …`), and `lake.info()`
+  reports them. A call that is cancelled ends its query.
+- A warning when a comparison was never true because its two sides were of kinds that cannot be
+  compared, a time and a text for example (`kind_mismatch`). The statistics count every such
+  comparison.
+- A failure about a query carries its diagnostics: `LakePileException.diagnostics`.
+- What every operator and function gives, in the specification (§6.1, §6.2): among them the
+  arithmetic of times (`now() - _createdAt`, `_createdAt + 1d`), a duration with a fixed unit as
+  a number, `like` with `*` and `?`, and `time(x)`.
+- Six codes of diagnostics: `misplaced_duration`, `missing_source`, `wrong_source`,
+  `not_supported_yet`, `always_true` and `kind_mismatch`.
+- Two datasets and 93 conformance fixtures that run a query on them, 244 fixtures in all, with a
+  suite that every kind of lake runs (`DamqlRunFixtures`).
+- A fuzz target that runs hostile query text against a lake (`DamqlRunFuzzTest`).
+- The guide page "Run a query".
+
+### Changed
+
+- `coalesce` and `integerDivide` are no longer in the language, and their builders are gone.
+  `if(a != null, a, b)` and `floor(a / b)` do the same.
+- A duration in months or years is refused where a number is expected (`misplaced_duration`):
+  `a > 1mo`, which 0.1.6 read without a word. It stays the unit of `bucket` and `shift`.
+- `QueryLimits` has four more properties and `LakeInfo` one. `LakePile` and `PileCollection` have
+  the calls that run a query, so a class that implements one of them has to add them.
+
+### Not in this version
+
+- `summarize`, the functions `bucket`, `shift`, `year`, `month`, `day`, `weekday` and `hour`, a
+  time without a zone (`@2026-11-22`) and the time zone of a query. A lake refuses a query that
+  uses one with `not_supported_yet`.
+- Results that change as the data does, and rows as a stream.
+- The long fuzzing run of the targets of DamQL.
+
 ## 0.1.6 (2026-12-10)
 
 Fixes for what the review of 0.1.5 found in the query language. A query can be written, checked
