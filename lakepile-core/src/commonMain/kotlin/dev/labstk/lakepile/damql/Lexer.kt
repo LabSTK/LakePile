@@ -7,6 +7,7 @@ import dev.labstk.lakepile.InternalLakePileApi
 import dev.labstk.lakepile.daysInMonth
 import dev.labstk.lakepile.isIdentifierPart
 import dev.labstk.lakepile.isIdentifierStart
+import dev.labstk.lakepile.isSafeToPrint
 import dev.labstk.lakepile.parseTime
 import dev.labstk.lakepile.printable
 import dev.labstk.lakepile.utf8Length
@@ -373,6 +374,17 @@ internal class Lexer(
                     return fail("A control character in a $noun", "Write it as an escape, such as \\t or \\u0007.", index, index + 1)
                 }
 
+                // What the printer writes as an escape is read only as an escape. As itself it could start a new
+                // line or turn the text around it, and a mark of direction works on past the closing quote.
+                !character.isSurrogate() && !isSafeToPrint(character) -> {
+                    return fail(
+                        whatCannotStandAsItself(character.code, noun),
+                        "Write it as an escape: ${escapeOf(character)}.",
+                        index,
+                        index + 1,
+                    )
+                }
+
                 else -> {
                     content.append(character)
                     index++
@@ -384,6 +396,19 @@ internal class Lexer(
         if (utf8Length(value) < 0) return fail(HALF_SURROGATE, HALF_SURROGATE_HINT, start, index)
         return Token(if (isName) TokenKind.QuotedName else TokenKind.Text, start, index, text = value)
     }
+
+    private fun whatCannotStandAsItself(
+        code: Int,
+        noun: String,
+    ): String =
+        when {
+            code == 0x2028 || code == 0x2029 -> "A line separator in a $noun"
+            code in 0x202A..0x202E || code in 0x2066..0x2069 -> "A mark that changes the direction of text, in a $noun"
+            else -> "A control character in a $noun"
+        }
+
+    /** [character] as the escape of a backslash, `u` and four hex digits, as the printer writes it. */
+    private fun escapeOf(character: Char): String = "\\u" + character.code.toString(16).padStart(4, '0')
 
     private fun unclosed(
         start: Int,

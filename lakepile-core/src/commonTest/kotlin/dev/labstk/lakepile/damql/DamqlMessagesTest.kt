@@ -80,6 +80,15 @@ class DamqlMessagesTest {
         )
 
     @Test
+    fun aMarkThatTurnsTheTextAroundWrittenAsItselfInAText() =
+        check(
+            "from accounts | where role == \"user\u202E\" and tenant == :tenant",
+            "syntax_error",
+            "A mark that changes the direction of text, in a text in the where stage, at line 1, column 36.",
+            "Write it as an escape: \\u202e.",
+        )
+
+    @Test
     fun aParameterWithADollarSign() =
         check(
             "from events | where type == \$type",

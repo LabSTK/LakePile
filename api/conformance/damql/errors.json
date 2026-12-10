@@ -72,6 +72,26 @@
       "diagnostics": [{"code": "syntax_error", "start": 23, "end": 24}]
     },
     {
+      "name": "mark-that-turns-the-text-around-in-a-text",
+      "damql": "from accounts | where role == \"user\u202e\" and tenant == :tenant",
+      "diagnostics": [{"code": "syntax_error", "start": 35, "end": 36}]
+    },
+    {
+      "name": "mark-that-turns-the-text-around-in-a-quoted-name",
+      "damql": "where `a\u2066` == 1",
+      "diagnostics": [{"code": "syntax_error", "start": 8, "end": 9}]
+    },
+    {
+      "name": "line-separator-in-a-text",
+      "damql": "where a == \"x\u2028y\"",
+      "diagnostics": [{"code": "syntax_error", "start": 13, "end": 14}]
+    },
+    {
+      "name": "control-character-above-ascii-in-a-text",
+      "damql": "where a == \"x\u0085y\"",
+      "diagnostics": [{"code": "syntax_error", "start": 13, "end": 14}]
+    },
+    {
       "name": "number-with-a-leading-zero",
       "damql": "where a == 007",
       "diagnostics": [{"code": "syntax_error", "start": 11, "end": 14}]

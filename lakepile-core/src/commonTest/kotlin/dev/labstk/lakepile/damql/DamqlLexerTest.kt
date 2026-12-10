@@ -282,6 +282,42 @@ class DamqlLexerTest {
     }
 
     @Test
+    fun aCharacterThatCouldChangeHowATextIsShownIsReadOnlyAsItsEscape() {
+        // What the printer writes as an escape, the reader takes only as an escape, in a text and in a name alike.
+        val marks = listOf('\u202A', '\u202B', '\u202C', '\u202D', '\u202E', '\u2066', '\u2067', '\u2068', '\u2069')
+        val separators = listOf('\u2028', '\u2029')
+        val controls = listOf('\u007F', '\u0080', '\u0085', '\u009F')
+
+        for (character in marks + separators + controls) {
+            val escape = "\\u" + character.code.toString(16).padStart(4, '0')
+            val what =
+                when (character) {
+                    in marks -> "A mark that changes the direction of text, in a"
+                    in separators -> "A line separator in a"
+                    else -> "A control character in a"
+                }
+            val inText = fault("where a == \"x${character}y\"")
+            assertEquals("syntax_error", inText.code, escape)
+            assertEquals("$what text", inText.what, escape)
+            assertEquals("Write it as an escape: $escape.", inText.hint)
+            assertEquals(13, inText.start, escape)
+            assertEquals(14, inText.end, escape)
+            val inName = fault("where `x${character}y` == 1")
+            assertEquals("$what name", inName.what, escape)
+            assertEquals("Write it as an escape: $escape.", inName.hint)
+            assertEquals(8, inName.start, escape)
+        }
+
+        // Written as an escape, each is read.
+        assertEquals("\u202E\u2066\u2028\u0085\u007F", only("\"\\u202e\\u2066\\u2028\\u0085\\u007f\"").text)
+        assertEquals("\u202E", only("`\\u202E`").text)
+        // The characters next to them stand as themselves.
+        for (character in listOf('~', '\u00A0', '\u2027', '\u202F', '\u2065', '\u206A')) {
+            assertEquals("x${character}y", only("\"x${character}y\"").text)
+        }
+    }
+
+    @Test
     fun aNumberThatIsNotOneIsRefused() {
         assertEquals("A number that starts with 0", fault("007").what)
         assertEquals("Write the number without the zeros in front.", fault("007").hint)

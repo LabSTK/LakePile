@@ -97,9 +97,9 @@
       "canonical": "where a == \"\" or a == \"say \\\"hi\\\"\" or a == \"back\\\\slash\" or a == \"tab\\there\" or a == \"Aé\" or a == \"żółć 😀\" or a == \"😀\""
     },
     {
-      "name": "text-with-marks-that-turn-the-text-around",
-      "damql": "where a == \"\\u202e\\u2066\" or a == \"\u202e\"",
-      "canonical": "where a == \"\\u202e\\u2066\" or a == \"\\u202e\""
+      "name": "text-with-marks-that-turn-the-text-around-written-as-escapes",
+      "damql": "where a == \"\\u202e\\u2066\" or `b\\u2028` == \"\\u0085\\u007f\"",
+      "canonical": "where a == \"\\u202e\\u2066\" or `b\\u2028` == \"\\u0085\\u007f\""
     },
     {
       "name": "text-that-looks-like-a-query",
