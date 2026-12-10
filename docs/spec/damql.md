@@ -4,9 +4,10 @@ This is the normative description of DamQL, the query language of LakePile: what
 how it is written as text, how it is printed, and what is checked before it runs. Where it and
 the code differ, one of them has a bug.
 
-Status: version 0.1.6. A query can be written, checked and printed; nothing runs one yet. §8
-says what a query means. It binds the executor, which a later version builds, and the reference
-of the functions comes with it. Everything here can still change between `0.x` versions.
+Status: version 0.1.6, and written ahead of it. In 0.1.6 a query can be written, checked and
+printed, and nothing runs one. What a query gives when it runs (§6.1, §6.2, §8, and the calls of
+§9 that run one) is written here first. It binds the executor, which the next version builds.
+Everything here can still change between `0.x` versions.
 
 Values, their kinds and their order are those of [the data model](data-model.md).
 
@@ -387,14 +388,12 @@ with another number cannot be made (§2), and a function with another number is 
 | Function | Arguments | Aggregate |
 |---|---|---|
 | `exists` | 1 | |
-| `coalesce` | 2 or more | |
 | `if` | 3 | |
 | `lower`, `upper`, `trim`, `len` | 1 | |
 | `concat` | 2 or more | |
 | `substr` | 2 or 3 | |
 | `abs`, `floor`, `ceil`, `toInt`, `toFloat` | 1 | |
 | `round` | 1 or 2 | |
-| `integerDivide` | 2 | |
 | `now` | 0 | |
 | `time`, `year`, `month`, `day`, `weekday`, `hour` | 1 | |
 | `bucket`, `shift` | 2 | |
@@ -404,12 +403,103 @@ with another number cannot be made (§2), and a function with another number is 
 | `sum`, `avg`, `min`, `max`, `countDistinct`, `first`, `last` | 1 | yes |
 | `argMax`, `argMin` | 2 | yes |
 
-What each of them does is specified with the executor. Every function is pure: none reads a
-file, the network, the environment or a clock, apart from `now`, which is the one moment the
-whole run of a query shares (§8). There are no regular expressions.
+What each of them does is in §6.1 and §6.2. Every function is pure: none reads a file, the
+network, the environment or a clock, apart from `now`, which is the one moment the whole run of
+a query shares (§8). There are no regular expressions.
 
 A lake refuses a stage, an operator or a function it does not know. It never skips what it does
 not understand, so a query written for a later version fails clearly on an earlier one.
+
+### 6.1 What the operators do
+
+Three things hold for every operator and every function:
+
+- **Nothing fails because of what a record holds.** Given a value of a kind it does not take,
+  an operator or a function gives null, or `false` where its answer is true or false.
+- **A missing argument counts as null.** Only `exists` and `typeOf` tell the two apart.
+- **A result that no value can hold is null:** a whole number outside 64 bits, a fractional
+  number that is not finite, a time outside the years 0000 to 9999.
+
+| Operator | Gives |
+|---|---|
+| `a or b` | `true` when `a` is true or `b` is true, otherwise `false`. §8 rule 1 says what counts as true |
+| `a and b` | `true` when `a` is true and `b` is true, otherwise `false` |
+| `not a` | `true` when `a` is not true, otherwise `false`. So `not null` and `not 5` are `true` |
+| `a == b` | `true` when the two stand at the same place in the order of the data model, a missing one counting as null. So two numbers are equal when they are the same number (`1 == 1.0`), two lists item by item, two objects field by field whatever the order of their fields, and two values of different kinds never |
+| `a != b` | what `not (a == b)` gives |
+| `a < b`, `a <= b`, `a > b`, `a >= b` | `true` when both are numbers, both are texts or both are times, and the order of the data model puts them that way. Otherwise `false` (§8 rule 3) |
+| `a =~ b` | `true` when both are texts that are the same once each is in lower case, as `lower` makes it |
+| `a in b` | `true` when `b` is a list and `a == item` holds for one of its items |
+| `a contains b`, `a startsWith b`, `a endsWith b` | `true` when both are texts and `b` stands somewhere in `a`, at its start, or at its end, once each is in lower case. An empty `b` is found in every text |
+| `a like b` | `true` when both are texts and the whole of `a` fits the pattern `b`, once each is in lower case. In a pattern `*` stands for any characters, none included, `?` for exactly one, and every other character for itself |
+| the four with `CaseSensitive` | the same as the one without, with both texts as they are |
+| `a + b`, `a - b`, `a * b` | for two numbers: the sum, the difference, the product. For times: below |
+| `a / b` | for two numbers: the quotient, always a `Float`. `7 / 2` is `3.5` |
+| `a % b` | for two numbers: what is left over when `a` is divided by `b`, with the sign of `a`. `-7 % 3` is `-1` |
+| `-a` | for a number: the number with the other sign |
+
+**Numbers.**
+
+- Two `Int`s give an `Int` with `+`, `-`, `*` and `%`. An `Int` with a `Float` gives a `Float`:
+  the `Int` is first made the nearest `Float`, which beyond 2 to the power of 53 is not always
+  the same number.
+- Dividing by zero gives null, with `/` and with `%`.
+
+**Times.** `Time - Time` is the `Int` of milliseconds between the two. `Time + Int`,
+`Int + Time` and `Time - Int` are the `Time` that many milliseconds later or earlier. No other
+arithmetic takes a time.
+
+**Durations.** A duration in seconds, minutes, hours, days or weeks is the `Int` of its
+milliseconds wherever a value can stand: `90s` is `90000`, and `1d` is `86400000`. So
+`(now() - _createdAt) / 1d` is an age in days, and `_createdAt > now() - 7d` keeps the last
+seven days. A duration in months or years has no fixed length and is no number. It is refused
+before the query runs (`misplaced_duration`, §7), with a hint to use `shift`, everywhere but as
+the unit of `bucket` and `shift`.
+
+**Texts.**
+
+- A character is a Unicode code point, as in the order of the data model: an emoji outside the
+  basic plane is one character. That is what `len`, `substr` and the `?` of a pattern count.
+- Lower and upper case are those of Unicode, with no regard to any one language: `I` is `i`
+  everywhere. A runtime knows the letters of the Unicode version it was built with, so a letter
+  that Unicode added lately can keep its case on an older runtime.
+- Texts are compared character by character. Two ways of writing the same letter, as one
+  character or as a letter followed by an accent, are two different texts.
+- `contains`, `startsWith`, `endsWith` and their `CaseSensitive` forms take time in proportion
+  to the lengths of the two texts, whatever the texts hold.
+- A pattern of `like` is at most **256** characters. A longer one ends the query with
+  `limit_exceeded`: the time `like` takes grows with its pattern, and a pattern can come from a
+  parameter or a field.
+- There is no way to write a `*` or a `?` that stands for itself in a pattern. `contains`
+  finds one.
+
+### 6.2 What the functions do
+
+| Function | Gives |
+|---|---|
+| `exists(x)` | `true` when `x` is there, also when it holds null; `false` when it is missing |
+| `if(c, a, b)` | `a` when `c` is true, otherwise `b` |
+| `typeOf(x)` | the kind of `x`, as a text: `"null"`, `"bool"`, `"int"`, `"float"`, `"text"`, `"time"`, `"list"`, `"object"`, or `"missing"` |
+| `lower(t)`, `upper(t)` | the text in lower case, in upper case |
+| `trim(t)` | the text without the white space at its two ends: the space, the tab, the line ends, and the other characters that Unicode calls white space |
+| `len(x)` | of a text, the number of its characters; of a list, the number of its items |
+| `concat(a, b, …)` | the texts, joined. Null when one of them is not a text |
+| `substr(t, start)`, `substr(t, start, length)` | the part of the text that begins at the character `start`, counted from 0, and is `length` characters long or runs to the end. A part that would reach beyond the end stops there, and a `start` beyond the end gives the empty text. Null when `start` or `length` is below 0 or is no `Int` |
+| `abs(n)` | the number without its sign |
+| `floor(n)`, `ceil(n)` | the nearest whole number that is not above `n`, not below `n`, as an `Int` |
+| `round(n)` | the nearest whole number, as an `Int`. A number halfway between two goes away from zero: `round(2.5)` is `3`, and `round(-2.5)` is `-3` |
+| `round(n, digits)` | `n` rounded to that many digits after the point, from 0 to 15, as a `Float`: `n` times 10 to the power of `digits`, rounded as `round(n)` rounds, and divided again, each step in 64-bit floating point. An `Int` is given back as it is |
+| `toInt(x)` | an `Int` as it is; a `Float` without its fraction (`3.9` is `3`, `-3.9` is `-3`); a text that is a whole number as §3.1 writes one, with or without `-` in front; a time as its milliseconds since 1970-01-01T00:00:00Z |
+| `toFloat(x)` | a `Float` as it is; an `Int` as the nearest `Float`; a text that is a number as §3.1 writes one, with or without `-` in front |
+| `now()` | the moment the run of the query started, a `Time`. Every row sees the same (§8 rule 10) |
+| `time(x)` | a `Time` as it is; a text in the form of RFC 3339 with `Z` or an offset, as the data model reads one; an `Int` as that many milliseconds since 1970-01-01T00:00:00Z |
+| `has(list, value)` | `true` when `list` is a list and `value == item` holds for one of its items |
+
+Whatever a row of this table does not name gives null, and `false` with `exists` and `has`:
+`lower(5)` is null, and so is `len` of an object.
+
+`bucket`, `shift`, `year`, `month`, `day`, `weekday`, `hour` and the aggregates are specified
+with the version that runs them. Until then a lake refuses a query that uses one (§8.2).
 
 ## 7. Checks before a query runs
 
@@ -420,7 +510,7 @@ Reading a text and checking a model never fail with an exception. They give **di
 | `code` | one of the codes below, for programs |
 | `message` | a sentence for people: what was found, what was expected, and where |
 | `hint` | what to do, when there is something useful to say |
-| `severity` | `error` or `warning`. Everything in this version is an error |
+| `severity` | `error` or `warning`. Every check of this section gives an error. The one warning comes with a result (§8.3) |
 | `start`, `end` | where in the text, when the query came from text: `start` is the first unit of the fault and `end` the one after its last |
 
 **Positions.** `start` and `end` count from 0 in the units of UTF-16, which is how a string is
@@ -459,6 +549,7 @@ then its expression. In a `summarize` the aggregates come before the group colum
 | `unknown_parameter` | The query uses a parameter that was not given. Checked only when the parameters are known |
 | `duplicate_column` | One stage gives two of its columns the same name (§7.1) |
 | `unnamed_column` | A column has no name and none can be made for it (§7.1) |
+| `misplaced_duration` | A duration in months or years stands where a value is expected: anywhere but as the unit of `bucket` and `shift` (§6.1). The hint says to use `shift` |
 | `invalid_collection_name` | The source is not a collection name an application can use (data model §7) |
 | `not_record_preserving` | Records were asked for, and the query has a stage other than `where`, `sort` and `limit` |
 | `query_too_long` | The text is longer than the limit `textBytes` |
@@ -471,7 +562,8 @@ A message for a misspelled stage, option, function or unit suggests the nearest 
 (`type in (1, 2, 3)`), `sort by a`, and `count(*)`.
 
 A lake that is handed a query with an error does not run it: it fails with `invalid_query`, or
-with `limit_exceeded` for the last three codes.
+with `limit_exceeded` for the last three codes. §8.2 says what else a lake checks before it
+runs a query.
 
 ### 7.1 Column names
 
@@ -509,12 +601,11 @@ both `sum`.
   conditions joined by `and` are the most one `where` takes. The hint says to use `in` for a
   list of alternatives, or a second `where`.
 - These are the limits of a query. They are separate from the limits on what is written to a
-  lake (data model §7). The limits on running a query (rows, memory, time) join them with the
-  executor.
+  lake (data model §7). The limits on running a query (rows, memory, time) are in §8.4.
 
 ## 8. What a query means
 
-These rules bind the executor. Nothing runs a query in this version.
+These rules say what the rows of a query are, on whichever lake it runs.
 
 1. **A condition is true or false.** There is no third answer. A value that is not the `Bool`
    `true` counts as false: `false`, `null`, a missing field, a number, a text.
@@ -526,7 +617,7 @@ These rules bind the executor. Nothing runs a query in this version.
    else is false, a missing side included. So `duration > 30` skips every record without a
    numeric `duration`, silently. Because that is the easiest way to an empty result by
    mistake, the rows that were false for this reason alone are counted and reported with the
-   result.
+   result (§8.3).
 4. **Equality across kinds is false**, except that an `Int` and a `Float` are equal when they
    are the same number.
 5. **Sorting** uses the order of the data model, in which missing stands just before null.
@@ -534,8 +625,8 @@ These rules bind the executor. Nothing runs a query in this version.
    `nulls first` or `nulls last`. A sort is stable: rows whose keys compare as equal keep the
    order they came in. **Grouping and `distinct`** use the same order, except that missing and
    null are one group, reported as null.
-6. **Arithmetic** on anything but numbers gives null. So do a whole number that overflows and a
-   division by zero. `Int / Int` is a `Float`; `integerDivide(a, b)` divides whole numbers.
+6. **Arithmetic** on anything but numbers gives null, apart from what rule 8 says of times. So
+   do a whole number that overflows and a division by zero. `Int / Int` is a `Float`.
 7. **Aggregates skip** null and missing. `sum` and `avg` also skip what is not a number. `min`
    and `max` use the order of the data model over what is left. `count()` counts rows, and
    `count(x)` the rows in which `x` is there and not null. The `sum` of nothing is `0`; `avg`,
@@ -554,9 +645,222 @@ These rules bind the executor. Nothing runs a query in this version.
    `@2026-11-22T00:00:00Z`), and where the days, weeks, months and years of `bucket`, `shift`
    and the date functions begin.
 10. **`now()`** is one moment for the whole run of a query: every row sees the same.
+11. **The order of rows.** `from` gives the rows of a collection in the order in which the lake
+    first stored their records: by `_ingestedAt`, the earliest first, and records with the same
+    `_ingestedAt` by `_id`, as the data model orders texts. A record that is changed keeps its
+    place. One that is deleted and written again is a new record and comes last. Every stage
+    but `sort` keeps the order of the rows it lets through. So a query without a `sort` answers
+    in the order of arrival, `limit 5` alone gives the five records that arrived first, and the
+    rows that a `sort` finds equal stay in the order of arrival. A query on one lake therefore
+    gives its rows in one order, whatever runtime the lake is on. `_ingestedAt` is each lake's
+    own (data model §4): in a lake that was filled from an export, the order of arrival is the
+    order in which the export was read.
 
 A query whose stages are only `where`, `sort` and `limit` gives back records as they are, and is
 called *record-preserving*. Any other stage gives rows that are no longer records.
+
+### 8.1 What each stage does
+
+| Stage | Does |
+|---|---|
+| `where c` | lets through the rows for which `c` is true |
+| `extend n = e, …` | gives each row a column `n` with the value of `e`. A column of that name is replaced where it stands, and a new one is added at the end. The columns are worked out from left to right, and each sees the ones before it: after `extend a = 1, b = a + 1`, `b` is `2` |
+| `project …` | gives rows with exactly the columns it names, in that order. Each is worked out from the row as it came in, so `project a = b, b = a` swaps the two |
+| `distinct …` | gives one row for each different combination of the values of its columns, with exactly those columns, at the place of the first row that had the combination. Two values are the same here when `==` holds for them, and of two that are the same the first one met is reported |
+| `sort k, …` | puts the rows in the order of its first key; rows that are equal in it in the order of the next key, and so on (rule 5). Rows that are equal in every key keep the order they came in |
+| `limit n offset m` | drops the first `m` rows and lets the next `n` through |
+| `summarize` | is not run by this version (§8.2) |
+
+- **A column that is missing.** When the expression of a column of `extend` or `project` is
+  missing, the row has no such column afterwards. Missing is not a value; null is one, and
+  stays. `distinct` reports a missing value as null (rule 5), so each of its rows has all its
+  columns.
+- **Reading a path.** `a.b` is the field `b` of `a` when `a` is an object that has one. `a[2]`
+  is the third item of `a` when `a` is a list that has one. Every other step gives missing: a
+  field of something that is no object, an index beyond the end of a list.
+- **A record as a row.** In a result (§8.3) a row that is still a record has the four names
+  `_id`, `_createdAt`, `_ingestedAt` and `_updatedAt` first, and then the fields of its content
+  in their order. `_data` is not written out: it would repeat the content. A field of the
+  content that has one of the four names is not written out either; `project` gives it another
+  name.
+
+### 8.2 Running a query
+
+A lake runs a query on the records it holds at the moment the run starts. A write that is made
+while the query runs changes nothing of what the query sees.
+
+**What is checked first.** Before a record is read, the lake reads the text (§3) and makes the
+checks of §7 with the parameters it was given: a parameter that the query uses and that was not
+given is an `unknown_parameter`. A parameter that is given and not used is no fault. The lake
+then makes four checks of its own:
+
+| Code | When |
+|---|---|
+| `missing_source` | A query without a source is handed to a lake. The hint says to start it with `from`, or to hand it to a collection |
+| `wrong_source` | A query that names one collection is handed to another |
+| `not_supported_yet` | The query uses a part of the language that this version does not run: the stage `summarize`; the functions `bucket`, `shift`, `year`, `month`, `day`, `weekday` and `hour`; a time without `Z` or an offset; the option `timeZone` |
+| `always_true` | A condition that is handed to `deleteWhere` is true without looking at a record (§8.6) |
+
+A query with an error is not run, and no record is read. The call fails with `invalid_query`,
+or with `limit_exceeded` for the three limits of §7.2. The failure carries all the diagnostics,
+and its message and hint are those of the first.
+
+**Rows or records.** A query is run in one of two ways:
+
+| Asked of | Gives | Takes |
+|---|---|---|
+| a lake (`query`) | rows, with what §8.3 says about them | any query that names its source |
+| a collection (`find`) | the records themselves, in the order of the query | a record-preserving query without a source, or with that collection as its source. Any other query is a `not_record_preserving`, with a hint to ask the lake |
+
+A query without a stage gives every record of its collection.
+
+### 8.3 The result
+
+| Part | Is |
+|---|---|
+| `columns` | the names of the columns, in order. After a `project` or a `distinct`: the names that stage gives, then those a later `extend` adds, whether or not a row has a value for each. For rows that are still records: the four names of a record, then every other name that a row has, in the order in which the rows first have them |
+| `rows` | the rows, in the order of the query: each an object with the columns it has |
+| `statistics` | `rowsScanned`, how many rows the lake read from the collection; `rowsReturned`, how many rows the result has; and `kindMismatches`, the comparisons that could not be made (below) |
+| `warnings` | diagnostics of severity `warning`. A result with a warning is the whole and right answer to the query as it was written; the warning says that the query may not be what was meant |
+
+**Comparisons that could not be made.** Rule 3 makes a comparison false when its two sides are
+not of a kind, and says nothing. So a lake counts. For each `==`, `<`, `<=`, `>` and `>=` of a
+query it counts the rows in which the comparison was false for the kinds of its sides alone:
+both sides held a value other than null, and the two could not be compared. For `==` that
+means two different kinds, an `Int` and a `Float` apart; for the other four, anything but two
+numbers, two texts or two times.
+
+- The statistics have one entry for each such comparison and each pair of kinds it met: the
+  comparison, the two kinds as `typeOf` names them, and the number of rows.
+- A comparison is counted in the rows in which it was worked out. `and` and `or` do not work
+  out their right side when the left one decides, and `if` works out only the one of its two
+  values that it gives.
+- When such a comparison was true for no row of the run, the result carries a warning with the
+  code `kind_mismatch`. It names the comparison, the two kinds and the number of rows, and its
+  hint says what probably was meant.
+- A comparison is named as the query prints it without its values (§9) and, when the query came
+  from text, by its place in the text.
+
+A query that hands over a time as a text gets no rows, and is told why:
+
+```text
+from events | where happenedAt >= :since          since is the text "2026-11-01T00:00:00Z"
+
+kind_mismatch: The comparison happenedAt >= :since was true for no row. In 300 rows it
+compared a time with a text.
+Hint: A time and a text are never in order. Give the value as a time, or write time(:since).
+```
+
+### 8.4 Limits on running a query
+
+| Limit | Bounds | Default | Hard maximum |
+|---|---|---|---|
+| `rowsScanned` | the rows a query reads from its collection | 10 000 000 | 1 000 000 000 000 |
+| `rowsReturned` | the rows of a result, and the records of a `find` | 10 000 | 1 000 000 |
+| `memoryBytes` | the data a query holds at one time: the rows that a `sort` or a `distinct` keeps, and the rows of the result | 64 MiB | 1 GiB |
+| `runTime` | how long a query runs | 30 seconds | 1 hour |
+
+- A query that goes beyond a limit ends with `limit_exceeded`. The message names the limit and
+  its value, and the hint says what to do: narrow the query, add a `limit`, or open the lake
+  with a higher limit.
+- **It gives nothing.** There is no result that was cut off at the limit: such a result could
+  be taken for the whole answer. For the same reason a query has no `limit` unless it says one.
+  A query without `limit` gives all its rows, or fails.
+- **What is counted as memory.** The size of a row is counted as the data model counts the size
+  of a record (§7 there): the bytes of the row as compact JSON. That counts the data. The
+  memory a runtime needs to hold it is several times as much.
+- A `sort` that is directly followed by a `limit` keeps only the rows that the `limit` lets
+  through and the ones it drops in front of them. So the five largest of a million rows hold
+  five rows, not a million.
+- **Time** is measured by a clock that only runs forward. It is looked at while rows are read,
+  so a query ends a moment after its time is up, not at that instant.
+- A caller that gives up is obeyed in the same way: when the call is cancelled, the query ends
+  within a few hundred rows.
+- The four are set when a lake is opened, together with the three of §7.2, each between 1 (one
+  millisecond for `runTime`) and its hard maximum. A lake reports them.
+- They hold for every way of running a query: `query`, `find`, `explain`, and the search of
+  `deleteWhere` (§8.6).
+
+### 8.5 Explain
+
+`explain` runs a query as `query` does and gives, in place of the rows, what the lake did:
+
+| Part | Is |
+|---|---|
+| `steps` | what the lake did, in order. Each step has a kind, the part of the query it carries out as DamQL text, the number of rows that came into it and the number that left it |
+| `text` | the query and its steps as text for a person |
+| `statistics`, `warnings` | as in a result (§8.3) |
+
+| Kind of step | Does |
+|---|---|
+| `read` | reads the rows of the collection: in the order of arrival, or from the last arrival back |
+| `where`, `extend`, `project`, `distinct`, `sort`, `limit` | what the stage of that name does (§8.1) |
+| `top` | a `sort` and the `limit` after it as one step, which keeps only the rows it will give |
+
+A `read` step also says what the lake told its storage so that it could skip records: ids, a
+range of `_ingestedAt` or of `_createdAt`, a range of another field at the top of the content.
+Storage may skip on these or not. Every condition of the query is still checked on every row
+that is read.
+
+**What a lake may do to answer sooner.** This is the whole list for this version, and none of
+it changes the rows of a result or their order:
+
+- tell its storage what the first `where` stages ask for, as above;
+- leave out a `sort` by `_ingestedAt asc` alone, which is the order the rows have already;
+- read from the last arrival back when the query sorts by `_ingestedAt desc` alone, and stop
+  reading as soon as its `limit` has its rows;
+- stop reading as soon as a `limit` has its rows, when no `sort` and no `distinct` stands in
+  front of it;
+- carry out a `sort` and the `limit` after it as one `top` step;
+- move a `limit` in front of an `extend` or a `project`;
+- work out once what is the same for every row: a part of an expression that reads no field.
+
+```text
+from workouts
+| where activity == "run" and distanceKilometers > :minimum
+| sort distanceKilometers desc
+| limit 5
+
+1. read   workouts, in the order of arrival                              1204 rows
+2. where  activity == "run" and distanceKilometers > :minimum         1204 in, 87 out
+3. top    5 by distanceKilometers desc                                  87 in, 5 out
+
+Rows read: 1204. Rows returned: 5.
+```
+
+```text
+from workouts
+| sort _ingestedAt desc
+| limit 5
+
+1. read   workouts, from the last arrival back, until 5 rows are found      5 rows
+
+Rows read: 5. Rows returned: 5.
+```
+
+- The wording and the layout of the text are for people and can change. A program reads
+  `steps`.
+- **What an explanation shows.** A literal that stands in the query is shown as it stands
+  there. A parameter is shown by its name, never by its value. Of the records only counts are
+  shown.
+
+### 8.6 Deleting by a condition
+
+`deleteWhere` on a collection deletes the records for which a condition is true, and gives back
+how many it deleted. The condition is one expression, as it stands after `where`.
+
+- The lake first finds the records, at one moment, as a query with that `where` would: with the
+  checks of §8.2 and within the limits `rowsScanned`, `memoryBytes` and `runTime` (§8.4). It
+  deletes nothing before it has found them all.
+- Then it deletes each as `delete` does. More of them than one batch holds (`batchOperations`,
+  data model §7) are deleted in several steps, each of which happens as a whole. When the call
+  fails halfway, calling it again deletes the rest.
+- **A condition that is true without looking at a record is refused** (`always_true`): `true`,
+  `1 == 1`, a parameter that holds `true`, `x or true`. It would empty the collection, and
+  nobody should do that by a slip. The hint names `clear()`, which says what it does. To decide
+  it, the lake works out every part of the condition that reads no field, takes `x or true` as
+  `true` and `x and true` as `x`, and looks whether `true` is left. It does not find every
+  condition that happens to hold for all records: `_id == _id` is not refused.
 
 ## 9. In Kotlin
 
@@ -567,7 +871,13 @@ called *record-preserving*. Any other stage gives rows that are no longer record
 | Reading one condition, for a search box | `DamQL.parseFilter(text)` |
 | Printing | `query.toDamql()`: the text and its parameters. `toDamql(inlineLiterals = true)` writes the literals in place |
 | Checking a query built in Kotlin | `query.validate()` |
-| The limits | `QueryLimits` |
+| Running a query for rows | `lake.query(text, "name" to value)` or `lake.query(query)`: a `QueryResult` with `columns`, `rows`, `statistics` and `warnings` |
+| Running a query for records | `collection.find(text, "name" to value)`, `collection.find { … }`, or `collection.find()` for every record: a `List<PileRecord>` |
+| Deleting by a condition | `collection.deleteWhere(text, "name" to value)` or `collection.deleteWhere { … }`: the number of records deleted |
+| Seeing what a query did | `lake.explain(text)` or `lake.explain(query)`: a `QueryExplanation` with `steps`, `text`, `statistics` and `warnings` |
+| The limits | `QueryLimits`. They are set when a lake is opened, `LakePile.inMemory { queryLimits = QueryLimits(rowsReturned = 100_000) }`, and `lake.info().queryLimits` reports them |
+| A query that is refused | a `LakePileException` with the code `invalid_query` or `limit_exceeded`, and its `diagnostics` |
+| Seeing what a collection holds | `collection.describe()`: its fields, with the kinds of value in each ([data model](data-model.md) §9) |
 
 `toString` of a query, and of any part of one, gives its lifted text, and `toString` of a set of
 parameters gives their names. Neither prints a value, and a name is printed as §5 writes it: a
@@ -579,6 +889,61 @@ on a line of its own and not handed to `by(…)` fails with `invalid_query` when
 and a name with a value that is neither an aggregate nor an expression fails where it is
 written: neither is left out of the query without a word.
 
+### Running a query
+
+Every call that runs a query takes it as text or as a query built in Kotlin, and its parameters
+as pairs of a name and a value or as `QueryParams`.
+
+```kotlin
+val lake = LakePile.inMemory()
+val workouts = lake.collection("workouts")
+
+// Rows, from text. The values are handed over next to the text, by name.
+val longest =
+    lake.query(
+        """
+        from workouts
+        | where activity == :activity
+        | sort distanceKilometers desc
+        | limit 5
+        """,
+        "activity" to "run",
+    )
+for (row in longest.rows) println(row)
+
+// The same rows, from a query built in Kotlin.
+val sameRows =
+    lake.query(
+        query("workouts") {
+            where { field("activity") eq "run" }
+            sortByDesc("distanceKilometers")
+            limit(5)
+        },
+    )
+
+// Records of one collection. The collection is the source, so the query names none.
+val runs: List<PileRecord> =
+    workouts.find("where activity == :activity | limit 20", "activity" to "run")
+val sameRuns = workouts.find { where { field("activity") eq "run" }; limit(20) }
+val everything = workouts.find()
+
+// Deleting by a condition.
+val deleted: Long = workouts.deleteWhere("activity == :activity", "activity" to "test")
+workouts.deleteWhere { field("activity") eq "test" }
+
+// What a query did.
+println(lake.explain("from workouts | sort _ingestedAt desc | limit 5").text)
+```
+
+- `find { … }` takes what `query("…") { … }` takes, and `deleteWhere { … }` what `where { … }`
+  takes. Neither names the collection: it is the one the call is made on.
+- `find` gives records, so it has no place for statistics and warnings. `lake.explain` with the
+  same query, and the collection as its source, shows them.
+- `toString` of a result gives its numbers of columns and rows, and `toString` of an
+  explanation the kinds of its steps with their counts. Neither prints a value, so both can be
+  logged. The `text` of an explanation shows the query with its literals in place, and whoever
+  prints it decides where it goes.
+
 ## 10. Not in the language
 
 - Regular expressions. A crafted pattern can make a backtracking matcher take exponential time.
@@ -586,3 +951,7 @@ written: neither is left out of the query without a word.
 - An object written as a literal, and a list made from expressions. Both come in as a parameter.
 - A step on the result of a call or on a parameter (`f(x).name`, `:p[0]`).
 - `limit` and `offset` from a parameter.
+- Turning a number or a time into a text. `concat` joins texts only.
+- A function for the first of several values that is not null, and one that divides whole
+  numbers. `if(a != null, a, b)` and `floor(a / b)` do the same.
+- A `*` or a `?` that stands for itself in a pattern of `like`.

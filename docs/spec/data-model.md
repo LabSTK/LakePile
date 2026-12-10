@@ -307,3 +307,37 @@ Every value that enters a lake passes the same checks, through whichever way it 
 "Taken" means a record that is not deleted. `batch` and `putAll` make several of these changes
 as one: if one of them fails, none happens. A batch takes changes only while its block runs:
 once the block has ended, the batch and every collection taken from it fail with `conflict`.
+
+## 9. What a collection holds
+
+Written ahead of the version that builds it, together with the running of queries
+([DamQL](damql.md) §8).
+
+A lake asks for no schema. `describe` on a collection says what its records hold, by looking at
+them:
+
+| Part | Is |
+|---|---|
+| `collection` | the name of the collection |
+| `records` | how many records were looked at |
+| `complete` | whether that was every record, and every field, of the collection |
+| `fields` | one entry for each field that was found |
+
+An entry for a field:
+
+| Part | Is |
+|---|---|
+| `path` | where the field is, as DamQL writes a path: `distanceKilometers`, `route.name` |
+| `records` | in how many of the records the field is there |
+| `kinds` | the kinds of value it holds, each with the number of records that hold one: `null`, `bool`, `int`, `float`, `text`, `time`, `list`, `object` |
+
+- A field is one at the top of the content of a record, or one level below it, inside an object.
+  Fields further down, and the items of a list, are not listed.
+- The records are looked at as they are at one moment, in the order of arrival (DamQL §8,
+  rule 11). The limits `rowsScanned` and `runTime` of DamQL §8.4 hold here too, but going beyond
+  one is no failure: the lake stops looking, and `complete` is `false`.
+- At most **1000** fields are listed, the first thousand that are met. When the records have
+  more, `complete` is `false`.
+- The entries are in the order of their paths, as §2 orders texts.
+- It holds names and counts, and no value of any record. Its `toString` gives the numbers of
+  records and of fields, and no name.
