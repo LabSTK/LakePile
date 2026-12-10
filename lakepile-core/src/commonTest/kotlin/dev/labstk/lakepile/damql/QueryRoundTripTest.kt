@@ -1,5 +1,6 @@
 package dev.labstk.lakepile.damql
 
+import dev.labstk.lakepile.Aggregate
 import dev.labstk.lakepile.Expr
 import dev.labstk.lakepile.PathStep
 import dev.labstk.lakepile.PileValue
@@ -120,6 +121,16 @@ class QueryRoundTripTest {
                 assertEquals(query, result.query, text.take(80))
                 assertEquals(emptyList(), query.validate(limits = limits).filter { it.code == "query_too_deep" })
             }
+
+            // An aggregate is one level above its deepest argument: at the limit, its argument is one level less deep.
+            var argument: Expr = a
+            repeat(limits.nestingDepth - 2) { argument = Expr.Call("not", listOf(argument)) }
+            val summarize = Query("t", listOf(Stage.Summarize(listOf(Aggregate("deepest", "max", listOf(argument))))))
+            val text = summarize.toDamql(inlineLiterals = true).text
+            val result = parseQuery(text, null, limits, recordsOnly = false)
+            assertEquals(emptyList(), result.diagnostics, text.take(80))
+            assertEquals(summarize, result.query, text.take(80))
+            assertEquals(emptyList(), summarize.validate(limits = limits))
         }
     }
 }

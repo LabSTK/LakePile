@@ -171,6 +171,27 @@ class QueryModelTest {
     }
 
     @Test
+    fun anAggregateIsOneLevelAboveItsDeepestArgument() {
+        var expression: Expr = field("a")
+        repeat(126) { expression = Expr.Call("not", listOf(expression)) }
+        val deepestArgument = expression
+        // 128 levels deep: an expression that can be made, and one level too many under an aggregate.
+        val oneLevelMore = Expr.Call("not", listOf(deepestArgument))
+
+        Aggregate("deepest", "max", listOf(field("a"), deepestArgument))
+
+        // With it, the reader and the checks would count 129 levels, and the model could not be read back.
+        val failure = assertFailsWith<LakePileException.LimitExceeded> { Aggregate("deepest", "max", listOf(field("a"), oneLevelMore)) }
+        assertEquals("limit_exceeded", failure.code)
+        assertEquals("An expression is nested more than 128 levels deep.", failure.message)
+        assertEquals(
+            "Use 'in' with a list for many alternatives, or split a long condition over several where stages. " +
+                "No query nests deeper than 128 levels.",
+            failure.hint,
+        )
+    }
+
+    @Test
     fun aListLiteralCountsItsOwnNestingAsDepth() {
         var list = pileListOf(1)
         repeat(126) { list = pileListOf(list) }

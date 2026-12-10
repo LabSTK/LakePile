@@ -237,7 +237,13 @@ public data class Named(
     }
 }
 
-/** One aggregate of a `summarize` stage: an aggregate function over the rows of a group. */
+/**
+ * One aggregate of a `summarize` stage: an aggregate function over the rows of a group.
+ *
+ * An aggregate is one level above its deepest argument, like a call. One that would be nested
+ * more than [QueryLimits.MAX_NESTING_DEPTH] levels deep cannot be made: the constructor fails
+ * with `limit_exceeded`.
+ */
 public class Aggregate(
     /** The name of the column, or `null` when it was given none. */
     public val name: String?,
@@ -248,9 +254,12 @@ public class Aggregate(
     /** The arguments, in order. A copy of what was given, which cannot be changed. */
     public val arguments: List<Expr> = frozen(arguments)
 
+    internal val depth: Int = 1 + (this.arguments.maxOfOrNull { depthOf(it) } ?: 0)
+
     init {
         if (name != null) checkWritable(name, "A column name")
         checkFunctionName(function)
+        checkDepth(depth)
     }
 
     /** Two aggregates are equal when they have the same name, the same function and equal arguments. */

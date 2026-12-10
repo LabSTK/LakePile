@@ -267,8 +267,7 @@ internal class QueryChecker(
         if (isFull()) return
         this.slot = slot
         path.clear()
-        val depth = 1 + (aggregate.arguments.maxOfOrNull { depthOf(it) } ?: 0)
-        if (depth > limits.nestingDepth) {
+        if (aggregate.depth > limits.nestingDepth) {
             tooDeep()
             return
         }
