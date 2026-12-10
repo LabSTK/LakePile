@@ -4,7 +4,7 @@ This is the normative description of DamQL, the query language of LakePile: what
 how it is written as text, how it is printed, and what is checked before it runs. Where it and
 the code differ, one of them has a bug.
 
-Status: version 0.1.5. A query can be written, checked and printed; nothing runs one yet. §8
+Status: version 0.1.6. A query can be written, checked and printed; nothing runs one yet. §8
 says what a query means. It binds the executor, which a later version builds, and the reference
 of the functions comes with it. Everything here can still change between `0.x` versions.
 
@@ -111,12 +111,15 @@ written as text cannot be made. Making one fails with `invalid_query`:
 - a `limit` with a count or an offset below 0;
 - a stage with nothing in it: an `extend`, `project`, `sort` or `distinct` without a column or
   key, a `summarize` without an aggregate; and a column of `extend` without a name;
-- an expression nested more than **128** levels deep. This one fails with `limit_exceeded`.
+- an expression nested more than **128** levels deep, and an aggregate with an argument nested
+  more than 127 levels deep. These two fail with `limit_exceeded`.
 
 **Depth.** A literal that is not a list, a field, a parameter, a duration and a local time have
 depth 1. A list literal has 1 plus the depth of the list as the data model counts it. A call has
 1 plus the depth of its deepest argument, and 1 when it has none. So `a and b and c`, which is
-`(a and b) and c`, has depth 3.
+`(a and b) and c`, has depth 3. An aggregate counts like a call: it is one level above its
+deepest argument, so `sum(a + 1)` has depth 3, and the deepest argument an aggregate can have is
+one level less deep than the deepest expression.
 
 Whether a query makes sense (a function that exists, a parameter that is given) is not part of
 this: §7 checks it and reports diagnostics.
@@ -128,14 +131,20 @@ this: §7 checks it and reports diagnostics.
 Outside text literals, quoted names and comments, a query is written in ASCII.
 
 - **Space** between tokens is the space, the tab, the line feed and the carriage return.
-- **A comment** runs from `//` to the end of the line.
+- **A comment** runs from `//` to the line feed that ends its line, or to the end of the text.
+  Only a line feed ends a comment.
 - **An identifier** is a letter `A-Z a-z` or `_`, then letters, digits and `_`.
 - **A quoted name** is written between backticks, for a name that is not an identifier:
   `` `my field` ``. Inside it the escapes of a text literal apply, and `` \` `` for a backtick.
   It may be empty.
 - **A text literal** is written between double quotes, with the escapes of JSON: `\"`, `\\`,
-  `\/`, `\b`, `\f`, `\n`, `\r`, `\t` and `\uXXXX`. A character below U+0020 is written as an
-  escape, never as it is. A pair of surrogates may be written as two `\uXXXX`.
+  `\/`, `\b`, `\f`, `\n`, `\r`, `\t` and `\uXXXX`. A pair of surrogates may be written as two
+  `\uXXXX`.
+- **Written only as an escape,** in a text literal and in a quoted name alike, never as the
+  character itself: a character below U+0020; the control characters U+007F to U+009F; the
+  line and the paragraph separator (U+2028, U+2029); and the marks that change the direction
+  of text (U+202A to U+202E, U+2066 to U+2069). They are the characters that the printer
+  writes as `\uXXXX` (§5): what is printed as an escape is read only as an escape.
 - **A whole number** is `0`, or digits that do not start with `0`.
 - **A fractional number** is a whole number, then a fraction (`.` and digits), an exponent (`e`
   or `E`, an optional sign, digits), or both: `8.4`, `1e3`, `2.5E-7`.
@@ -168,8 +177,15 @@ Refused, each as a syntax fault (§7):
 - in a comment: a control character other than the tab (U+0000 to U+001F, U+007F to U+009F),
   a line or paragraph separator (U+2028, U+2029), and a mark that changes the direction of
   text (U+202A to U+202E, U+2066 to U+2069). With any of these a comment could make a query
-  look different from what it is. A carriage return in front of the line feed that ends the
-  comment is allowed;
+  look different from what it is. A carriage return is such a control character: where a text
+  is shown it starts a new line, and the comment goes on, so what follows it would look like a
+  line of the query and be read as comment. It is allowed in two places, where nothing follows
+  it that it could hide: directly in front of the line feed that ends the comment, and as the
+  last character of the text;
+- in a text literal and in a quoted name: one of the characters that are written only as an
+  escape, standing as itself. A mark that changes the direction of text works on to the end
+  of its line, past the closing quote, so with one a literal could make the rest of its line
+  look different from what it is. The hint of the diagnostic shows the escape to write;
 - a number with a leading zero, a leading `+`, a `.` without digits on both sides, or more than
   1024 characters; a whole number outside 64 bits; a fractional number too large for 64 bits;
 - a number directly followed by a letter or `_` that is not a unit;
@@ -418,8 +434,18 @@ parameter that it found, cut and cleaned as the data model prints an id. It neve
 inside of a text literal, a number or a time, and never the value of a parameter: a message
 ends up in logs, and a query can hold personal data.
 
-**How many.** A syntax fault ends the reading, so a text gives at most one of them. The other
-checks stop after 100 diagnostics.
+**How many.** A syntax fault ends the reading, so a text gives at most one of them: the fault
+that starts first in the text. The other checks stop at 100 diagnostics, and look at nothing of
+the query after the hundredth: which hundred come back, of more, is not promised. For a
+parameter that was not given, a near name is looked for among the first 100 names that were
+given, in the order they were given, so the work of a check does not grow with the number of
+parameters.
+
+**In which order.** The diagnostics of a query that was read from text come back by where each
+starts in the text. Two that start at the same place stay in the order they were found: a column
+without a name, then what is wrong inside it. The diagnostics of a query that was built in
+Kotlin come back by stage, and inside a stage by column or key: of each column its name first,
+then its expression. In a `summarize` the aggregates come before the group columns.
 
 | Code | When |
 |---|---|
@@ -441,7 +467,8 @@ checks stop after 100 diagnostics.
 
 A message for a misspelled stage, option, function or unit suggests the nearest one
 ("Did you mean 'bucket'?"), and a word of another query language suggests DamQL's own
-(`select`: `project`).
+(`select`: `project`). So does a form of another language: a list in parentheses
+(`type in (1, 2, 3)`), `sort by a`, and `count(*)`.
 
 A lake that is handed a query with an error does not run it: it fails with `invalid_query`, or
 with `limit_exceeded` for the last three codes.
@@ -542,8 +569,15 @@ called *record-preserving*. Any other stage gives rows that are no longer record
 | Checking a query built in Kotlin | `query.validate()` |
 | The limits | `QueryLimits` |
 
-`toString` of a query gives its lifted text, and `toString` of a set of parameters gives their
-names. Neither prints a value.
+`toString` of a query, and of any part of one, gives its lifted text, and `toString` of a set of
+parameters gives their names. Neither prints a value, and a name is printed as §5 writes it: a
+character in it that could start a new line or change the direction of the text is an escape.
+
+In `summarize { }` a line `"name" to …` with an aggregate adds the aggregate, and a group column
+is handed to `by(…)`: `by("week" to bucket(createdAt, 1.weeks))`. A group column that is written
+on a line of its own and not handed to `by(…)` fails with `invalid_query` when the block ends,
+and a name with a value that is neither an aggregate nor an expression fails where it is
+written: neither is left out of the query without a word.
 
 ## 10. Not in the language
 

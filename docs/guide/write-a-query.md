@@ -212,6 +212,10 @@ val asText =
 `summarize` gives one row for each group. A column that is given no name gets one from what it
 holds: `sum(kilometers)` would be `sum_kilometers`, and `count()` is `count`.
 
+In Kotlin each aggregate is a line of its own in the block, and what the rows are grouped by
+goes into `by(…)`. A group that is written like an aggregate, on a line of its own, fails with
+`invalid_query` when the query is built, and the hint says to put it in `by(…)`.
+
 The time zone says where days, weeks and months begin. Without one a query works in UTC.
 `param("activity")` is a parameter you name yourself; its value is given when the query runs.
 

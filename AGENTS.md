@@ -32,7 +32,7 @@ feature that cannot be made both safe and simple is left out.
 
 | Command | When |
 |---|---|
-| `./gradlew check` | After every change. The fast check: JVM tests, formatting, public API dumps, module rules, guide snippets |
+| `./gradlew check` | After every change. The fast check: JVM tests, formatting, public API dumps, module rules, guide snippets, and that no file holds a direction mark or a line separator as the character itself |
 | `./gradlew slowCheck` | Before a phase or a fix is called done. Everything in `check`, then tests tagged `slow`, the JVM tests of the libraries once more on Java 17, a fuzzing run of every target, the test that the fuzzer finds a planted bug, and the tests on the iOS simulator |
 | `./gradlew spotlessApply` | Fixes what the formatting check reports |
 | `./gradlew updateKotlinAbi` | After a deliberate change to public API: rewrites the dumps in `<module>/api/` |

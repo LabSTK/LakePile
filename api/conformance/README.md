@@ -22,7 +22,7 @@ A case is an object:
 | `damql` | The query text |
 | `params` | Optional: the parameters the query is checked with, an object of name and value. A value is written as LakePile writes values in JSON, so a time is `{"@time": "2026-11-22T10:00:00.000Z"}`. Without this member the parameters are not known, and a parameter that the query uses is not looked for |
 | `canonical` | The canonical text of the query: what the query that `damql` reads as is printed as, with its values in place. Reading that text gives the same query again |
-| `diagnostics` | What is wrong with the text: a list, in the order of the text |
+| `diagnostics` | What is wrong with the text: a list, by where each fault starts in the text. Two that start at the same place are in the order the specification gives (§7) |
 
 A case has exactly one of `canonical` and `diagnostics`. One with `canonical` reads without any
 diagnostic. A diagnostic is an object:
@@ -35,7 +35,8 @@ diagnostic. A diagnostic is an object:
 | `message`, `hint` | Optional: the words of the diagnostic. A case that gives one pins it; a case that gives none says nothing about the words |
 
 A character that could change how a file is shown, such as a mark that turns the direction of
-text around, is written in these files as a JSON escape (`\u202e`).
+text around, is written in these files as a JSON escape and never as the character itself:
+`./gradlew check` fails on one. The escape of U+202E is `\u202e`.
 
 Cases that run a query, with the rows it gives, are added to these files when LakePile runs
 queries.
