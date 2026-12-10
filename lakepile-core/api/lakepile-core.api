@@ -796,6 +796,14 @@ public final class dev/labstk/lakepile/QueryDslKt {
 	public static final fun query (Ljava/lang/String;Lkotlin/jvm/functions/Function1;)Ldev/labstk/lakepile/Query;
 }
 
+public final class dev/labstk/lakepile/QueryInternalsKt {
+	public static final fun columnName (Ldev/labstk/lakepile/Named;)Ljava/lang/String;
+	public static final fun jsonBytes (Ldev/labstk/lakepile/PileValue;)J
+	public static final fun readTime (Ljava/lang/String;)Ldev/labstk/lakepile/PileValue$Time;
+	public static final fun timeOfMilliseconds (J)Ldev/labstk/lakepile/PileValue$Time;
+	public static final fun utf8Bytes (Ljava/lang/String;)J
+}
+
 public final class dev/labstk/lakepile/QueryLimits {
 	public static final field Companion Ldev/labstk/lakepile/QueryLimits$Companion;
 	public static final field MAX_MEMORY_BYTES J

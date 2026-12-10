@@ -1,0 +1,125 @@
+package dev.labstk.lakepile.engine
+
+import dev.labstk.lakepile.InternalLakePileApi
+import dev.labstk.lakepile.PileValue
+import dev.labstk.lakepile.jsonBytes
+import dev.labstk.lakepile.utf8Bytes
+
+internal const val ID = "_id"
+internal const val CREATED_AT = "_createdAt"
+internal const val INGESTED_AT = "_ingestedAt"
+internal const val UPDATED_AT = "_updatedAt"
+internal const val DATA = "_data"
+
+/** The names of a record that are written out when a record is returned as a row, in their order. */
+private val NAMES_OF_A_RECORD = listOf(ID, CREATED_AT, INGESTED_AT, UPDATED_AT)
+
+/**
+ * What a row that is still a record counts for besides its content and its id, in bytes: the
+ * four names and the three times as JSON writes them.
+ */
+private const val BYTES_OF_THE_NAMES_AND_TIMES = 160L
+
+/**
+ * One row of a query as it passes through the stages: names, each with a value. A name that has
+ * no value in a row is missing, which `null` stands for here; a null is the value
+ * [PileValue.Null].
+ */
+internal sealed class Row {
+    /** The value of the column [name], or `null` when the row has none. */
+    abstract fun column(name: String): PileValue?
+
+    /** The row as the object a result gives. */
+    abstract fun toObject(): PileValue.Object
+
+    /** What the row counts for against the limit on memory: the bytes of its JSON. */
+    abstract val bytes: Long
+
+    /** The row with the column [name] set to [value], or without it when [value] is `null`. */
+    abstract fun with(
+        name: String,
+        value: PileValue?,
+    ): Row
+}
+
+/** A row that is no longer a record: exactly the columns a `project` or a `distinct` gave it, and what was added since. */
+internal class ColumnRow(
+    private val columns: Map<String, PileValue>,
+) : Row() {
+    override fun column(name: String): PileValue? = columns[name]
+
+    override fun toObject(): PileValue.Object = PileValue.Object(columns)
+
+    @OptIn(InternalLakePileApi::class)
+    override val bytes: Long by lazy { jsonBytes(toObject()) }
+
+    override fun with(
+        name: String,
+        value: PileValue?,
+    ): Row {
+        val changed = LinkedHashMap(columns)
+        if (value == null) changed.remove(name) else changed[name] = value
+        return ColumnRow(changed)
+    }
+}
+
+/**
+ * A row that is still a record. Its content is read from storage only as far as it is asked
+ * for. [changes] are the columns that an `extend` set, in the order it set them: a name with no
+ * value there is a column that was taken away.
+ */
+internal class RecordRow(
+    val stored: StoredRow,
+    private val changes: Map<String, PileValue?>? = null,
+) : Row() {
+    override fun column(name: String): PileValue? {
+        if (changes != null && changes.containsKey(name)) return changes[name]
+        return when (name) {
+            ID -> PileValue.Text(stored.id)
+            CREATED_AT -> PileValue.Time(stored.createdAt)
+            INGESTED_AT -> PileValue.Time(stored.ingestedAt)
+            UPDATED_AT -> PileValue.Time(stored.updatedAt)
+            DATA -> stored.payload()
+            else -> stored.field(name)
+        }
+    }
+
+    /**
+     * The four names of the record first, then the fields of its content in their order, then
+     * what was added. A column that was replaced stands where the one it replaced stood. `_data`
+     * is not written out: it would repeat the content.
+     */
+    override fun toObject(): PileValue.Object {
+        val columns = LinkedHashMap<String, PileValue>()
+        for (name in NAMES_OF_A_RECORD) column(name)?.let { columns[name] = it }
+        for ((name, value) in stored.payload().fields) {
+            if (name in NAMES_OF_A_RECORD) continue
+            if (changes != null && changes.containsKey(name)) changes[name]?.let { columns[name] = it } else columns[name] = value
+        }
+        if (changes != null) {
+            for ((name, value) in changes) {
+                if (value != null && name !in columns) columns[name] = value
+            }
+        }
+        return PileValue.Object(columns)
+    }
+
+    @OptIn(InternalLakePileApi::class)
+    override val bytes: Long by lazy {
+        var total = jsonBytes(stored.payload()) + utf8Bytes(stored.id) + BYTES_OF_THE_NAMES_AND_TIMES
+        if (changes != null) {
+            for ((name, value) in changes) total += utf8Bytes(name) + (value?.let { jsonBytes(it) } ?: 0)
+        }
+        total
+    }
+
+    override fun with(
+        name: String,
+        value: PileValue?,
+    ): Row {
+        val changed = LinkedHashMap<String, PileValue?>()
+        if (changes != null) changed.putAll(changes)
+        changed[name] = value
+        return RecordRow(stored, changed)
+    }
+}
