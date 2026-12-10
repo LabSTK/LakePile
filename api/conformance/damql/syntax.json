@@ -218,8 +218,8 @@
     },
     {
       "name": "calls",
-      "damql": "where coalesce(lower(a), \"none\") == \"x\" and now() > _createdAt and len ( b ) > 0",
-      "canonical": "where coalesce(lower(a), \"none\") == \"x\" and now() > _createdAt and len(b) > 0"
+      "damql": "where concat(lower(a), \"none\") == \"x\" and now() > _createdAt and len ( b ) > 0",
+      "canonical": "where concat(lower(a), \"none\") == \"x\" and now() > _createdAt and len(b) > 0"
     },
     {
       "name": "extend",

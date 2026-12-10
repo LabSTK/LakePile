@@ -175,7 +175,7 @@ public open class ExprScope internal constructor() {
     /** `*`. */
     public operator fun Expr.times(other: Any?): Expr = binary("*", this, other)
 
-    /** `/`. Dividing two whole numbers gives a fractional one; see [integerDivide]. */
+    /** `/`. Dividing two whole numbers gives a fractional one. */
     public operator fun Expr.div(other: Any?): Expr = binary("/", this, other)
 
     /** `%`: the remainder. */
@@ -195,13 +195,6 @@ public open class ExprScope internal constructor() {
 
     /** `exists(x)`: whether the field is there, also when it holds null. */
     public fun exists(value: Any?): Expr = call("exists", value)
-
-    /** `coalesce(a, b, …)`: the first of the values that is not null or missing. */
-    public fun coalesce(
-        first: Any?,
-        second: Any?,
-        vararg more: Any?,
-    ): Expr = call("coalesce", first, second, *more)
 
     /** `if(condition, then, otherwise)`: [then] when the condition is true, [otherwise] when it is not. */
     public fun ifElse(
@@ -259,12 +252,6 @@ public open class ExprScope internal constructor() {
 
     /** `ceil(x)`: the smallest whole number that is not less. */
     public fun ceil(number: Any?): Expr = call("ceil", number)
-
-    /** `integerDivide(a, b)`: the whole part of a division. */
-    public fun integerDivide(
-        dividend: Any?,
-        divisor: Any?,
-    ): Expr = call("integerDivide", dividend, divisor)
 
     /** `toInt(x)`: the value as a whole number. */
     public fun toInt(value: Any?): Expr = call("toInt", value)

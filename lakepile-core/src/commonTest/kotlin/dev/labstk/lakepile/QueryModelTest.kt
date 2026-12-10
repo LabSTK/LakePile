@@ -281,7 +281,6 @@ class QueryModelTest {
         val plain =
             listOf(
                 "exists",
-                "coalesce",
                 "if",
                 "lower",
                 "upper",
@@ -295,7 +294,6 @@ class QueryModelTest {
                 "toInt",
                 "toFloat",
                 "round",
-                "integerDivide",
                 "now",
                 "time",
                 "year",

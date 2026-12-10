@@ -83,7 +83,7 @@ class DamqlParserTest {
             SET TIMEZONE = "UTC"
             FROM events
             | WHERE a == TRUE AND NOT b OR c IN [1] OR d CONTAINS "x" OR e STARTSWITH Null
-            | EXTEND x = LOWER(a), y = Coalesce(a, FALSE)
+            | EXTEND x = LOWER(a), y = Concat(a, FALSE)
             | PROJECT a
             | SUMMARIZE COUNT(), CountDistinct(a) BY a
             | SORT a DESC NULLS LAST, b ASC Nulls First
@@ -96,7 +96,7 @@ class DamqlParserTest {
             set timeZone = "UTC"
             from events
             | where a == true and not b or c in [1] or d contains "x" or e startsWith null
-            | extend x = lower(a), y = coalesce(a, false)
+            | extend x = lower(a), y = concat(a, false)
             | project a
             | summarize count(), countDistinct(a) by a
             | sort a desc nulls last, b asc nulls first
@@ -285,7 +285,7 @@ class DamqlParserTest {
     fun aCallIsAFunctionNameDirectlyFollowedByItsArguments() {
         assertEquals(Expr.Call("now", emptyList()), condition("now()"))
         assertEquals(Expr.Call("now", emptyList()), condition("now ( )"))
-        assertEquals("coalesce(a, lower(b), 1 + 2, [1])", canonical("where coalesce(a,lower(b),1+2,[1])").removePrefix("where "))
+        assertEquals("concat(a, lower(b), 1 + 2, [1])", canonical("where concat(a,lower(b),1+2,[1])").removePrefix("where "))
         assertEquals("Expected another argument.", fault("where lower(a,)").hint)
         assertEquals("Expected ',' or ')'.", fault("where lower(a b)").hint)
         assertEquals("Expected ',' or ')'.", fault("where lower(a").hint)

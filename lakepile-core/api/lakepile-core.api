@@ -204,7 +204,6 @@ public class dev/labstk/lakepile/ExprScope {
 	public final fun bucket (Ljava/lang/Object;Ldev/labstk/lakepile/Expr$Duration;)Ldev/labstk/lakepile/Expr;
 	public final fun call (Ljava/lang/String;[Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun ceil (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
-	public final fun coalesce (Ljava/lang/Object;Ljava/lang/Object;[Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun concat (Ljava/lang/Object;Ljava/lang/Object;[Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun contains (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun containsCaseSensitive (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
@@ -235,7 +234,6 @@ public class dev/labstk/lakepile/ExprScope {
 	public final fun has (Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun hour (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun ifElse (Ljava/lang/Object;Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
-	public final fun integerDivide (Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun isIn (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun len (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun like (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;

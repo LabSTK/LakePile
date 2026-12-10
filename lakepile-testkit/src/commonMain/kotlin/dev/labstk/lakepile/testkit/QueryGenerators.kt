@@ -80,7 +80,7 @@ private val FUNCTION_NAMES =
     listOf(
         "lower",
         "len",
-        "coalesce",
+        "concat",
         "if",
         "now",
         "bucket",

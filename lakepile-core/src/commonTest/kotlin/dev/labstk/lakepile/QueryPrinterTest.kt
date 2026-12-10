@@ -141,7 +141,7 @@ class QueryPrinterTest {
                 literal(-5) to "-5",
                 call("-", a, literal(-5)) to "a - -5",
                 call("*", literal(-5), a) to "-5 * a",
-                call("coalesce", a, call("+", b, literal(1)), literal("x")) to "coalesce(a, b + 1, \"x\")",
+                call("concat", a, call("+", b, literal(1)), literal("x")) to "concat(a, b + 1, \"x\")",
                 call("now") to "now()",
                 call("contains", field("note"), literal("knee")) to "note contains \"knee\"",
                 call("likeCaseSensitive", a, literal("K*")) to "a likeCaseSensitive \"K*\"",

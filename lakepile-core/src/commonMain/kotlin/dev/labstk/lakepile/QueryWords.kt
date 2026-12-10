@@ -115,7 +115,6 @@ internal object QueryFunctions {
     val all: List<FunctionSignature> =
         listOf(
             function("exists", 1),
-            function("coalesce", 2..MANY),
             function("if", 3),
             function("lower", 1),
             function("upper", 1),
@@ -129,7 +128,6 @@ internal object QueryFunctions {
             function("toInt", 1),
             function("toFloat", 1),
             function("round", 1..2),
-            function("integerDivide", 2),
             function("now", 0),
             function("time", 1),
             function("year", 1),

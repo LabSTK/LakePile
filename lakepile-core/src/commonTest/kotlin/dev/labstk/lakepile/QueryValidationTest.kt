@@ -84,7 +84,7 @@ class QueryValidationTest {
         assertEquals("Wrong number of arguments for the function 'lower' in the where stage (stage 1).", fault.message)
         assertEquals("'lower' takes 1 argument, not 0.", fault.hint)
         assertEquals("'substr' takes 2 or 3 arguments, not 1.", hint(call("substr", field("a"))))
-        assertEquals("'coalesce' takes 2 or more arguments, not 1.", hint(call("coalesce", field("a"))))
+        assertEquals("'concat' takes 2 or more arguments, not 1.", hint(call("concat", field("a"))))
         assertEquals("'now' takes no argument, not 1.", hint(call("now", field("a"))))
 
         val aggregate = onlyFault(query(Stage.Summarize(listOf(Aggregate(null, "count", listOf(field("a"), field("b")))))))
@@ -351,7 +351,7 @@ class QueryValidationTest {
         val uses = List(1_000) { Expr.Param("missing$it") }
         val checker = QueryChecker(given, QueryLimits.Default)
 
-        checker.query(query(Stage.Where(call("coalesce", *uses.toTypedArray()))), recordsOnly = false)
+        checker.query(query(Stage.Where(call("concat", *uses.toTypedArray()))), recordsOnly = false)
 
         assertEquals(100, checker.findings.size)
         assertTrue(checker.findings.all { it.code == "unknown_parameter" })
@@ -366,7 +366,7 @@ class QueryValidationTest {
         val unknown = List(1_000) { call("unknown$it", Expr.Param("p")) }
 
         val inOneExpression = QueryChecker(given, QueryLimits.Default)
-        inOneExpression.query(query(Stage.Where(call("coalesce", *unknown.toTypedArray()))), recordsOnly = false)
+        inOneExpression.query(query(Stage.Where(call("concat", *unknown.toTypedArray()))), recordsOnly = false)
         assertEquals(100, inOneExpression.findings.size)
         // What stands behind the hundredth function that does not exist is not looked at: its parameter is not asked for.
         assertTrue(given.asked <= 100, "the names were asked for one ${given.asked} times")
