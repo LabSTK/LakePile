@@ -1,6 +1,7 @@
 // The root project: what belongs to the repository as a whole and to no single module.
 import dev.labstk.lakepile.buildlogic.SLOW_CHECK_TASK_NAME
 import dev.labstk.lakepile.buildlogic.configureFormatting
+import dev.labstk.lakepile.buildlogic.directionmarks.CheckDirectionMarksTask
 import dev.labstk.lakepile.buildlogic.findOlderJava
 import dev.labstk.lakepile.buildlogic.guide.CheckGuideSnippetsTask
 import dev.labstk.lakepile.buildlogic.guide.UpdateGuideSnippetsTask
@@ -48,6 +49,30 @@ tasks.register<UpdateGuideSnippetsTask>("updateGuideSnippets") {
 
 tasks.named("check") {
     dependsOn(checkGuideSnippets)
+}
+
+// No source and no document holds a mark that changes the direction of text, or a line separator, as
+// the character itself: it would make the file look different from what it is to whoever reads it.
+// Everything in the repository is looked at, apart from what a build or an editor makes, the files
+// that .gitattributes calls binary, and the directories that .gitignore names for a lake.
+val checkDirectionMarks =
+    tasks.register<CheckDirectionMarksTask>("checkDirectionMarks") {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Checks that no source or document holds a mark of text direction or a line separator as the character itself."
+        textFiles.from(
+            fileTree(layout.projectDirectory) {
+                exclude("**/build/**", "**/.gradle/**", "**/.kotlin/**", "**/.cifuzz-corpus/**")
+                exclude("**/.idea/**", "**/.fleet/**", "**/.vscode/**", "**/*.iml", "**/xcuserdata/**", "**/DerivedData/**")
+                exclude("**/*.jar", "**/*.png", "**/*.zip", "**/*.gz", "fuzz/src/test/resources/**")
+                exclude("data/**", "**/lakes/**", "**/*.lake/**", "**/lakepile-data/**")
+            },
+        )
+        repositoryDirectory = layout.projectDirectory
+        report = layout.buildDirectory.file("reports/direction-marks/report.txt")
+    }
+
+tasks.named("check") {
+    dependsOn(checkDirectionMarks)
 }
 
 val isMacOs = providers.systemProperty("os.name").map { it.startsWith("Mac", ignoreCase = true) }

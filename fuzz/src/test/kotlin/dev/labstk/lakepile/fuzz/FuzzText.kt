@@ -15,8 +15,8 @@ internal fun textOf(data: ByteArray): String {
             when (val code = byte.toInt() and 0xFF) {
                 0xFF -> '\uD83D'
                 0xFE -> '\uDE00'
-                0xFD -> '‮'
-                0xFC -> ' '
+                0xFD -> '\u202E'
+                0xFC -> '\u2028'
                 0xFB -> 'ż'
                 else -> code.toChar()
             },

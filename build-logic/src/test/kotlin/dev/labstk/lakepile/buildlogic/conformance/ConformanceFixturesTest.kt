@@ -83,7 +83,7 @@ class ConformanceFixturesTest {
 
     @Test
     fun `a file comes back exactly, whatever a Kotlin string would make of its characters`() {
-        val awkward = "a \$name and \${expr} \"quoted\" back\\slash\nline\r\n\ttab \u0001 żółć 日本語 😀   end"
+        val awkward = "a \$name and \${expr} \"quoted\" back\\slash\nline\r\n\ttab \u0001 żółć 日本語 😀 \u2028 end"
 
         val source = ConformanceFixtures.source("p", mapOf("x.json" to awkward))
 

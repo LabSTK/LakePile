@@ -35,7 +35,7 @@ diagnostic. A diagnostic is an object:
 | `message`, `hint` | Optional: the words of the diagnostic. A case that gives one pins it; a case that gives none says nothing about the words |
 
 A character that could change how a file is shown, such as a mark that turns the direction of
-text around, is written in these files as a JSON escape (`‮`).
+text around, is written in these files as a JSON escape (`\u202e`).
 
 Cases that run a query, with the rows it gives, are added to these files when LakePile runs
 queries.

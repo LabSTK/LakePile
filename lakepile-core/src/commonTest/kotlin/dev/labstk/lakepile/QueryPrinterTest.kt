@@ -225,7 +225,7 @@ class QueryPrinterTest {
         assertEquals("\"say \\\"hi\\\" \\\\ there\"", inPlace(literal("say \"hi\" \\ there")))
         assertEquals("\"a\\nb\\rc\\td\"", inPlace(literal("a\nb\rc\td")))
         assertEquals("\"\\u0001\\u007f\\u0085\"", inPlace(literal("\u0001\u007F\u0085")))
-        assertEquals("\"\\u2028\\u202e\\u2066\"", inPlace(literal(" ‮⁦")))
+        assertEquals("\"\\u2028\\u202e\\u2066\"", inPlace(literal("\u2028\u202E\u2066")))
         assertEquals("\"żółć 日本語 😀 `\"", inPlace(literal("żółć 日本語 😀 `")))
         assertEquals("\"run\\\" or true or \\\"\"", inPlace(literal("run\" or true or \"")))
     }
