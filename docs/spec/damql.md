@@ -4,10 +4,10 @@ This is the normative description of DamQL, the query language of LakePile: what
 how it is written as text, how it is printed, and what is checked before it runs. Where it and
 the code differ, one of them has a bug.
 
-Status: version 0.1.6, and written ahead of it. In 0.1.6 a query can be written, checked and
-printed, and nothing runs one. What a query gives when it runs (§6.1, §6.2, §8, and the calls of
-§9 that run one) is written here first. It binds the executor, which the next version builds.
-Everything here can still change between `0.x` versions.
+Status: version 0.1.7. A query can be written, checked, printed and run. A lake runs the stages
+`where`, `extend`, `project`, `sort`, `limit` and `distinct`. `summarize`, the functions of the
+calendar and the time zone of a query are part of the language, and a later version runs them
+(§8.2). Everything here can still change between `0.x` versions.
 
 Values, their kinds and their order are those of [the data model](data-model.md).
 
@@ -483,7 +483,7 @@ the unit of `bucket` and `shift`.
 | `lower(t)`, `upper(t)` | the text in lower case, in upper case |
 | `trim(t)` | the text without the white space at its two ends: the space, the tab, the line ends, and the other characters that Unicode calls white space |
 | `len(x)` | of a text, the number of its characters; of a list, the number of its items |
-| `concat(a, b, …)` | the texts, joined. Null when one of them is not a text |
+| `concat(a, b, …)` | the texts, joined. Null when one of them is not a text. It is the one function that makes a text longer than what it is given, so what it makes is held to the limit `memoryBytes` (§8.4): a longer text ends the query with `limit_exceeded` |
 | `substr(t, start)`, `substr(t, start, length)` | the part of the text that begins at the character `start`, counted from 0, and is `length` characters long or runs to the end. A part that would reach beyond the end stops there, and a `start` beyond the end gives the empty text. Null when `start` or `length` is below 0 or is no `Int` |
 | `abs(n)` | the number without its sign |
 | `floor(n)`, `ceil(n)` | the nearest whole number that is not above `n`, not below `n`, as an `Int` |
@@ -736,8 +736,8 @@ numbers, two texts or two times.
   out their right side when the left one decides, and `if` works out only the one of its two
   values that it gives.
 - When such a comparison was true for no row of the run, the result carries a warning with the
-  code `kind_mismatch`. It names the comparison, the two kinds and the number of rows, and its
-  hint says what probably was meant.
+  code `kind_mismatch`. It names the comparison, the two kinds it met most often and in how
+  many rows, and its hint says what probably was meant.
 - A comparison is named as the query prints it without its values (§9) and, when the query came
   from text, by its place in the text.
 
@@ -746,9 +746,10 @@ A query that hands over a time as a text gets no rows, and is told why:
 ```text
 from events | where happenedAt >= :since          since is the text "2026-11-01T00:00:00Z"
 
-kind_mismatch: The comparison happenedAt >= :since was true for no row. In 300 rows it
-compared a time with a text.
-Hint: A time and a text are never in order. Give the value as a time, or write time(:since).
+kind_mismatch: The comparison happenedAt >= :since was true for no row: in 300 rows it compared
+a time with a text in the where stage, at line 1, column 32.
+Hint: A time and a text are never in order. Give the value as a time, or turn the text into
+one: time(…).
 ```
 
 ### 8.4 Limits on running a query
@@ -767,8 +768,12 @@ Hint: A time and a text are never in order. Give the value as a time, or write t
   be taken for the whole answer. For the same reason a query has no `limit` unless it says one.
   A query without `limit` gives all its rows, or fails.
 - **What is counted as memory.** The size of a row is counted as the data model counts the size
-  of a record (§7 there): the bytes of the row as compact JSON. That counts the data. The
-  memory a runtime needs to hold it is several times as much.
+  of a record (§7 there): the bytes of its columns as compact JSON. A row that is still a record
+  counts for its content, its id, and 160 bytes for its names and times. That counts the data.
+  The memory a runtime needs to hold it is several times as much.
+- **A text that a query makes** is held to `memoryBytes` too. `concat` is the one function that
+  makes a text longer than what it is given, and stage after stage could double one without
+  end; a text of more bytes than the limit ends the query before it is made.
 - A `sort` that is directly followed by a `limit` keeps only the rows that the `limit` lets
   through and the ones it drops in front of them. So the five largest of a million rows hold
   five rows, not a million.
@@ -779,7 +784,7 @@ Hint: A time and a text are never in order. Give the value as a time, or write t
 - The four are set when a lake is opened, together with the three of §7.2, each between 1 (one
   millisecond for `runTime`) and its hard maximum. A lake reports them.
 - They hold for every way of running a query: `query`, `find`, `explain`, and the search of
-  `deleteWhere` (§8.6).
+  `deleteWhere` (§8.6). An explanation gives no rows, so `rowsReturned` does not hold for it.
 
 ### 8.5 Explain
 
@@ -787,7 +792,7 @@ Hint: A time and a text are never in order. Give the value as a time, or write t
 
 | Part | Is |
 |---|---|
-| `steps` | what the lake did, in order. Each step has a kind, the part of the query it carries out as DamQL text, the number of rows that came into it and the number that left it |
+| `steps` | what the lake did, in order. Each step has a kind, the part of the query it carries out as DamQL text, a note where there is more to say, the number of rows that came into it and the number that left it |
 | `text` | the query and its steps as text for a person |
 | `statistics`, `warnings` | as in a result (§8.3) |
 
@@ -797,10 +802,10 @@ Hint: A time and a text are never in order. Give the value as a time, or write t
 | `where`, `extend`, `project`, `distinct`, `sort`, `limit` | what the stage of that name does (§8.1) |
 | `top` | a `sort` and the `limit` after it as one step, which keeps only the rows it will give |
 
-A `read` step also says what the lake told its storage so that it could skip records: ids, a
-range of `_ingestedAt` or of `_createdAt`, a range of another field at the top of the content.
-Storage may skip on these or not. Every condition of the query is still checked on every row
-that is read.
+The note of a `read` step says in which direction it read, and which names the lake gave its
+storage a hint on so that it could skip records: `_id`, a range of `_ingestedAt` or of
+`_createdAt`, a range of another field at the top of the content. Storage may skip on these or
+not. Every condition of the query is still checked on every row that is read.
 
 **What a lake may do to answer sooner.** This is the whole list for this version, and none of
 it changes the rows of a result or their order:
@@ -821,9 +826,9 @@ from workouts
 | sort distanceKilometers desc
 | limit 5
 
-1. read   workouts, in the order of arrival                              1204 rows
-2. where  activity == "run" and distanceKilometers > :minimum         1204 in, 87 out
-3. top    5 by distanceKilometers desc                                  87 in, 5 out
+1. from workouts, in the order of arrival; hints for storage on activity, distanceKilometers: 1204 rows
+2. where activity == "run" and distanceKilometers > :minimum: 1204 rows in, 87 out
+3. sort distanceKilometers desc | limit 5, as one step that holds 5 rows at most: 87 rows in, 5 out
 
 Rows read: 1204. Rows returned: 5.
 ```
@@ -833,7 +838,8 @@ from workouts
 | sort _ingestedAt desc
 | limit 5
 
-1. read   workouts, from the last arrival back, until 5 rows are found      5 rows
+1. from workouts, from the last arrival back: 5 rows
+2. limit 5: 5 rows in, 5 out
 
 Rows read: 5. Rows returned: 5.
 ```

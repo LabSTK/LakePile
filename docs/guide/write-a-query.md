@@ -3,8 +3,7 @@
 A query reads one collection and passes its rows through stages, in order: keep some rows, add
 columns, group, sort, cut off. LakePile's query language is called DamQL.
 
-In this version a query can be written, checked and printed. Nothing runs one yet: that arrives
-with the next version, and what is on this page stays as it is.
+This page writes, checks and prints a query. [The next page](run-a-query.md) runs one.
 
 ## A first program
 

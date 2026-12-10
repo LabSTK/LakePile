@@ -4,7 +4,7 @@ This is the normative description of what a record is, as built. Where it and th
 one of them has a bug. It covers values, their order, their JSON form, records, operations,
 version stamps, and the limits on what a lake accepts.
 
-Status: version 0.1.4. Everything here can still change between `0.x` versions.
+Status: version 0.1.7. Everything here can still change between `0.x` versions.
 
 ## 1. Values
 
@@ -309,9 +309,6 @@ as one: if one of them fails, none happens. A batch takes changes only while its
 once the block has ended, the batch and every collection taken from it fail with `conflict`.
 
 ## 9. What a collection holds
-
-Written ahead of the version that builds it, together with the running of queries
-([DamQL](damql.md) §8).
 
 A lake asks for no schema. `describe` on a collection says what its records hold, by looking at
 them:

@@ -6,7 +6,8 @@ a user can call adds its page here first.
 | Page | What it shows |
 |---|---|
 | [Store anything, without a class](store-anything.md) | A lake in memory: storing, reading, changing and deleting records, and what a failure looks like |
-| [Write a query](write-a-query.md) | A query in Kotlin and as DamQL text: building, printing and checking one, where its values go, and what a mistake looks like. Nothing runs a query yet |
+| [Write a query](write-a-query.md) | A query in Kotlin and as DamQL text: building, printing and checking one, where its values go, and what a mistake looks like |
+| [Run a query](run-a-query.md) | Running a query for rows and for records, the order rows come in, the warning for a comparison that can never be true, the limits, `explain`, deleting by a condition, and `describe` |
 
 ## How this guide is kept true
 
