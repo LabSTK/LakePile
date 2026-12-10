@@ -249,6 +249,47 @@ internal abstract class StorageEngineContract {
         collection: String = "events",
     ): List<StoredRow> = engine.snapshot().use { it.scan(collection, spec).toList() }
 
+    /** Five records in three commits: their times of creation and their ids go another way than their arrival. */
+    private suspend fun arrivals(engine: StorageEngine) {
+        fun at(milliseconds: Long) = Instant.fromEpochMilliseconds(milliseconds)
+        engine.commit(listOf(put("m", stamp(5000), createdAt = 9000), put("b", stamp(5000, counter = 1), createdAt = 100)), at(5000))
+        engine.commit(listOf(put("z", stamp(6000), createdAt = 50), put("a", stamp(6000, counter = 1), createdAt = 7000)), at(6000))
+        engine.commit(listOf(put("k", stamp(7000), data = old, createdAt = 1)), at(7000))
+        // A later version of a record does not move it: it arrived when it was first stored.
+        engine.commit(listOf(put("b", stamp(8000), createdAt = 100)), at(8000))
+    }
+
+    @Test
+    fun aScanInTheOrderOfArrivalGoesByWhenARecordWasFirstStoredAndThenByItsId(): TestResult =
+        withEngine { engine ->
+            arrivals(engine)
+
+            assertEquals(listOf("b", "m", "a", "z", "k"), engine.scanIds(ScanSpec(order = ScanOrder.Arrival)))
+            // From the last arrival back, records that arrived together stay in the order of their ids.
+            assertEquals(listOf("k", "a", "z", "b", "m"), engine.scanIds(ScanSpec(order = ScanOrder.ArrivalReversed)))
+            assertEquals(listOf("m", "a"), engine.scanIds(ScanSpec(ids = setOf("a", "m"), order = ScanOrder.Arrival)))
+            assertEquals(listOf("a", "m"), engine.scanIds(ScanSpec(ids = setOf("a", "m"), order = ScanOrder.ArrivalReversed)))
+        }
+
+    @Test
+    fun aScanCanBeNarrowedToATimeOfArrivalAndAHintOnAFieldNeverLosesARowThatFits(): TestResult =
+        withEngine { engine ->
+            arrivals(engine)
+            val arrived = TimeRange(Instant.fromEpochMilliseconds(6000), Instant.fromEpochMilliseconds(7000))
+
+            val inRange =
+                snapshotRows(engine, ScanSpec(order = ScanOrder.Arrival, ingestedRange = arrived)).filter {
+                    it.ingestedAt in
+                        arrived
+                }
+            assertEquals(listOf("a", "z"), inRange.map { it.id })
+
+            val state = PileValue.Text("new")
+            val hinted = ScanSpec(order = ScanOrder.Arrival, fieldRanges = listOf(FieldRange("state", state, true, state, true)))
+            val fitting = snapshotRows(engine, hinted).filter { it.field("state") == state }
+            assertEquals(listOf("b", "m", "a", "z"), fitting.map { it.id })
+        }
+
     @Test
     fun droppingACollectionForgetsItCompletely(): TestResult =
         withEngine { engine ->

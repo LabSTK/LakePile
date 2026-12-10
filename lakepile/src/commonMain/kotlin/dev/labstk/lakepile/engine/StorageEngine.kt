@@ -75,8 +75,9 @@ internal interface StorageSnapshot : AutoCloseable {
     ): StoredRow?
 
     /**
-     * The rows of [collection] that [spec] asks for. The hints in [spec] let the engine skip
-     * work; it may still return a row outside the time range, and the caller checks again.
+     * The rows of [collection] that [spec] asks for. The ranges in [spec] are hints that let the
+     * engine skip work: it may still return a row outside a range, and the caller checks again.
+     * It never leaves out a row that lies inside all of them.
      */
     fun scan(
         collection: String,
@@ -99,6 +100,22 @@ internal data class ScanSpec(
     val order: ScanOrder = ScanOrder.None,
     /** Also return deletions. */
     val includeDeleted: Boolean = false,
+    /** Only rows that were first stored in this range, when given. */
+    val ingestedRange: TimeRange? = null,
+    /** Only rows whose fields lie in these ranges. An engine that keeps no statistics on fields ignores them. */
+    val fieldRanges: List<FieldRange> = emptyList(),
+)
+
+/**
+ * What a query asks of one field at the top of the content of a record: a value from [lower]
+ * up to [upper], in the order of the data model. A bound that is `null` is open.
+ */
+internal data class FieldRange(
+    val field: String,
+    val lower: PileValue?,
+    val lowerIncluded: Boolean,
+    val upper: PileValue?,
+    val upperIncluded: Boolean,
 )
 
 /** A range of time: from [start] on, and before [end]. A bound that is `null` is open. */
@@ -118,6 +135,20 @@ internal enum class ScanOrder {
 
     /** By the time of creation, newest first; rows created at the same time by id, reversed. */
     CreatedDescending,
+
+    /**
+     * In the order of arrival, which is the order of the rows of a query that does not sort: by
+     * the time this engine first stored the record, earliest first; records first stored at the
+     * same time by id.
+     */
+    Arrival,
+
+    /**
+     * From the last arrival back: by the time this engine first stored the record, latest first.
+     * Records first stored at the same time stay in the order of their ids, as a stable sort of
+     * [Arrival] would leave them.
+     */
+    ArrivalReversed,
 }
 
 /** One version of a record, as an engine holds it. */

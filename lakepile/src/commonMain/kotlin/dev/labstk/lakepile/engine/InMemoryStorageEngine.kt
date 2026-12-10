@@ -106,15 +106,29 @@ internal class InMemoryStorageEngine : StorageEngine {
             spec: ScanSpec,
         ): Sequence<StoredRow> {
             val table = state.collections[collection] ?: return emptySequence()
-            val candidates = spec.ids?.asSequence()?.mapNotNull { table.get(it) } ?: table.all()
+            val ids = spec.ids
+            val byArrival = spec.order == ScanOrder.Arrival || spec.order == ScanOrder.ArrivalReversed
+            // The table keeps its rows in the order of arrival, once somebody has asked for it.
+            val candidates: Sequence<Row> =
+                when {
+                    ids != null -> ids.asSequence().mapNotNull { table.get(it) }
+                    spec.order == ScanOrder.Arrival -> table.byArrival.asSequence()
+                    spec.order == ScanOrder.ArrivalReversed -> fromTheLastArrivalBack(table.byArrival)
+                    else -> table.all()
+                }
             val wanted =
                 candidates.filter { row ->
-                    (spec.includeDeleted || !row.deleted) && (spec.createdRange == null || row.createdAt in spec.createdRange)
+                    (spec.includeDeleted || !row.deleted) &&
+                        (spec.createdRange == null || row.createdAt in spec.createdRange) &&
+                        (spec.ingestedRange == null || row.ingestedAt in spec.ingestedRange)
                 }
+            if (byArrival && ids == null) return wanted
             return when (spec.order) {
                 ScanOrder.None -> wanted
                 ScanOrder.CreatedAscending -> wanted.sortedWith(BY_CREATION)
                 ScanOrder.CreatedDescending -> wanted.sortedWith(BY_CREATION.reversed())
+                ScanOrder.Arrival -> wanted.sortedWith(BY_ARRIVAL)
+                ScanOrder.ArrivalReversed -> fromTheLastArrivalBack(wanted.sortedWith(BY_ARRIVAL).toList())
             }
         }
 
@@ -150,6 +164,9 @@ internal class InMemoryStorageEngine : StorageEngine {
 
         fun all(): Sequence<Row> = buckets.asSequence().filterNotNull().flatMap { it.values }
 
+        /** Every row, deletions included, in the order of arrival. Worked out when it is first asked for, and kept. */
+        val byArrival: List<Row> by lazy { all().sortedWith(BY_ARRIVAL).toList() }
+
         fun with(rows: Map<String, Row>): RowTable {
             val changedBuckets = buckets.copyOf()
             val copied = HashMap<Int, HashMap<String, Row>>()
@@ -181,6 +198,29 @@ internal class InMemoryStorageEngine : StorageEngine {
             Comparator { a, b ->
                 val byTime = a.createdAt.compareTo(b.createdAt)
                 if (byTime != 0) byTime else compareByCodePoint(a.id, b.id)
+            }
+
+        @OptIn(InternalLakePileApi::class)
+        val BY_ARRIVAL: Comparator<StoredRow> =
+            Comparator { a, b ->
+                val byTime = a.ingestedAt.compareTo(b.ingestedAt)
+                if (byTime != 0) byTime else compareByCodePoint(a.id, b.id)
+            }
+
+        /**
+         * The rows of [inOrderOfArrival] from the last time of arrival back. Rows that arrived at
+         * the same time come in the order they have, which is that of their ids.
+         */
+        fun <T : StoredRow> fromTheLastArrivalBack(inOrderOfArrival: List<T>): Sequence<T> =
+            sequence {
+                var end = inOrderOfArrival.size
+                while (end > 0) {
+                    var start = end - 1
+                    val arrivedAt = inOrderOfArrival[start].ingestedAt
+                    while (start > 0 && inOrderOfArrival[start - 1].ingestedAt == arrivedAt) start--
+                    for (index in start until end) yield(inOrderOfArrival[index])
+                    end = start
+                }
             }
     }
 }
