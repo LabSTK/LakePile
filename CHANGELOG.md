@@ -6,6 +6,73 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.6 (2026-12-10)
+
+Fixes for what the review of 0.1.5 found in the query language. A query can be written, checked
+and printed; nothing runs one yet. Still a lake in memory, with no files. The decisions behind
+these changes are in `docs/adr/0012-what-the-review-of-the-query-language-changed.md`.
+
+### Fixed
+
+- The work of the checks of a query is bounded. For every use of a parameter that was not
+  given, `DamQL.parse` and `validate` looked for a near name among all the names that were
+  given, also after the hundredth diagnostic: one text of 64 KiB with 4 000 names given took 22
+  seconds. The checks now stop with the hundredth diagnostic and look at nothing of the query
+  after it, and a near name is looked for among the first hundred names given.
+- A carriage return cannot hide the rest of a line in a comment. `from events // all rows`, a
+  carriage return and `| where tenant == :tenant` read as `from events`, without a diagnostic.
+  A carriage return in a comment is now a `syntax_error`, unless the line feed that ends the
+  comment follows it directly or it is the last character of the text.
+- `toString` of a column (`Named`) and of the name of a field (`PathStep.Name`) gives DamQL
+  text, like every other part of a query. A name with a line break or a direction mark in it
+  was printed as it is, and could forge a line in a log.
+- The names of a set of parameters, `QueryParams.names`, cannot be changed through a cast. A
+  cast could take a parameter out, also out of the parameters of `toDamql()`.
+- An aggregate with an argument 128 levels deep could be made, and its text could not be read
+  back. Making one fails with `limit_exceeded`: an aggregate is one level above its deepest
+  argument.
+- Diagnostics come back in the order of the text inside one stage too. `project a + 1, foo(b)`
+  gave the function that does not exist in front of the column that needs a name. For a query
+  built in Kotlin they come back by stage, and inside a stage by column.
+- Of two faults in a text, the one that starts first is reported. `wher $` reported the `$`,
+  and now says: Unknown stage 'wher'. Did you mean 'where'?
+
+### Changed
+
+- A text literal and a quoted name take these characters only as an escape: the control
+  characters U+007F to U+009F, the line and the paragraph separator (U+2028, U+2029), and the
+  marks that change the direction of text (U+202A to U+202E, U+2066 to U+2069). Written as the
+  character itself, each is a `syntax_error` with its escape in the hint. They are the
+  characters the printer writes as escapes and a comment refuses; 0.1.5 read them in a literal,
+  where a direction mark draws the rest of its line backwards for whoever is shown the query.
+  A value that comes as a parameter is not touched.
+- In `summarize { }`, a group that is written like an aggregate, `"week" to bucket(…)` on a
+  line of its own, fails with `invalid_query` and the hint to put it in `by(…)`. It used to be
+  left out of the query without a word. A name with a value that is neither an aggregate nor an
+  expression (`"n" to 5`) fails where it is written. `by("week" to bucket(createdAt, 1.weeks))`
+  is written as before. `SummarizeScope.by` takes `Named` where it took pairs, so a pair that
+  was made outside the block no longer fits.
+- Three mistakes get a hint of their own: a list in parentheses (`type in (1, 2, 3)`: a list is
+  written in brackets), `sort by a` (sort takes its keys directly; a field called `by` still
+  sorts), and `count(*)` (`count()` counts the rows).
+
+### Added
+
+- `./gradlew check` fails when a source or a document of the repository holds a direction mark
+  or a line separator as the character itself (`checkDirectionMarks`). Five files held nine of
+  them; they are escapes now.
+- Twelve more conformance fixtures for DamQL, 149 in all. The case that pinned a direction mark
+  in a text literal as readable is a case of `errors.json` now.
+- The fuzz target of the parser reads every text once more with parameters given, and holds the
+  diagnostics to their order and their number.
+
+### Not in this version
+
+- A limit on how many parameters a query is given. The work of the checks is bounded as above;
+  what a caller can send at all is bounded by the server, when there is one.
+- `@ExperimentalLakePileApi` on any part of the query API. No `0.x` version promises anything,
+  and what is experimental is decided before `1.0.0`.
+
 ## 0.1.5 (2026-12-09)
 
 A query can be written, checked and printed, in Kotlin and as DamQL text. Nothing runs a query
