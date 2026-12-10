@@ -29,7 +29,7 @@ public class QueryResult(
     public val warnings: List<Diagnostic> = frozen(warnings)
 
     /** The numbers of columns and rows. No value is printed. */
-    override fun toString(): String = "QueryResult(${columns.size} columns, ${rows.size} rows)"
+    override fun toString(): String = "QueryResult(${counted(columns.size, "column")}, ${counted(rows.size, "row")})"
 }
 
 /** What a run of a query cost. */
@@ -161,7 +161,7 @@ public class CollectionSchema(
     public val fields: List<FieldSchema> = frozen(fields)
 
     /** The numbers of records and of fields. No name is printed. */
-    override fun toString(): String = "CollectionSchema($records records, ${fields.size} fields)"
+    override fun toString(): String = "CollectionSchema(${counted(records, "record")}, ${counted(fields.size, "field")})"
 }
 
 /** One field of the records of a collection: at the top of their content, or one level below it, inside an object. */
@@ -180,7 +180,7 @@ public class FieldSchema(
     public val kinds: Map<String, Long> = FrozenMap(LinkedHashMap(kinds))
 
     /** The number of records the field is in. No name is printed. */
-    override fun toString(): String = "FieldSchema($records records)"
+    override fun toString(): String = "FieldSchema(${counted(records, "record")})"
 }
 
 /** A map that cannot be changed, also not through a cast. */
@@ -208,3 +208,14 @@ private class FrozenSet<E>(
         }
     }
 }
+
+/** `1 row`, `5 rows`. */
+private fun counted(
+    count: Long,
+    what: String,
+): String = if (count == 1L) "1 $what" else "$count ${what}s"
+
+private fun counted(
+    count: Int,
+    what: String,
+): String = counted(count.toLong(), what)

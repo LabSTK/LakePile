@@ -19,6 +19,13 @@ private const val NOT_SUPPORTED_YET_HINT =
     "This version runs where, extend, project, sort, limit and distinct. " +
         "Grouping, the functions of the calendar and time zones come with the next one."
 
+/** Functions that other query languages have and DamQL does not, by their names in lower case, each with what to write. */
+private val FUNCTIONS_OF_OTHER_LANGUAGES =
+    mapOf(
+        "coalesce" to "DamQL has no coalesce. Write if(a != null, a, b) for the first of two values that is not null.",
+        "integerdivide" to "DamQL has no integerDivide. Write floor(a / b) to divide and drop what is left over.",
+    )
+
 /** The functions whose second argument is a unit: a duration of any unit may stand there. */
 private val FUNCTIONS_WITH_A_UNIT = setOf("bucket", "shift")
 
@@ -449,7 +456,8 @@ internal class QueryChecker(
 
     private fun unknownFunction(name: String) {
         val nearest = nearest(name, QueryFunctions.all.map { it.name })
-        add("unknown_function", "Unknown function '${printable(name)}'", nearest?.let { "Did you mean '$it'?" }, node())
+        val hint = FUNCTIONS_OF_OTHER_LANGUAGES[name.lowercase()] ?: nearest?.let { "Did you mean '$it'?" }
+        add("unknown_function", "Unknown function '${printable(name)}'", hint, node())
     }
 
     private fun wrongArgumentCount(

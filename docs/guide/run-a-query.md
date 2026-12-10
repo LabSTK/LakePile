@@ -90,6 +90,8 @@ val distances = longest.rows.map { it["distanceKilometers"] } // 21.1, then 8.4
   so it is a value whatever it holds.
 - A result has the `rows`, each an object; the names of its `columns`; `statistics` on what the
   run cost; and `warnings`, which are empty when nothing looks wrong.
+- Printing a result gives its size, `QueryResult(2 columns, 2 rows)`, and no value, so that a
+  result can go to a log. Print `result.rows` to see them.
 
 ## The same query, built in Kotlin
 

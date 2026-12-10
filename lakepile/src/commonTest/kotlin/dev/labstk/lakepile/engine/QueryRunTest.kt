@@ -228,6 +228,7 @@ class QueryRunTest {
             assertEquals(5, result.statistics.rowsScanned)
             assertEquals(5, result.statistics.rowsReturned)
             assertEquals("QueryResult(9 columns, 5 rows)", result.toString())
+            assertEquals("QueryResult(1 column, 1 row)", lake.query("from events | limit 1 | project n").toString())
 
             // A field of the content that has one of the four names is reached through _data.
             lake.collection("odd").add(

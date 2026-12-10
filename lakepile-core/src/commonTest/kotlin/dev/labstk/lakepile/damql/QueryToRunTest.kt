@@ -97,6 +97,26 @@ class QueryToRunTest {
     }
 
     @Test
+    fun aFunctionThatOtherLanguagesHaveAndDamqlDoesNotGetsAHintOnWhatToWrite() {
+        val coalesce = DamQL.parse("from e | where coalesce(a, 0) > 1").diagnostics.single()
+        assertEquals("unknown_function", coalesce.code)
+        assertEquals("Unknown function 'coalesce' in the where stage, at line 1, column 16.", coalesce.message)
+        assertEquals("DamQL has no coalesce. Write if(a != null, a, b) for the first of two values that is not null.", coalesce.hint)
+
+        val divide = DamQL.parse("from e | extend half = integerDivide(a, 2)").diagnostics.single()
+        assertEquals("DamQL has no integerDivide. Write floor(a / b) to divide and drop what is left over.", divide.hint)
+        // A name that is near one of the language still gets that one.
+        assertEquals(
+            "Did you mean 'lower'?",
+            DamQL
+                .parse("from e | where lowr(a) == 1")
+                .diagnostics
+                .single()
+                .hint,
+        )
+    }
+
+    @Test
     fun aQueryWithoutASourceIsNotForALake() {
         val fault = onlyFault(forALake("where a == 1"))
 
