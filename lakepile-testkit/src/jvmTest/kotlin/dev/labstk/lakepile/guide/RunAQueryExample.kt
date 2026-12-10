@@ -14,6 +14,8 @@ import dev.labstk.lakepile.inMemory
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.query
 import kotlinx.coroutines.test.runTest
+import java.io.ByteArrayOutputStream
+import java.io.PrintStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -35,6 +37,29 @@ class RunAQueryExample {
         workouts.add(pileObject { "activity" to "walk"; "minutes" to 60 })
         return lake
     }
+
+    @Test
+    fun `the first program of the page runs and prints its rows and its record`() =
+        runTest {
+            val printed = ByteArrayOutputStream()
+            val standardOutput = System.out
+            System.setOut(PrintStream(printed, true))
+            try {
+                dev.labstk.lakepile.guide.run
+                    .main()
+            } finally {
+                System.setOut(standardOutput)
+            }
+
+            assertEquals(
+                listOf(
+                    """{"distanceKilometers":21.1,"minutes":118}""",
+                    """{"distanceKilometers":8.4,"minutes":42}""",
+                    """{"activity":"run","distanceKilometers":21.1,"minutes":118}""",
+                ),
+                printed.toString().trim().lines(),
+            )
+        }
 
     @Test
     fun `a query written as text gives its rows`() =
