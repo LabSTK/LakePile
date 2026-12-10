@@ -123,13 +123,13 @@
     },
     {
       "name": "durations",
-      "damql": "where a > 90s and a > 15m and a > 12h and a > 7d and a > 2w and a > 1mo and a > 1y and a > 0d",
-      "canonical": "where a > 90s and a > 15m and a > 12h and a > 7d and a > 2w and a > 1mo and a > 1y and a > 0d"
+      "damql": "where a > 90s and a > 15m and a > 12h and a > 7d and a > 2w and a > shift(b, 1mo) and a > shift(b, 1y) and a > 0d",
+      "canonical": "where a > 90s and a > 15m and a > 12h and a > 7d and a > 2w and a > shift(b, 1mo) and a > shift(b, 1y) and a > 0d"
     },
     {
       "name": "the-longest-unit-is-taken",
-      "damql": "where a == 1mo+1m",
-      "canonical": "where a == 1mo + 1m"
+      "damql": "where a == shift(b,1mo)+1m",
+      "canonical": "where a == shift(b, 1mo) + 1m"
     },
     {
       "name": "what-follows-a-time-is-not-part-of-it",

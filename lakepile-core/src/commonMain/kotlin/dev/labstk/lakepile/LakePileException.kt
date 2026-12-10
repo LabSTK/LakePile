@@ -18,6 +18,12 @@ public sealed class LakePileException(
     /** What failed, in a sentence for people. */
     final override val message: String = message
 
+    /**
+     * What is wrong with a query, when the failure is about one: every fault that was found, the
+     * first of which gave the failure its message and hint. Empty for any other failure.
+     */
+    public open val diagnostics: List<Diagnostic> get() = emptyList()
+
     /** The code, the message and, when there is one, the hint. */
     override fun toString(): String = if (hint == null) "$code: $message" else "$code: $message Hint: $hint"
 
@@ -40,7 +46,10 @@ public sealed class LakePileException(
         message: String,
         hint: String? = null,
         cause: Throwable? = null,
-    ) : LakePileException("invalid_query", message, hint, cause)
+        diagnostics: List<Diagnostic> = emptyList(),
+    ) : LakePileException("invalid_query", message, hint, cause) {
+        override val diagnostics: List<Diagnostic> = frozen(diagnostics)
+    }
 
     /** `invalid_argument`: a name, an id, a value or a piece of JSON is not acceptable. */
     public class InvalidArgument(
@@ -54,7 +63,10 @@ public sealed class LakePileException(
         message: String,
         hint: String? = null,
         cause: Throwable? = null,
-    ) : LakePileException("limit_exceeded", message, hint, cause)
+        diagnostics: List<Diagnostic> = emptyList(),
+    ) : LakePileException("limit_exceeded", message, hint, cause) {
+        override val diagnostics: List<Diagnostic> = frozen(diagnostics)
+    }
 
     /** `conflict`: the call cannot be carried out in the state the lake is in. */
     public class Conflict(

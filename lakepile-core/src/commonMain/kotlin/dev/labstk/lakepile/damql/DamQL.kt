@@ -1,13 +1,19 @@
+@file:OptIn(InternalLakePileApi::class)
+
 package dev.labstk.lakepile.damql
 
 import dev.labstk.lakepile.Diagnostic
 import dev.labstk.lakepile.Expr
 import dev.labstk.lakepile.Finding
+import dev.labstk.lakepile.InternalLakePileApi
 import dev.labstk.lakepile.Query
 import dev.labstk.lakepile.QueryAnchor
 import dev.labstk.lakepile.QueryChecker
 import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.QueryParams
+import dev.labstk.lakepile.QueryToRun
+import dev.labstk.lakepile.RunChecks
+import dev.labstk.lakepile.conditionToRun
 import dev.labstk.lakepile.message
 import dev.labstk.lakepile.utf8Length
 
@@ -83,6 +89,55 @@ public object DamQL {
         } catch (failure: Exception) {
             FilterParseResult(null, listOf(readerFault(text, failure)))
         }
+}
+
+/**
+ * Reads the text of a query for a lake that is to run it, with the checks of the language and
+ * those of the lake. Never fails: a fault of the reader itself comes back as a diagnostic.
+ */
+@InternalLakePileApi
+public fun readQueryToRun(
+    text: String,
+    params: QueryParams,
+    limits: QueryLimits,
+    recordsOnly: Boolean,
+    run: RunChecks,
+): QueryToRun {
+    val unplaced = { finding: Finding -> Diagnostic(finding.code, finding.message(position = null), finding.hint) }
+    return try {
+        tooLong(text, limits)?.let { return QueryToRun(null, listOf(it), isCondition = false, unplaced) }
+        val parser = Parser(text, limits, isCondition = false)
+        val parsed = parser.query() ?: return QueryToRun(null, listOf(syntaxDiagnostic(parser, text)), isCondition = false, unplaced)
+        val checker = QueryChecker(params.names, limits, run)
+        checker.query(parsed.query, recordsOnly)
+        val describe = { finding: Finding -> diagnostic(finding, parsed.spans.of(finding.anchor), text) }
+        QueryToRun(parsed.query, inTheOrderOfTheText(checker.findings.map(describe)), isCondition = false, describe)
+    } catch (failure: Exception) {
+        QueryToRun(null, listOf(readerFault(text, failure)), isCondition = false, unplaced)
+    }
+}
+
+/** Reads the text of one condition for a lake that is to delete by it. Never fails, like [readQueryToRun]. */
+@InternalLakePileApi
+public fun readConditionToRun(
+    text: String,
+    params: QueryParams,
+    limits: QueryLimits,
+): QueryToRun {
+    val unplaced = { finding: Finding -> Diagnostic(finding.code, finding.message(position = null), finding.hint) }
+    return try {
+        tooLong(text, limits)?.let { return QueryToRun(null, listOf(it), isCondition = true, unplaced) }
+        val parser = Parser(text, limits, isCondition = true)
+        val parsed = parser.condition() ?: return QueryToRun(null, listOf(syntaxDiagnostic(parser, text)), isCondition = true, unplaced)
+        val checker = QueryChecker(params.names, limits, RunChecks())
+        checker.condition(parsed.expr)
+        val describe = { finding: Finding ->
+            diagnostic(finding, (finding.anchor as? QueryAnchor.Node)?.path?.let { parsed.spans.at(it) }, text)
+        }
+        conditionToRun(parsed.expr, inTheOrderOfTheText(checker.findings.map(describe)), describe)
+    } catch (failure: Exception) {
+        QueryToRun(null, listOf(readerFault(text, failure)), isCondition = true, unplaced)
+    }
 }
 
 /**

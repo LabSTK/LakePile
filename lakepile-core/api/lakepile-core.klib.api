@@ -846,10 +846,18 @@ final class dev.labstk.lakepile/QueryBuilder : dev.labstk.lakepile/ExprScope { /
 }
 
 final class dev.labstk.lakepile/QueryLimits { // dev.labstk.lakepile/QueryLimits|null[0]
-    constructor <init>(kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ...) // dev.labstk.lakepile/QueryLimits.<init>|<init>(kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    constructor <init>(kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Long = ..., kotlin/Int = ..., kotlin/Long = ..., kotlin.time/Duration = ...) // dev.labstk.lakepile/QueryLimits.<init>|<init>(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Long;kotlin.Int;kotlin.Long;kotlin.time.Duration){}[0]
 
+    final val memoryBytes // dev.labstk.lakepile/QueryLimits.memoryBytes|{}memoryBytes[0]
+        final fun <get-memoryBytes>(): kotlin/Long // dev.labstk.lakepile/QueryLimits.memoryBytes.<get-memoryBytes>|<get-memoryBytes>(){}[0]
     final val nestingDepth // dev.labstk.lakepile/QueryLimits.nestingDepth|{}nestingDepth[0]
         final fun <get-nestingDepth>(): kotlin/Int // dev.labstk.lakepile/QueryLimits.nestingDepth.<get-nestingDepth>|<get-nestingDepth>(){}[0]
+    final val rowsReturned // dev.labstk.lakepile/QueryLimits.rowsReturned|{}rowsReturned[0]
+        final fun <get-rowsReturned>(): kotlin/Int // dev.labstk.lakepile/QueryLimits.rowsReturned.<get-rowsReturned>|<get-rowsReturned>(){}[0]
+    final val rowsScanned // dev.labstk.lakepile/QueryLimits.rowsScanned|{}rowsScanned[0]
+        final fun <get-rowsScanned>(): kotlin/Long // dev.labstk.lakepile/QueryLimits.rowsScanned.<get-rowsScanned>|<get-rowsScanned>(){}[0]
+    final val runTime // dev.labstk.lakepile/QueryLimits.runTime|{}runTime[0]
+        final fun <get-runTime>(): kotlin.time/Duration // dev.labstk.lakepile/QueryLimits.runTime.<get-runTime>|<get-runTime>(){}[0]
     final val stages // dev.labstk.lakepile/QueryLimits.stages|{}stages[0]
         final fun <get-stages>(): kotlin/Int // dev.labstk.lakepile/QueryLimits.stages.<get-stages>|<get-stages>(){}[0]
     final val textBytes // dev.labstk.lakepile/QueryLimits.textBytes|{}textBytes[0]
@@ -858,14 +866,24 @@ final class dev.labstk.lakepile/QueryLimits { // dev.labstk.lakepile/QueryLimits
     final fun component1(): kotlin/Int // dev.labstk.lakepile/QueryLimits.component1|component1(){}[0]
     final fun component2(): kotlin/Int // dev.labstk.lakepile/QueryLimits.component2|component2(){}[0]
     final fun component3(): kotlin/Int // dev.labstk.lakepile/QueryLimits.component3|component3(){}[0]
-    final fun copy(kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ...): dev.labstk.lakepile/QueryLimits // dev.labstk.lakepile/QueryLimits.copy|copy(kotlin.Int;kotlin.Int;kotlin.Int){}[0]
+    final fun component4(): kotlin/Long // dev.labstk.lakepile/QueryLimits.component4|component4(){}[0]
+    final fun component5(): kotlin/Int // dev.labstk.lakepile/QueryLimits.component5|component5(){}[0]
+    final fun component6(): kotlin/Long // dev.labstk.lakepile/QueryLimits.component6|component6(){}[0]
+    final fun component7(): kotlin.time/Duration // dev.labstk.lakepile/QueryLimits.component7|component7(){}[0]
+    final fun copy(kotlin/Int = ..., kotlin/Int = ..., kotlin/Int = ..., kotlin/Long = ..., kotlin/Int = ..., kotlin/Long = ..., kotlin.time/Duration = ...): dev.labstk.lakepile/QueryLimits // dev.labstk.lakepile/QueryLimits.copy|copy(kotlin.Int;kotlin.Int;kotlin.Int;kotlin.Long;kotlin.Int;kotlin.Long;kotlin.time.Duration){}[0]
     final fun equals(kotlin/Any?): kotlin/Boolean // dev.labstk.lakepile/QueryLimits.equals|equals(kotlin.Any?){}[0]
     final fun hashCode(): kotlin/Int // dev.labstk.lakepile/QueryLimits.hashCode|hashCode(){}[0]
     final fun toString(): kotlin/String // dev.labstk.lakepile/QueryLimits.toString|toString(){}[0]
 
     final object Companion { // dev.labstk.lakepile/QueryLimits.Companion|null[0]
+        final const val MAX_MEMORY_BYTES // dev.labstk.lakepile/QueryLimits.Companion.MAX_MEMORY_BYTES|{}MAX_MEMORY_BYTES[0]
+            final fun <get-MAX_MEMORY_BYTES>(): kotlin/Long // dev.labstk.lakepile/QueryLimits.Companion.MAX_MEMORY_BYTES.<get-MAX_MEMORY_BYTES>|<get-MAX_MEMORY_BYTES>(){}[0]
         final const val MAX_NESTING_DEPTH // dev.labstk.lakepile/QueryLimits.Companion.MAX_NESTING_DEPTH|{}MAX_NESTING_DEPTH[0]
             final fun <get-MAX_NESTING_DEPTH>(): kotlin/Int // dev.labstk.lakepile/QueryLimits.Companion.MAX_NESTING_DEPTH.<get-MAX_NESTING_DEPTH>|<get-MAX_NESTING_DEPTH>(){}[0]
+        final const val MAX_ROWS_RETURNED // dev.labstk.lakepile/QueryLimits.Companion.MAX_ROWS_RETURNED|{}MAX_ROWS_RETURNED[0]
+            final fun <get-MAX_ROWS_RETURNED>(): kotlin/Int // dev.labstk.lakepile/QueryLimits.Companion.MAX_ROWS_RETURNED.<get-MAX_ROWS_RETURNED>|<get-MAX_ROWS_RETURNED>(){}[0]
+        final const val MAX_ROWS_SCANNED // dev.labstk.lakepile/QueryLimits.Companion.MAX_ROWS_SCANNED|{}MAX_ROWS_SCANNED[0]
+            final fun <get-MAX_ROWS_SCANNED>(): kotlin/Long // dev.labstk.lakepile/QueryLimits.Companion.MAX_ROWS_SCANNED.<get-MAX_ROWS_SCANNED>|<get-MAX_ROWS_SCANNED>(){}[0]
         final const val MAX_STAGES // dev.labstk.lakepile/QueryLimits.Companion.MAX_STAGES|{}MAX_STAGES[0]
             final fun <get-MAX_STAGES>(): kotlin/Int // dev.labstk.lakepile/QueryLimits.Companion.MAX_STAGES.<get-MAX_STAGES>|<get-MAX_STAGES>(){}[0]
         final const val MAX_TEXT_BYTES // dev.labstk.lakepile/QueryLimits.Companion.MAX_TEXT_BYTES|{}MAX_TEXT_BYTES[0]
@@ -873,6 +891,8 @@ final class dev.labstk.lakepile/QueryLimits { // dev.labstk.lakepile/QueryLimits
 
         final val Default // dev.labstk.lakepile/QueryLimits.Companion.Default|{}Default[0]
             final fun <get-Default>(): dev.labstk.lakepile/QueryLimits // dev.labstk.lakepile/QueryLimits.Companion.Default.<get-Default>|<get-Default>(){}[0]
+        final val MAX_RUN_TIME // dev.labstk.lakepile/QueryLimits.Companion.MAX_RUN_TIME|{}MAX_RUN_TIME[0]
+            final fun <get-MAX_RUN_TIME>(): kotlin.time/Duration // dev.labstk.lakepile/QueryLimits.Companion.MAX_RUN_TIME.<get-MAX_RUN_TIME>|<get-MAX_RUN_TIME>(){}[0]
     }
 }
 
@@ -890,6 +910,15 @@ final class dev.labstk.lakepile/QueryParams { // dev.labstk.lakepile/QueryParams
         final val Empty // dev.labstk.lakepile/QueryParams.Companion.Empty|{}Empty[0]
             final fun <get-Empty>(): dev.labstk.lakepile/QueryParams // dev.labstk.lakepile/QueryParams.Companion.Empty.<get-Empty>|<get-Empty>(){}[0]
     }
+}
+
+final class dev.labstk.lakepile/QueryToRun { // dev.labstk.lakepile/QueryToRun|null[0]
+    final val diagnostics // dev.labstk.lakepile/QueryToRun.diagnostics|{}diagnostics[0]
+        final fun <get-diagnostics>(): kotlin.collections/List<dev.labstk.lakepile/Diagnostic> // dev.labstk.lakepile/QueryToRun.diagnostics.<get-diagnostics>|<get-diagnostics>(){}[0]
+    final val query // dev.labstk.lakepile/QueryToRun.query|{}query[0]
+        final fun <get-query>(): dev.labstk.lakepile/Query? // dev.labstk.lakepile/QueryToRun.query.<get-query>|<get-query>(){}[0]
+
+    final fun diagnostic(kotlin/String, kotlin/String, kotlin/String?, dev.labstk.lakepile/Diagnostic.Severity, kotlin/Int, kotlin/Int, kotlin.collections/List<kotlin/Int>): dev.labstk.lakepile/Diagnostic // dev.labstk.lakepile/QueryToRun.diagnostic|diagnostic(kotlin.String;kotlin.String;kotlin.String?;dev.labstk.lakepile.Diagnostic.Severity;kotlin.Int;kotlin.Int;kotlin.collections.List<kotlin.Int>){}[0]
 }
 
 final class dev.labstk.lakepile/RecordDraft { // dev.labstk.lakepile/RecordDraft|null[0]
@@ -927,6 +956,13 @@ final class dev.labstk.lakepile/ReplicaId : kotlin/Comparable<dev.labstk.lakepil
     final object Companion { // dev.labstk.lakepile/ReplicaId.Companion|null[0]
         final fun random(): dev.labstk.lakepile/ReplicaId // dev.labstk.lakepile/ReplicaId.Companion.random|random(){}[0]
     }
+}
+
+final class dev.labstk.lakepile/RunChecks { // dev.labstk.lakepile/RunChecks|null[0]
+    constructor <init>(kotlin/String? = ...) // dev.labstk.lakepile/RunChecks.<init>|<init>(kotlin.String?){}[0]
+
+    final val collection // dev.labstk.lakepile/RunChecks.collection|{}collection[0]
+        final fun <get-collection>(): kotlin/String? // dev.labstk.lakepile/RunChecks.collection.<get-collection>|<get-collection>(){}[0]
 }
 
 final class dev.labstk.lakepile/SortKey { // dev.labstk.lakepile/SortKey|null[0]
@@ -1065,6 +1101,8 @@ sealed class dev.labstk.lakepile/LakePileException : kotlin/Exception { // dev.l
         final fun <get-hint>(): kotlin/String? // dev.labstk.lakepile/LakePileException.hint.<get-hint>|<get-hint>(){}[0]
     final val message // dev.labstk.lakepile/LakePileException.message|{}message[0]
         final fun <get-message>(): kotlin/String // dev.labstk.lakepile/LakePileException.message.<get-message>|<get-message>(){}[0]
+    open val diagnostics // dev.labstk.lakepile/LakePileException.diagnostics|{}diagnostics[0]
+        open fun <get-diagnostics>(): kotlin.collections/List<dev.labstk.lakepile/Diagnostic> // dev.labstk.lakepile/LakePileException.diagnostics.<get-diagnostics>|<get-diagnostics>(){}[0]
 
     open fun toString(): kotlin/String // dev.labstk.lakepile/LakePileException.toString|toString(){}[0]
 
@@ -1089,7 +1127,10 @@ sealed class dev.labstk.lakepile/LakePileException : kotlin/Exception { // dev.l
     }
 
     final class InvalidQuery : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.InvalidQuery|null[0]
-        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.InvalidQuery.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ..., kotlin.collections/List<dev.labstk.lakepile/Diagnostic> = ...) // dev.labstk.lakepile/LakePileException.InvalidQuery.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?;kotlin.collections.List<dev.labstk.lakepile.Diagnostic>){}[0]
+
+        final val diagnostics // dev.labstk.lakepile/LakePileException.InvalidQuery.diagnostics|{}diagnostics[0]
+            final fun <get-diagnostics>(): kotlin.collections/List<dev.labstk.lakepile/Diagnostic> // dev.labstk.lakepile/LakePileException.InvalidQuery.diagnostics.<get-diagnostics>|<get-diagnostics>(){}[0]
     }
 
     final class KeyUnavailable : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.KeyUnavailable|null[0]
@@ -1097,7 +1138,10 @@ sealed class dev.labstk.lakepile/LakePileException : kotlin/Exception { // dev.l
     }
 
     final class LimitExceeded : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.LimitExceeded|null[0]
-        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ...) // dev.labstk.lakepile/LakePileException.LimitExceeded.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?){}[0]
+        constructor <init>(kotlin/String, kotlin/String? = ..., kotlin/Throwable? = ..., kotlin.collections/List<dev.labstk.lakepile/Diagnostic> = ...) // dev.labstk.lakepile/LakePileException.LimitExceeded.<init>|<init>(kotlin.String;kotlin.String?;kotlin.Throwable?;kotlin.collections.List<dev.labstk.lakepile.Diagnostic>){}[0]
+
+        final val diagnostics // dev.labstk.lakepile/LakePileException.LimitExceeded.diagnostics|{}diagnostics[0]
+            final fun <get-diagnostics>(): kotlin.collections/List<dev.labstk.lakepile/Diagnostic> // dev.labstk.lakepile/LakePileException.LimitExceeded.diagnostics.<get-diagnostics>|<get-diagnostics>(){}[0]
     }
 
     final class NotFound : dev.labstk.lakepile/LakePileException { // dev.labstk.lakepile/LakePileException.NotFound|null[0]
@@ -1135,7 +1179,12 @@ final fun (dev.labstk.lakepile/PileRecord).dev.labstk.lakepile/toJson(kotlin/Boo
 final fun (dev.labstk.lakepile/PileValue).dev.labstk.lakepile/toJson(kotlin/Boolean = ...): kotlin/String // dev.labstk.lakepile/toJson|toJson@dev.labstk.lakepile.PileValue(kotlin.Boolean){}[0]
 final fun (dev.labstk.lakepile/PileValue).dev.labstk.lakepile/toJsonElement(kotlin/Boolean = ...): kotlinx.serialization.json/JsonElement // dev.labstk.lakepile/toJsonElement|toJsonElement@dev.labstk.lakepile.PileValue(kotlin.Boolean){}[0]
 final fun (kotlinx.serialization.json/JsonElement).dev.labstk.lakepile/toPileValue(): dev.labstk.lakepile/PileValue // dev.labstk.lakepile/toPileValue|toPileValue@kotlinx.serialization.json.JsonElement(){}[0]
+final fun dev.labstk.lakepile.damql/readConditionToRun(kotlin/String, dev.labstk.lakepile/QueryParams, dev.labstk.lakepile/QueryLimits): dev.labstk.lakepile/QueryToRun // dev.labstk.lakepile.damql/readConditionToRun|readConditionToRun(kotlin.String;dev.labstk.lakepile.QueryParams;dev.labstk.lakepile.QueryLimits){}[0]
+final fun dev.labstk.lakepile.damql/readQueryToRun(kotlin/String, dev.labstk.lakepile/QueryParams, dev.labstk.lakepile/QueryLimits, kotlin/Boolean, dev.labstk.lakepile/RunChecks): dev.labstk.lakepile/QueryToRun // dev.labstk.lakepile.damql/readQueryToRun|readQueryToRun(kotlin.String;dev.labstk.lakepile.QueryParams;dev.labstk.lakepile.QueryLimits;kotlin.Boolean;dev.labstk.lakepile.RunChecks){}[0]
+final fun dev.labstk.lakepile/checkConditionToRun(dev.labstk.lakepile/Expr, dev.labstk.lakepile/QueryParams, dev.labstk.lakepile/QueryLimits): dev.labstk.lakepile/QueryToRun // dev.labstk.lakepile/checkConditionToRun|checkConditionToRun(dev.labstk.lakepile.Expr;dev.labstk.lakepile.QueryParams;dev.labstk.lakepile.QueryLimits){}[0]
+final fun dev.labstk.lakepile/checkQueryToRun(dev.labstk.lakepile/Query, dev.labstk.lakepile/QueryParams, dev.labstk.lakepile/QueryLimits, kotlin/Boolean, dev.labstk.lakepile/RunChecks): dev.labstk.lakepile/QueryToRun // dev.labstk.lakepile/checkQueryToRun|checkQueryToRun(dev.labstk.lakepile.Query;dev.labstk.lakepile.QueryParams;dev.labstk.lakepile.QueryLimits;kotlin.Boolean;dev.labstk.lakepile.RunChecks){}[0]
 final fun dev.labstk.lakepile/compareByCodePoint(kotlin/String, kotlin/String): kotlin/Int // dev.labstk.lakepile/compareByCodePoint|compareByCodePoint(kotlin.String;kotlin.String){}[0]
+final fun dev.labstk.lakepile/failureOf(kotlin.collections/List<dev.labstk.lakepile/Diagnostic>): dev.labstk.lakepile/LakePileException // dev.labstk.lakepile/failureOf|failureOf(kotlin.collections.List<dev.labstk.lakepile.Diagnostic>){}[0]
 final fun dev.labstk.lakepile/pileListOf(kotlin/Array<out kotlin/Any?>...): dev.labstk.lakepile/PileValue.List // dev.labstk.lakepile/pileListOf|pileListOf(kotlin.Array<out|kotlin.Any?>...){}[0]
 final fun dev.labstk.lakepile/pileObject(kotlin/Function1<dev.labstk.lakepile/PileObjectBuilder, kotlin/Unit>): dev.labstk.lakepile/PileValue.Object // dev.labstk.lakepile/pileObject|pileObject(kotlin.Function1<dev.labstk.lakepile.PileObjectBuilder,kotlin.Unit>){}[0]
 final fun dev.labstk.lakepile/printable(kotlin/String, kotlin/Int = ...): kotlin/String // dev.labstk.lakepile/printable|printable(kotlin.String;kotlin.Int){}[0]

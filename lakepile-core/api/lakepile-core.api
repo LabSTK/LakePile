@@ -357,6 +357,7 @@ public final class dev/labstk/lakepile/LakePileAdmin$DefaultImpls {
 public abstract class dev/labstk/lakepile/LakePileException : java/lang/Exception {
 	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Lkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCode ()Ljava/lang/String;
+	public fun getDiagnostics ()Ljava/util/List;
 	public final fun getHint ()Ljava/lang/String;
 	public final fun getMessage ()Ljava/lang/String;
 	public fun toString ()Ljava/lang/String;
@@ -388,8 +389,9 @@ public final class dev/labstk/lakepile/LakePileException$InvalidArgument : dev/l
 }
 
 public final class dev/labstk/lakepile/LakePileException$InvalidQuery : dev/labstk/lakepile/LakePileException {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getDiagnostics ()Ljava/util/List;
 }
 
 public final class dev/labstk/lakepile/LakePileException$KeyUnavailable : dev/labstk/lakepile/LakePileException {
@@ -398,8 +400,9 @@ public final class dev/labstk/lakepile/LakePileException$KeyUnavailable : dev/la
 }
 
 public final class dev/labstk/lakepile/LakePileException$LimitExceeded : dev/labstk/lakepile/LakePileException {
-	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;)V
-	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/util/List;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Ljava/lang/Throwable;Ljava/util/List;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun getDiagnostics ()Ljava/util/List;
 }
 
 public final class dev/labstk/lakepile/LakePileException$NotFound : dev/labstk/lakepile/LakePileException {
@@ -795,19 +798,30 @@ public final class dev/labstk/lakepile/QueryDslKt {
 
 public final class dev/labstk/lakepile/QueryLimits {
 	public static final field Companion Ldev/labstk/lakepile/QueryLimits$Companion;
+	public static final field MAX_MEMORY_BYTES J
 	public static final field MAX_NESTING_DEPTH I
+	public static final field MAX_ROWS_RETURNED I
+	public static final field MAX_ROWS_SCANNED J
 	public static final field MAX_STAGES I
 	public static final field MAX_TEXT_BYTES I
 	public fun <init> ()V
-	public fun <init> (III)V
-	public synthetic fun <init> (IIIILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IIIJIJJILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public synthetic fun <init> (IIIJIJJLkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun component1 ()I
 	public final fun component2 ()I
 	public final fun component3 ()I
-	public final fun copy (III)Ldev/labstk/lakepile/QueryLimits;
-	public static synthetic fun copy$default (Ldev/labstk/lakepile/QueryLimits;IIIILjava/lang/Object;)Ldev/labstk/lakepile/QueryLimits;
+	public final fun component4 ()J
+	public final fun component5 ()I
+	public final fun component6 ()J
+	public final fun component7-UwyO8pc ()J
+	public final fun copy-B8UsjHI (IIIJIJJ)Ldev/labstk/lakepile/QueryLimits;
+	public static synthetic fun copy-B8UsjHI$default (Ldev/labstk/lakepile/QueryLimits;IIIJIJJILjava/lang/Object;)Ldev/labstk/lakepile/QueryLimits;
 	public fun equals (Ljava/lang/Object;)Z
+	public final fun getMemoryBytes ()J
 	public final fun getNestingDepth ()I
+	public final fun getRowsReturned ()I
+	public final fun getRowsScanned ()J
+	public final fun getRunTime-UwyO8pc ()J
 	public final fun getStages ()I
 	public final fun getTextBytes ()I
 	public fun hashCode ()I
@@ -816,6 +830,7 @@ public final class dev/labstk/lakepile/QueryLimits {
 
 public final class dev/labstk/lakepile/QueryLimits$Companion {
 	public final fun getDefault ()Ldev/labstk/lakepile/QueryLimits;
+	public final fun getMAX_RUN_TIME-UwyO8pc ()J
 }
 
 public final class dev/labstk/lakepile/QueryParams {
@@ -834,6 +849,18 @@ public final class dev/labstk/lakepile/QueryParams$Companion {
 
 public final class dev/labstk/lakepile/QueryParamsKt {
 	public static final fun queryParamsOf ([Lkotlin/Pair;)Ldev/labstk/lakepile/QueryParams;
+}
+
+public final class dev/labstk/lakepile/QueryToRun {
+	public final fun diagnostic (Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;Ldev/labstk/lakepile/Diagnostic$Severity;IILjava/util/List;)Ldev/labstk/lakepile/Diagnostic;
+	public final fun getDiagnostics ()Ljava/util/List;
+	public final fun getQuery ()Ldev/labstk/lakepile/Query;
+}
+
+public final class dev/labstk/lakepile/QueryValidationKt {
+	public static final fun checkConditionToRun (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;)Ldev/labstk/lakepile/QueryToRun;
+	public static final fun checkQueryToRun (Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;ZLdev/labstk/lakepile/RunChecks;)Ldev/labstk/lakepile/QueryToRun;
+	public static final fun failureOf (Ljava/util/List;)Ldev/labstk/lakepile/LakePileException;
 }
 
 public final class dev/labstk/lakepile/RecordDraft {
@@ -868,6 +895,13 @@ public final class dev/labstk/lakepile/ReplicaId : java/lang/Comparable {
 
 public final class dev/labstk/lakepile/ReplicaId$Companion {
 	public final fun random ()Ldev/labstk/lakepile/ReplicaId;
+}
+
+public final class dev/labstk/lakepile/RunChecks {
+	public fun <init> ()V
+	public fun <init> (Ljava/lang/String;)V
+	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public final fun getCollection ()Ljava/lang/String;
 }
 
 public final class dev/labstk/lakepile/SortDirection : java/lang/Enum {
@@ -1003,6 +1037,11 @@ public final class dev/labstk/lakepile/damql/DamQL {
 	public static synthetic fun parse$default (Ldev/labstk/lakepile/damql/DamQL;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;ILjava/lang/Object;)Ldev/labstk/lakepile/damql/ParseResult;
 	public final fun parseFilter (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;)Ldev/labstk/lakepile/damql/FilterParseResult;
 	public static synthetic fun parseFilter$default (Ldev/labstk/lakepile/damql/DamQL;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;ILjava/lang/Object;)Ldev/labstk/lakepile/damql/FilterParseResult;
+}
+
+public final class dev/labstk/lakepile/damql/DamQLKt {
+	public static final fun readConditionToRun (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;)Ldev/labstk/lakepile/QueryToRun;
+	public static final fun readQueryToRun (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;ZLdev/labstk/lakepile/RunChecks;)Ldev/labstk/lakepile/QueryToRun;
 }
 
 public final class dev/labstk/lakepile/damql/FilterParseResult {

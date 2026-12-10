@@ -391,6 +391,24 @@
       "name": "more-than-64-stages",
       "damql": "limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1 | limit 1",
       "diagnostics": [{"code": "too_many_stages", "start": 640, "end": 645}]
+    },
+    {
+      "name": "a-duration-in-months-is-no-number",
+      "damql": "from events | where now() - happenedAt > 1mo",
+      "diagnostics": [
+        {
+          "code": "misplaced_duration",
+          "start": 41,
+          "end": 44,
+          "message": "A duration in months or years is no number in the where stage, at line 1, column 42.",
+          "hint": "Months and years have no fixed length. To move a time by them, use shift: shift(_createdAt, 1mo)."
+        }
+      ]
+    },
+    {
+      "name": "a-duration-in-years-is-the-unit-of-shift-and-nothing-else",
+      "damql": "from events | extend due = shift(last, 1y), late = 1y",
+      "diagnostics": [{"code": "misplaced_duration", "start": 51, "end": 53}]
     }
   ]
 }

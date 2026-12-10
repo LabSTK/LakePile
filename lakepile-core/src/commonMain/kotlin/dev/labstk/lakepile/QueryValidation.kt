@@ -15,6 +15,16 @@ internal const val MAX_NAMES_COMPARED = 100
 private const val MISPLACED_AGGREGATE_HINT =
     "An aggregate is written directly after summarize: summarize total = count(). Use its column in the stages that follow."
 
+private const val NOT_SUPPORTED_YET_HINT =
+    "This version runs where, extend, project, sort, limit and distinct. " +
+        "Grouping, the functions of the calendar and time zones come with the next one."
+
+/** The functions whose second argument is a unit: a duration of any unit may stand there. */
+private val FUNCTIONS_WITH_A_UNIT = setOf("bucket", "shift")
+
+/** The functions that need the calendar and the time zone of a query. */
+private val FUNCTIONS_OF_THE_CALENDAR = setOf("bucket", "shift", "year", "month", "day", "weekday", "hour")
+
 /**
  * Where in a query a finding points. A query that was read from text turns it into a position
  * in that text.
@@ -123,7 +133,11 @@ private fun callName(
 internal class QueryChecker(
     private val parameterNames: Set<String>?,
     private val limits: QueryLimits,
+    private val run: RunChecks?,
 ) {
+    /** A checker of the language alone, without what a lake checks before it runs a query. */
+    constructor(parameterNames: Set<String>?, limits: QueryLimits) : this(parameterNames, limits, null)
+
     val findings = ArrayList<Finding>()
 
     private val path = ArrayList<Int>()
@@ -154,6 +168,7 @@ internal class QueryChecker(
                 inStage = false,
             )
         }
+        if (run != null) sourceAndSetting(query, run)
         var recordsKept = true
         for ((index, each) in query.stages.withIndex()) {
             // What lies beyond the limit is reported above and not looked at.
@@ -180,6 +195,42 @@ internal class QueryChecker(
         expression(expr, 0)
     }
 
+    /** What a lake checks about the source and the setting of a query that it is to run. */
+    private fun sourceAndSetting(
+        query: Query,
+        run: RunChecks,
+    ) {
+        val from = query.from
+        val handedTo = run.collection
+        if (handedTo == null && from == null) {
+            add(
+                "missing_source",
+                "The query names no collection",
+                "Start it with from and a collection: from workouts | where …. Or hand it to a collection: collection.find(…).",
+                anchor = null,
+                inStage = false,
+            )
+        }
+        if (handedTo != null && from != null && from != handedTo) {
+            add(
+                "wrong_source",
+                "The query reads '${printable(from)}', and it was handed to the collection '${printable(handedTo)}'",
+                "Leave from out: a collection is the source of every query that is handed to it. To read another collection, ask the lake.",
+                QueryAnchor.Source,
+                inStage = false,
+            )
+        }
+        if (query.timeZone != null) {
+            add(
+                "not_supported_yet",
+                "The time zone of a query is not supported yet",
+                NOT_SUPPORTED_YET_HINT,
+                anchor = null,
+                inStage = false,
+            )
+        }
+    }
+
     /** Checks one stage, slot by slot: of each column its name, then its expression. */
     private fun stage(stage: Stage) {
         when (stage) {
@@ -200,6 +251,10 @@ internal class QueryChecker(
             }
 
             is Stage.Summarize -> {
+                if (run != null) {
+                    add("not_supported_yet", "summarize is not supported yet", NOT_SUPPORTED_YET_HINT, QueryAnchor.StageAt(this.stage))
+                    return
+                }
                 val seen = HashSet<String>()
                 for ((index, aggregate) in stage.aggregates.withIndex()) {
                     if (isFull()) return
@@ -316,17 +371,47 @@ internal class QueryChecker(
 
             is Expr.Call -> {
                 if (QueryOperators.argumentCounts(expr.name) == null) function(expr.name, expr.arguments.size)
-                walkArguments(expr.arguments)
+                walkArguments(expr.arguments, unitAt = if (expr.name in FUNCTIONS_WITH_A_UNIT) 1 else -1)
+            }
+
+            is Expr.Duration -> {
+                if (expr.unit == Expr.Duration.Unit.Months || expr.unit == Expr.Duration.Unit.Years) {
+                    add(
+                        "misplaced_duration",
+                        "A duration in months or years is no number",
+                        "Months and years have no fixed length. To move a time by them, use shift: shift(_createdAt, 1mo).",
+                        node(),
+                    )
+                }
+            }
+
+            is Expr.LocalTime -> {
+                if (run != null) {
+                    add(
+                        "not_supported_yet",
+                        "A time without a time zone is not supported yet",
+                        "Write the time with Z or an offset: @2026-11-22T00:00:00Z. $NOT_SUPPORTED_YET_HINT",
+                        node(),
+                    )
+                }
             }
 
             else -> {}
         }
     }
 
-    /** Walks [arguments] in order, and none of them once the findings are full. */
-    private fun walkArguments(arguments: List<Expr>) {
+    /**
+     * Walks [arguments] in order, and none of them once the findings are full. [unitAt] is the
+     * argument that is the unit of `bucket` or `shift`, where a duration of any unit may stand;
+     * -1 for none.
+     */
+    private fun walkArguments(
+        arguments: List<Expr>,
+        unitAt: Int = -1,
+    ) {
         for ((index, argument) in arguments.withIndex()) {
             if (isFull()) return
+            if (index == unitAt && argument is Expr.Duration) continue
             path.add(index)
             walk(argument)
             path.removeAt(path.lastIndex)
@@ -339,9 +424,26 @@ internal class QueryChecker(
     ) {
         val signature = QueryFunctions.find(name)
         when {
-            signature == null -> unknownFunction(name)
-            signature.aggregate -> add("misplaced_aggregate", "Misplaced aggregate function '$name'", MISPLACED_AGGREGATE_HINT, node())
-            argumentCount !in signature.arguments -> wrongArgumentCount(signature, argumentCount)
+            signature == null -> {
+                unknownFunction(name)
+            }
+
+            signature.aggregate -> {
+                add("misplaced_aggregate", "Misplaced aggregate function '$name'", MISPLACED_AGGREGATE_HINT, node())
+            }
+
+            argumentCount !in signature.arguments -> {
+                wrongArgumentCount(signature, argumentCount)
+            }
+
+            run != null && name in FUNCTIONS_OF_THE_CALENDAR -> {
+                add(
+                    "not_supported_yet",
+                    "The function '$name' is not supported yet",
+                    NOT_SUPPORTED_YET_HINT,
+                    node(),
+                )
+            }
         }
     }
 
@@ -404,7 +506,7 @@ internal class QueryChecker(
         code: String,
         what: String,
         hint: String?,
-        anchor: QueryAnchor,
+        anchor: QueryAnchor?,
         inStage: Boolean = true,
     ) {
         if (isFull()) return
@@ -423,3 +525,89 @@ internal fun validateQuery(
     checker.query(query, recordsOnly)
     return checker.findings.map { Diagnostic(it.code, it.message(position = null), it.hint) }
 }
+
+/** What a lake checks, beyond the language, about a query that it is to run. */
+@InternalLakePileApi
+public class RunChecks(
+    /** The collection the query was handed to, or `null` when it was handed to the lake. */
+    public val collection: String? = null,
+)
+
+/**
+ * A query that was checked for a lake to run: the query, what is wrong with it, and the means
+ * to say where in it something stands. A condition is the query with that one `where` stage.
+ */
+@InternalLakePileApi
+public class QueryToRun internal constructor(
+    /** The query, or `null` when the text could not be read as one. */
+    public val query: Query?,
+    /** What is wrong with it. A query with an error among these is not run. */
+    public val diagnostics: List<Diagnostic>,
+    private val isCondition: Boolean,
+    private val describe: (Finding) -> Diagnostic,
+) {
+    /**
+     * A diagnostic about the expression that [path] leads to, below the column or key [slot] of
+     * the stage [stage], worded and placed like the diagnostics of the checks.
+     */
+    public fun diagnostic(
+        code: String,
+        what: String,
+        hint: String?,
+        severity: Diagnostic.Severity,
+        stage: Int,
+        slot: Int,
+        path: List<Int>,
+    ): Diagnostic {
+        val word = if (isCondition) null else query?.stages?.getOrNull(stage)?.let(::stageWord)
+        return describe(Finding(code, what, hint, QueryAnchor.Node(stage, slot, path), word, stage + 1)).copy(severity = severity)
+    }
+}
+
+/** Checks a query that was built in Kotlin, as a lake does before it runs one. */
+@InternalLakePileApi
+public fun checkQueryToRun(
+    query: Query,
+    params: QueryParams,
+    limits: QueryLimits,
+    recordsOnly: Boolean,
+    run: RunChecks,
+): QueryToRun {
+    val checker = QueryChecker(params.names, limits, run)
+    checker.query(query, recordsOnly)
+    val describe = { finding: Finding -> Diagnostic(finding.code, finding.message(position = null), finding.hint) }
+    return QueryToRun(query, checker.findings.map(describe), isCondition = false, describe)
+}
+
+/** Checks a condition that was built in Kotlin, as a lake does before it deletes by one. */
+@InternalLakePileApi
+public fun checkConditionToRun(
+    condition: Expr,
+    params: QueryParams,
+    limits: QueryLimits,
+): QueryToRun {
+    val checker = QueryChecker(params.names, limits, RunChecks())
+    checker.condition(condition)
+    val describe = { finding: Finding -> Diagnostic(finding.code, finding.message(position = null), finding.hint) }
+    return conditionToRun(condition, checker.findings.map(describe), describe)
+}
+
+/** A condition as the query that has it as its one `where` stage. */
+internal fun conditionToRun(
+    condition: Expr,
+    diagnostics: List<Diagnostic>,
+    describe: (Finding) -> Diagnostic,
+): QueryToRun = QueryToRun(Query(null, listOf(Stage.Where(condition))), diagnostics, isCondition = true, describe)
+
+/** The failure of a query that has an error among its [diagnostics]: its message and hint are those of the first error. */
+@InternalLakePileApi
+public fun failureOf(diagnostics: List<Diagnostic>): LakePileException {
+    val first = diagnostics.firstOrNull { it.severity == Diagnostic.Severity.Error } ?: diagnostics.first()
+    return if (first.code in CODES_OF_LIMITS) {
+        LakePileException.LimitExceeded(first.message, first.hint, diagnostics = diagnostics)
+    } else {
+        LakePileException.InvalidQuery(first.message, first.hint, diagnostics = diagnostics)
+    }
+}
+
+private val CODES_OF_LIMITS = setOf("query_too_long", "query_too_deep", "too_many_stages")
