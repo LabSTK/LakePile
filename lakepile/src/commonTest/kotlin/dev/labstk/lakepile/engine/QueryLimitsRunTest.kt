@@ -3,6 +3,7 @@ package dev.labstk.lakepile.engine
 import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.RecordDraft
+import dev.labstk.lakepile.deleteWhere
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.testkit.LakeUnderTest
 import dev.labstk.lakepile.testkit.SteppingTimeSource
@@ -106,6 +107,9 @@ class QueryLimitsRunTest {
             assertEquals(2, lake.query("from events | sort n desc | limit 2").rows.size)
             assertEquals(10, lake.query("from events | project n | sort n desc").rows.size)
             assertEquals(1, lake.query("from events | distinct large = n >= 0").rows.size)
+            // What a sort hands on it no longer holds: three rows fit once, and would not fit twice.
+            lake.collection("events").deleteWhere("n >= 3")
+            assertEquals(3, lake.query("from events | sort n desc").rows.size)
         }
 
     @Test
