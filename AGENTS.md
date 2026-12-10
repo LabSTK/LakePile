@@ -63,7 +63,10 @@ them.
    usage example first.
 4. **Test first.** See "Tests" below.
 5. **No self-certification.** The session that wrote the code does not sign off its gates. A
-   fresh session that did not write it reviews it.
+   fresh session that did not write it reviews a phase, in the version the phase was cut as. The
+   version that fixes what that review found, or builds what it left with the owner, gets no
+   review of its own: it is the outcome of a review already, and a review of it would be a review
+   of a review. Do not ask for one, list one as open or propose one.
 6. **Specification first.** Where a brief says to write the spec first, the normative spec goes
    into `docs/spec/` before the implementation.
 7. **Do not diverge silently.** If the design is wrong or impractical, write a decision record
@@ -168,8 +171,9 @@ Work is not done until each of these is true for what it added:
    documentation, every stumble noted and then fixed or filed.
 
 Neither gate is certified by the session that wrote the code. A fresh session reviews the work
-against both lists, the test rules and the brief's acceptance list, and runs both commands
-itself.
+of a phase against both lists, the test rules and the brief's acceptance list, and runs both
+commands itself. A round of fixes that comes out of that review is not reviewed in its turn
+(rule 5).
 
 ## Commit messages
 
@@ -191,7 +195,8 @@ Development happens in local `0.x` versions. They promise nothing, and nothing i
   `0.1.3`, ...). A phase's version is cut by the session that built it once its own checks pass.
   It does not wait for the review.
 - What the review or the owner's testing finds is fixed test first: for each finding a test
-  that fails because of it, then the fix.
+  that fails because of it, then the fix. The version that holds those fixes gets no review of
+  its own (rule 5).
 - A small change that leaves the behaviour of the libraries, the server program and the build
   as it was gets no version: wording in a document or in these instructions, a comment,
   formatting, a rename inside internal code. It is committed and nothing else: the `version`
