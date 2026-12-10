@@ -68,6 +68,82 @@ class QueryDslTest {
     }
 
     @Test
+    fun aGroupWrittenLikeAnAggregateInSummarizeIsRefusedBecauseItWouldBeDropped() {
+        // "name" to … is how an aggregate gets its name. A group written the same way made a pair that nobody took.
+        val dropped =
+            assertFailsWith<LakePileException.InvalidQuery> {
+                query("workouts") {
+                    summarize {
+                        "sessions" to count()
+                        "week" to bucket(createdAt, 1.weeks)
+                    }
+                }
+            }
+        assertEquals("invalid_query", dropped.code)
+        assertEquals("The column 'week' in summarize is no aggregate, and it was not handed to by(…).", dropped.message)
+        assertEquals("Put it in by(…): by(\"week\" to …).", dropped.hint)
+
+        // The first one that is left over is named, also next to groups that were handed over.
+        val second =
+            assertFailsWith<LakePileException.InvalidQuery> {
+                query("workouts") {
+                    summarize {
+                        "sessions" to count()
+                        by("week" to bucket(createdAt, 1.weeks))
+                        "kind" to field("kind")
+                        "late" to (field("hour") gt 20)
+                    }
+                }
+            }
+        assertEquals("The column 'kind' in summarize is no aggregate, and it was not handed to by(…).", second.message)
+
+        // A value that is neither an aggregate nor an expression fails where it is written.
+        val noColumn = assertFailsWith<LakePileException.InvalidQuery> { query("t") { summarize { "n" to 5 } } }
+        assertEquals("The column 'n' in summarize is neither an aggregate nor an expression.", noColumn.message)
+        assertEquals(
+            "An aggregate is written \"n\" to count(). A group is an expression, handed to by(…): by(\"n\" to field(\"a\")).",
+            noColumn.hint,
+        )
+        assertFailsWith<LakePileException.InvalidQuery> { query("t") { summarize { "n" to "week" } } }
+        assertFailsWith<LakePileException.InvalidQuery> { query("t") { summarize { "n" to null } } }
+        assertFailsWith<LakePileException.InvalidQuery> {
+            query("t") {
+                summarize {
+                    column(count())
+                    by("n" to 5)
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theGroupsOfSummarizeAreTheColumnsHandedToBy() {
+        assertEquals(
+            "from workouts\n| summarize sessions = count(), kilometers = sum(kilometers) by week = bucket(_createdAt, 1w)",
+            query("workouts") {
+                summarize {
+                    "sessions" to count()
+                    "kilometers" to sum(field("kilometers"))
+                    by("week" to bucket(createdAt, 1.weeks))
+                }
+            }.toDamql(inlineLiterals = true).text,
+        )
+        // Several groups, a group that was made first and handed over later, and groups without names.
+        assertEquals(
+            "from t\n| summarize count() by week = bucket(_createdAt, 1w), late = hour > 20, a, b, kind = kind",
+            query("t") {
+                summarize {
+                    val kind = "kind" to field("kind")
+                    column(count())
+                    by("week" to bucket(createdAt, 1.weeks), "late" to (field("hour") gt 20))
+                    by(field("a"), field("b"))
+                    by(kind)
+                }
+            }.toDamql(inlineLiterals = true).text,
+        )
+    }
+
+    @Test
     fun aComparisonOfTheResultOfAndOrOrIsRefusedBecauseItIsWhatForgottenParenthesesBuild() {
         // Without parentheses Kotlin reads this as ((a eq 1) and b) gt 2, which would be a query that means something else.
         val failure =

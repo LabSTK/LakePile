@@ -1,3 +1,5 @@
+@file:OptIn(InternalLakePileApi::class)
+
 package dev.labstk.lakepile
 
 /** Marks the builders of a query, so that a block does not reach into the builder around it. */
@@ -402,9 +404,13 @@ public class QueryBuilder internal constructor(
      * Adds a `summarize` stage: one row for each group, with aggregates over its rows.
      *
      * `summarize { "runs" to count(); "kilometers" to sum(field("kilometers")); by("week" to bucket(createdAt, 1.weeks)) }`
+     *
+     * An aggregate is a line of its own, and a group goes into `by(…)`. A group that is written
+     * like an aggregate fails with `invalid_query`.
      */
     public fun summarize(block: SummarizeScope.() -> Unit) {
         val scope = SummarizeScope().apply(block)
+        scope.checkEveryGroupWasHandedOver()
         stages += Stage.Summarize(scope.aggregates, scope.groups)
     }
 
@@ -489,16 +495,47 @@ public class AggregateCall internal constructor(
     internal val arguments: List<Expr>,
 )
 
-/** Collects the aggregates and the groups of a `summarize` stage. */
+/**
+ * Collects the aggregates and the groups of a `summarize` stage.
+ *
+ * An aggregate is written as a line of its own: `"runs" to count()`. A group is handed to
+ * [by]: `by("week" to bucket(createdAt, 1.weeks))`. A group that is written like an aggregate,
+ * on a line of its own, fails with `invalid_query` when the block ends: it would be left out of
+ * the query without a word.
+ */
 @QueryDsl
 public class SummarizeScope internal constructor() : ExprScope() {
     internal val aggregates = ArrayList<Aggregate>()
     internal val groups = ArrayList<Named>()
 
+    /** The group columns that were made with `to` and not handed to [by] yet. */
+    private val notHandedOver = ArrayList<Named>()
+
     /** Adds an aggregate as the column named by this string: `"runs" to count()`. */
     public infix fun String.to(aggregate: AggregateCall) {
         aggregates += Aggregate(this, aggregate.function, aggregate.arguments)
     }
+
+    /**
+     * Makes a group column named by this string, to hand to [by]: `by("week" to bucket(createdAt, 1.weeks))`.
+     * It adds nothing by itself. A comparison goes in parentheses: `by("late" to (field("hour") gt 20))`.
+     */
+    public infix fun String.to(column: Expr): Named {
+        val group = Named(this, column)
+        notHandedOver += group
+        return group
+    }
+
+    /**
+     * Always fails with `invalid_query`: a name in `summarize` goes with an aggregate or with an
+     * expression, and [value] is neither. It is here so that such a line is refused where it is
+     * written and does not make a pair that nothing takes.
+     */
+    public infix fun String.to(value: Any?): Named =
+        throw LakePileException.InvalidQuery(
+            "The column '${printable(this)}' in summarize is neither an aggregate nor an expression.",
+            "An aggregate is written \"n\" to count(). A group is an expression, handed to by(…): by(\"n\" to field(\"a\")).",
+        )
 
     /** Adds an aggregate without a name. It is named after its function and the field it is given: `sum_minutes`. */
     public fun column(aggregate: AggregateCall) {
@@ -511,8 +548,22 @@ public class SummarizeScope internal constructor() : ExprScope() {
     }
 
     /** Groups the rows by these [columns], each with its name: `by("week" to bucket(createdAt, 1.weeks))`. */
-    public fun by(vararg columns: Pair<String, Expr>) {
-        for ((name, column) in columns) groups += Named(name, column)
+    public fun by(vararg columns: Named) {
+        for (column in columns) {
+            val index = notHandedOver.indexOfFirst { it === column }
+            if (index >= 0) notHandedOver.removeAt(index)
+            groups += column
+        }
+    }
+
+    /** Fails with `invalid_query` when a group column was made and not handed to [by]. */
+    internal fun checkEveryGroupWasHandedOver() {
+        val first = notHandedOver.firstOrNull() ?: return
+        val name = printable(first.name.orEmpty())
+        throw LakePileException.InvalidQuery(
+            "The column '$name' in summarize is no aggregate, and it was not handed to by(…).",
+            "Put it in by(…): by(\"$name\" to …).",
+        )
     }
 
     /** `count()`: how many rows. */

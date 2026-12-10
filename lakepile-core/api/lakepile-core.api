@@ -979,7 +979,7 @@ public final class dev/labstk/lakepile/SummarizeScope : dev/labstk/lakepile/Expr
 	public final fun argMin (Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
 	public final fun avg (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
 	public final fun by ([Ldev/labstk/lakepile/Expr;)V
-	public final fun by ([Lkotlin/Pair;)V
+	public final fun by ([Ldev/labstk/lakepile/Named;)V
 	public final fun column (Ldev/labstk/lakepile/AggregateCall;)V
 	public final fun count ()Ldev/labstk/lakepile/AggregateCall;
 	public final fun count (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
@@ -990,6 +990,8 @@ public final class dev/labstk/lakepile/SummarizeScope : dev/labstk/lakepile/Expr
 	public final fun min (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
 	public final fun sum (Ljava/lang/Object;)Ldev/labstk/lakepile/AggregateCall;
 	public final fun to (Ljava/lang/String;Ldev/labstk/lakepile/AggregateCall;)V
+	public final fun to (Ljava/lang/String;Ldev/labstk/lakepile/Expr;)Ldev/labstk/lakepile/Named;
+	public final fun to (Ljava/lang/String;Ljava/lang/Object;)Ldev/labstk/lakepile/Named;
 }
 
 public final class dev/labstk/lakepile/Utf8Kt {
