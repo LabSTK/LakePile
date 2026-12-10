@@ -77,6 +77,12 @@ public class Query(
      * [toDamql]. No value is printed, so a query can be logged.
      */
     override fun toString(): String = toDamql().text
+
+    /** Where the query that asks for everything is found. */
+    public companion object {
+        /** The query with no source and no stage: handed to a collection, it gives every record. */
+        public val All: Query = Query(null, emptyList())
+    }
 }
 
 /** One step of a query. Each stage takes the rows of the one before it. */

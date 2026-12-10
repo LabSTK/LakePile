@@ -11,6 +11,8 @@ internal fun openInMemory(setup: LakeSetup): LakePile =
         idGenerator = setup.idGenerator
         replicaId = setup.replicaId
         dispatcher = setup.dispatcher
+        queryLimits = setup.queryLimits
+        timeSource = setup.timeSource
     }
 
 /** Protects the lake in memory: it does everything every lake does. */

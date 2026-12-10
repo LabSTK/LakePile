@@ -5,6 +5,7 @@ import dev.labstk.lakepile.engine.LocalLakePile
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlin.time.Clock
+import kotlin.time.TimeSource
 
 /**
  * The options of a lake. Every one has a default, so a lake needs none of them; they are here
@@ -14,8 +15,20 @@ public class LakeConfig internal constructor() {
     /** The limits on what is written to the lake. Default: [PileLimits.Default]. */
     public var limits: PileLimits = PileLimits.Default
 
+    /**
+     * The limits on a query: how long its text may be, and how many rows, how much memory and how
+     * much time running it may take. Default: [QueryLimits.Default].
+     */
+    public var queryLimits: QueryLimits = QueryLimits.Default
+
     /** The clock the lake reads the time from. Default: the system clock. */
     public var clock: Clock = Clock.System
+
+    /**
+     * The clock the lake measures the run of a query with, for the limit on its time. Default:
+     * one that only runs forward, whatever happens to the clock of the device.
+     */
+    public var timeSource: TimeSource = TimeSource.Monotonic
 
     /**
      * Makes the ids of records added without one. Default: UUIDs of version 7 with the time of
@@ -46,6 +59,8 @@ public fun LakePile.Companion.inMemory(configure: LakeConfig.() -> Unit = {}): L
         replicaId = config.replicaId ?: ReplicaId.random(),
         limits = config.limits,
         dispatcher = config.dispatcher,
+        queryLimits = config.queryLimits,
+        timeSource = config.timeSource,
         lakeId = IdGenerator.uuidVersion7(config.clock).nextId(),
     )
 }

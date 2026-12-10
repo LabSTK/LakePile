@@ -19,9 +19,15 @@ final class dev.labstk.lakepile/LakeConfig { // dev.labstk.lakepile/LakeConfig|n
     final var limits // dev.labstk.lakepile/LakeConfig.limits|{}limits[0]
         final fun <get-limits>(): dev.labstk.lakepile/PileLimits // dev.labstk.lakepile/LakeConfig.limits.<get-limits>|<get-limits>(){}[0]
         final fun <set-limits>(dev.labstk.lakepile/PileLimits) // dev.labstk.lakepile/LakeConfig.limits.<set-limits>|<set-limits>(dev.labstk.lakepile.PileLimits){}[0]
+    final var queryLimits // dev.labstk.lakepile/LakeConfig.queryLimits|{}queryLimits[0]
+        final fun <get-queryLimits>(): dev.labstk.lakepile/QueryLimits // dev.labstk.lakepile/LakeConfig.queryLimits.<get-queryLimits>|<get-queryLimits>(){}[0]
+        final fun <set-queryLimits>(dev.labstk.lakepile/QueryLimits) // dev.labstk.lakepile/LakeConfig.queryLimits.<set-queryLimits>|<set-queryLimits>(dev.labstk.lakepile.QueryLimits){}[0]
     final var replicaId // dev.labstk.lakepile/LakeConfig.replicaId|{}replicaId[0]
         final fun <get-replicaId>(): dev.labstk.lakepile/ReplicaId? // dev.labstk.lakepile/LakeConfig.replicaId.<get-replicaId>|<get-replicaId>(){}[0]
         final fun <set-replicaId>(dev.labstk.lakepile/ReplicaId?) // dev.labstk.lakepile/LakeConfig.replicaId.<set-replicaId>|<set-replicaId>(dev.labstk.lakepile.ReplicaId?){}[0]
+    final var timeSource // dev.labstk.lakepile/LakeConfig.timeSource|{}timeSource[0]
+        final fun <get-timeSource>(): kotlin.time/TimeSource // dev.labstk.lakepile/LakeConfig.timeSource.<get-timeSource>|<get-timeSource>(){}[0]
+        final fun <set-timeSource>(kotlin.time/TimeSource) // dev.labstk.lakepile/LakeConfig.timeSource.<set-timeSource>|<set-timeSource>(kotlin.time.TimeSource){}[0]
 }
 
 final fun (dev.labstk.lakepile/LakePile.Companion).dev.labstk.lakepile/inMemory(kotlin/Function1<dev.labstk.lakepile/LakeConfig, kotlin/Unit> = ...): dev.labstk.lakepile/LakePile // dev.labstk.lakepile/inMemory|inMemory@dev.labstk.lakepile.LakePile.Companion(kotlin.Function1<dev.labstk.lakepile.LakeConfig,kotlin.Unit>){}[0]

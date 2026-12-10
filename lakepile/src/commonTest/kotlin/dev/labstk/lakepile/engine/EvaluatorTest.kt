@@ -516,6 +516,15 @@ class EvaluatorTest {
         assertTrue(compiled("now() - 1d", QueryParams.Empty).constant)
         assertTrue(compiled("lower(:p)", queryParamsOf("p" to "X")).constant)
         assertFalse(compiled("int + 1", QueryParams.Empty).constant)
+        // A side of an and or an or that is the same for every row decides the whole, or leaves it to the other side.
+        assertTrue(compiled("int > 1 or true", QueryParams.Empty).constant)
+        assertTrue(compiled("false and int > 1", QueryParams.Empty).constant)
+        assertFalse(compiled("int > 1 and true", QueryParams.Empty).constant)
+        assertFalse(compiled("false or int > 1", QueryParams.Empty).constant)
+        assertEquals(PileValue.Bool(true), compiled("int > 1 or true", QueryParams.Empty).value(row))
+        assertEquals(PileValue.Bool(false), compiled("int > 1 and false", QueryParams.Empty).value(row))
+        assertEquals(PileValue.Bool(true), compiled("int > 1 and true", QueryParams.Empty).value(row))
+        assertEquals(PileValue.Bool(false), compiled("false or int", QueryParams.Empty).value(row))
         assertFalse(compiled("lower(text) == \"x\"", QueryParams.Empty).constant)
     }
 

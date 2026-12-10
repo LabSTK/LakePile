@@ -3,12 +3,16 @@ public final class dev/labstk/lakepile/LakeConfig {
 	public final fun getDispatcher ()Lkotlinx/coroutines/CoroutineDispatcher;
 	public final fun getIdGenerator ()Ldev/labstk/lakepile/IdGenerator;
 	public final fun getLimits ()Ldev/labstk/lakepile/PileLimits;
+	public final fun getQueryLimits ()Ldev/labstk/lakepile/QueryLimits;
 	public final fun getReplicaId ()Ldev/labstk/lakepile/ReplicaId;
+	public final fun getTimeSource ()Lkotlin/time/TimeSource;
 	public final fun setClock (Lkotlin/time/Clock;)V
 	public final fun setDispatcher (Lkotlinx/coroutines/CoroutineDispatcher;)V
 	public final fun setIdGenerator (Ldev/labstk/lakepile/IdGenerator;)V
 	public final fun setLimits (Ldev/labstk/lakepile/PileLimits;)V
+	public final fun setQueryLimits (Ldev/labstk/lakepile/QueryLimits;)V
 	public final fun setReplicaId (Ldev/labstk/lakepile/ReplicaId;)V
+	public final fun setTimeSource (Lkotlin/time/TimeSource;)V
 }
 
 public final class dev/labstk/lakepile/OpenLakeKt {

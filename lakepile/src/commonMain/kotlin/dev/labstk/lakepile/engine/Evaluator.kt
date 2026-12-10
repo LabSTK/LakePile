@@ -145,12 +145,23 @@ internal class ExprCompiler(
         val everyArgumentIsConstant = arguments.all { it.constant }
         val node: Compiled =
             when (expr.name) {
+                // A side that is the same for every row decides the whole, or leaves it to the other side.
                 "and" -> {
-                    And(arguments[0], arguments[1])
+                    val decided = arguments.firstOrNull { it.constant }
+                    when {
+                        decided == null -> And(arguments[0], arguments[1])
+                        !isTrue(decided.value(NO_ROW)) -> Constant(FALSE)
+                        else -> Truth(arguments.first { it !== decided })
+                    }
                 }
 
                 "or" -> {
-                    Or(arguments[0], arguments[1])
+                    val decided = arguments.firstOrNull { it.constant }
+                    when {
+                        decided == null -> Or(arguments[0], arguments[1])
+                        isTrue(decided.value(NO_ROW)) -> Constant(TRUE)
+                        else -> Truth(arguments.first { it !== decided })
+                    }
                 }
 
                 "not" -> {
@@ -192,11 +203,18 @@ internal class ExprCompiler(
             }
         return if (everyArgumentIsConstant && !node.constant) Constant(node.value(NO_ROW)) else node
     }
+}
 
-    private companion object {
-        /** A row with no column, for working out what reads none. */
-        val NO_ROW: Row = ColumnRow(emptyMap())
-    }
+/** A row with no column, for working out what reads none. */
+internal val NO_ROW: Row = ColumnRow(emptyMap())
+
+/** Whether a value counts as true, as a Bool: what is left of an `and` or an `or` when one side is decided. */
+private class Truth(
+    private val operand: Compiled,
+) : Compiled() {
+    override fun value(row: Row): PileValue = bool(isTrue(operand.value(row)))
+
+    override val constant: Boolean get() = operand.constant
 }
 
 private class FieldRead(

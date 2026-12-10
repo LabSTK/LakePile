@@ -7,6 +7,7 @@ import dev.labstk.lakepile.IdGenerator
 import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.PileLimits
 import dev.labstk.lakepile.PileOperation
+import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.RecordDraft
 import dev.labstk.lakepile.ReplicaId
 import dev.labstk.lakepile.admin
@@ -23,6 +24,7 @@ import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Duration.Companion.hours
+import kotlin.time.TimeSource
 
 /**
  * Protects what only the lake on this device does, and what the contract of every lake cannot
@@ -76,6 +78,8 @@ class LocalLakePileTest {
                     replicaId = ReplicaId(1),
                     limits = PileLimits.Default,
                     dispatcher = UnconfinedTestDispatcher(testScheduler),
+                    queryLimits = QueryLimits.Default,
+                    timeSource = TimeSource.Monotonic,
                     lakeId = "lake-under-test",
                 )
             val created = lake.collection("events").put(RecordDraft("one", content))

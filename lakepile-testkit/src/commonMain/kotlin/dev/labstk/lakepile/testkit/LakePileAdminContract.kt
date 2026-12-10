@@ -37,7 +37,7 @@ public abstract class LakePileAdminContract {
     private fun withLake(
         limits: PileLimits = PileLimits.Default,
         test: suspend TestScope.(LakeUnderTest) -> Unit,
-    ): TestResult = lakeTest(::openLake, limits, test)
+    ): TestResult = lakeTest(::openLake, limits, test = test)
 
     private val elsewhere = ReplicaId(7)
     private val old = pileObject { "state" to "old" }

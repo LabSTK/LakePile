@@ -1,0 +1,325 @@
+@file:OptIn(InternalLakePileApi::class)
+
+package dev.labstk.lakepile.engine
+
+import dev.labstk.lakepile.CollectionSchema
+import dev.labstk.lakepile.Diagnostic
+import dev.labstk.lakepile.ExplainStep
+import dev.labstk.lakepile.Expr
+import dev.labstk.lakepile.FieldSchema
+import dev.labstk.lakepile.InternalLakePileApi
+import dev.labstk.lakepile.KindMismatch
+import dev.labstk.lakepile.LakePileException
+import dev.labstk.lakepile.PathStep
+import dev.labstk.lakepile.PileValue
+import dev.labstk.lakepile.QueryExplanation
+import dev.labstk.lakepile.QueryLimits
+import dev.labstk.lakepile.QueryParams
+import dev.labstk.lakepile.QueryResult
+import dev.labstk.lakepile.QueryStatistics
+import dev.labstk.lakepile.QueryToRun
+import dev.labstk.lakepile.Stage
+import dev.labstk.lakepile.compareByCodePoint
+import dev.labstk.lakepile.failureOf
+import dev.labstk.lakepile.utf8Bytes
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.ensureActive
+import kotlin.time.Instant
+import kotlin.time.TimeSource
+
+/** After how many rows read a run looks at its clock and at whether its caller has given up. */
+private const val ROWS_BETWEEN_LOOKS = 256
+
+/** The most fields `describe` lists. */
+private const val MAX_FIELDS_DESCRIBED = 1000
+
+/**
+ * What one run of a query may cost, and what it has cost so far (docs/spec/damql.md §8.4).
+ * Going beyond a limit ends the run with `limit_exceeded`; nothing of its answer is given.
+ */
+internal class RunBudget(
+    private val limits: QueryLimits,
+    timeSource: TimeSource,
+    private val job: Job?,
+) {
+    private val started = timeSource.markNow()
+    private var held = 0L
+
+    /** How many rows were read from the collection. */
+    var rowsScanned = 0L
+        private set
+
+    /** Counts a row that was read from the collection. Every so many rows it looks at the clock and at the caller. */
+    fun rowRead() {
+        if (rowsScanned >= limits.rowsScanned) {
+            throw LakePileException.LimitExceeded(
+                "The query read more than ${limits.rowsScanned} rows.",
+                "Narrow it with a condition on _ingestedAt or _id, or raise the limit where the lake is opened: " +
+                    "queryLimits = QueryLimits(rowsScanned = …), at most ${QueryLimits.MAX_ROWS_SCANNED}.",
+            )
+        }
+        rowsScanned++
+        if (rowsScanned % ROWS_BETWEEN_LOOKS == 0L) {
+            if (timeIsUp()) {
+                throw LakePileException.LimitExceeded(
+                    "The query ran longer than ${limits.runTime}.",
+                    "Narrow it, or raise the limit where the lake is opened: queryLimits = QueryLimits(runTime = …), " +
+                        "at most ${QueryLimits.MAX_RUN_TIME}.",
+                )
+            }
+            job?.ensureActive()
+        }
+    }
+
+    private fun timeIsUp(): Boolean = started.elapsedNow() > limits.runTime
+
+    /** Counts [bytes] of rows that the run holds from now on. */
+    fun hold(bytes: Long) {
+        held += bytes
+        if (held > limits.memoryBytes) {
+            throw LakePileException.LimitExceeded(
+                "The query holds more than ${limits.memoryBytes} bytes of rows at one time.",
+                "Put a limit directly after the sort, keep fewer columns with project, or raise the limit where the lake is opened: " +
+                    "queryLimits = QueryLimits(memoryBytes = …), at most ${QueryLimits.MAX_MEMORY_BYTES}.",
+            )
+        }
+    }
+
+    /** Takes back [bytes] that the run no longer holds, or that another part of it holds from now on. */
+    fun release(bytes: Long) {
+        held -= bytes
+    }
+}
+
+/**
+ * One run of a query that passed its checks, on the lake as [snapshot] shows it. [collection]
+ * is where its rows come from: its own source, or the collection it was handed to.
+ */
+internal class QueryRun(
+    private val snapshot: StorageSnapshot,
+    private val checked: QueryToRun,
+    private val collection: String,
+    private val params: QueryParams,
+    private val now: Instant,
+    private val limits: QueryLimits,
+    timeSource: TimeSource,
+    job: Job?,
+    rewrites: Boolean,
+) {
+    private val query = checkNotNull(checked.query) { "a query that could not be read is not run" }
+    private val budget = RunBudget(limits, timeSource, job)
+    private val plan = plan(query, collection, params, now, rewrites)
+
+    /** The rows of the query. Nothing is read before they are asked for, and no more than is asked for. */
+    private fun rows(): Sequence<Row> =
+        plan.steps.fold(plan.read.rows(snapshot.scan(collection, plan.scan), budget)) { rows, step -> step.rows(rows, budget) }
+
+    /** Runs the query for its rows. */
+    fun result(): QueryResult {
+        val given = ArrayList<PileValue.Object>()
+        for (row in rows()) {
+            if (given.size >= limits.rowsReturned) throw tooMany("rows")
+            budget.hold(row.bytes)
+            given += row.toObject()
+        }
+        return QueryResult(plan.columns ?: columnsOfRecords(given), given, statistics(given.size.toLong()), warnings())
+    }
+
+    /** Runs the query for the records its rows still are. */
+    fun <T> records(recordOf: (StoredRow) -> T): List<T> {
+        val given = ArrayList<T>()
+        for (row in rows()) {
+            if (given.size >= limits.rowsReturned) throw tooMany("records")
+            budget.hold(row.bytes)
+            given += recordOf((row as RecordRow).stored)
+        }
+        return given
+    }
+
+    /**
+     * The ids of the records that the condition of a `deleteWhere` is true for. A condition that
+     * is true without looking at a record is refused: it would empty the collection.
+     */
+    fun idsToDelete(): List<String> {
+        val condition = ExprCompiler(params, now).compile((query.stages.single() as Stage.Where).condition)
+        if (condition.constant && isTrue(condition.value(NO_ROW))) {
+            throw failureOf(
+                listOf(
+                    Diagnostic(
+                        "always_true",
+                        "The condition is true for every record.",
+                        "To delete every record of a collection, call clear(). It says what it does.",
+                    ),
+                ),
+            )
+        }
+        val ids = ArrayList<String>()
+        for (row in rows()) {
+            val id = (row as RecordRow).stored.id
+            budget.hold(utf8Bytes(id))
+            ids += id
+        }
+        return ids
+    }
+
+    /** Runs the query and gives what was done in place of its rows. */
+    fun explanation(): QueryExplanation {
+        var returned = 0L
+        rows().forEach { _ -> returned++ }
+        val steps = ArrayList<ExplainStep>()
+        steps += ExplainStep(ExplainStep.Kind.Read, plan.read.damql, plan.read.note, null, plan.read.rowsOut)
+        plan.steps.mapTo(steps) { ExplainStep(it.kind, it.damql, it.note, it.rowsIn, it.rowsOut) }
+        val text = StringBuilder(query.toDamql(inlineLiterals = true).text).append("\n\n")
+        for ((index, step) in steps.withIndex()) {
+            text.append(index + 1).append(". ").append(step.damql)
+            step.note?.let { text.append(", ").append(it) }
+            text.append(": ")
+            val rowsIn = step.rowsIn
+            text.append(if (rowsIn == null) rowCount(step.rowsOut) else "${rowCount(rowsIn)} in, ${step.rowsOut} out").append('\n')
+        }
+        text.append("\nRows read: ${budget.rowsScanned}. Rows returned: $returned.")
+        return QueryExplanation(steps, text.toString(), statistics(returned), warnings())
+    }
+
+    private fun tooMany(what: String): LakePileException =
+        LakePileException.LimitExceeded(
+            "The query gives more than ${limits.rowsReturned} $what.",
+            "Add a limit stage to the query, or raise the limit where the lake is opened: " +
+                "queryLimits = QueryLimits(rowsReturned = …), at most ${QueryLimits.MAX_ROWS_RETURNED}.",
+        )
+
+    private fun statistics(returned: Long): QueryStatistics =
+        QueryStatistics(
+            budget.rowsScanned,
+            returned,
+            plan.comparisons.flatMap { comparison ->
+                comparison.mismatches.map { (kinds, rows) -> KindMismatch(comparison.expr.toString(), kinds.first, kinds.second, rows) }
+            },
+        )
+
+    /** A warning for each comparison that was true for no row and false, in some, for the kinds of its sides alone. */
+    private fun warnings(): List<Diagnostic> =
+        plan.comparisons.mapNotNull { comparison ->
+            if (comparison.trueRows > 0) return@mapNotNull null
+            val (kinds, rows) = comparison.mismatches.maxByOrNull { it.value } ?: return@mapNotNull null
+            checked.diagnostic(
+                "kind_mismatch",
+                "The comparison ${comparison.expr} was true for no row: in ${rowCount(rows)} it compared " +
+                    "${withArticle(kinds.first)} with ${withArticle(kinds.second)}",
+                whatToDoAbout(comparison.expr, kinds.first, kinds.second),
+                Diagnostic.Severity.Warning,
+                comparison.stage,
+                comparison.slot,
+                comparison.path,
+            )
+        }
+}
+
+private val NAMES_OF_A_RECORD = listOf(ID, CREATED_AT, INGESTED_AT, UPDATED_AT)
+
+/** The four names of a record, then every other name a row has, in the order in which the rows first have them. */
+private fun columnsOfRecords(rows: List<PileValue.Object>): List<String> {
+    val names = LinkedHashSet(NAMES_OF_A_RECORD)
+    for (row in rows) names.addAll(row.fields.keys)
+    return names.toList()
+}
+
+private fun withArticle(kind: String): String = if (kind == "int" || kind == "object") "an $kind" else "a $kind"
+
+private fun whatToDoAbout(
+    comparison: Expr.Call,
+    left: String,
+    right: String,
+): String {
+    val never = if (comparison.name == "==") "never equal" else "never in order"
+    val kinds = setOf(left, right)
+    return when {
+        left == right -> {
+            "Two values of the kind $left have no order: only numbers, texts and times do."
+        }
+
+        kinds == setOf("time", "text") -> {
+            "A time and a text are $never. Give the value as a time, or turn the text into one: time(…)."
+        }
+
+        "text" in kinds && ("int" in kinds || "float" in kinds) -> {
+            "A number and a text are $never. Give the value as a number, or turn the text into one: toInt(…) or toFloat(…)."
+        }
+
+        else -> {
+            "${withArticle(left).replaceFirstChar { it.uppercase() }} and ${withArticle(right)} are $never."
+        }
+    }
+}
+
+/** What `describe` counts about one field. */
+private class FieldCount {
+    var records = 0L
+    val kinds = LinkedHashMap<String, Long>()
+
+    fun count(value: PileValue) {
+        records++
+        val kind = kindOf(value)
+        kinds[kind] = (kinds[kind] ?: 0) + 1
+    }
+}
+
+/**
+ * What the records of [collection] hold (docs/spec/data-model.md §9): every field at the top of
+ * their content and one level below, with its kinds. It reads as many records as the limits on
+ * running a query allow, and says whether that was all of them.
+ */
+internal fun describeCollection(
+    snapshot: StorageSnapshot,
+    collection: String,
+    limits: QueryLimits,
+    timeSource: TimeSource,
+    job: Job?,
+): CollectionSchema {
+    val started = timeSource.markNow()
+    val counts = LinkedHashMap<String, FieldCount>()
+    var records = 0L
+    var complete = true
+
+    fun count(
+        path: List<PathStep>,
+        value: PileValue,
+    ) {
+        // A path is written as a query writes one, so that it can be used in a query as it is.
+        val written = Expr.Field(path).toString()
+        val known = counts[written]
+        when {
+            known != null -> known.count(value)
+            counts.size < MAX_FIELDS_DESCRIBED -> counts[written] = FieldCount().also { it.count(value) }
+            else -> complete = false
+        }
+    }
+
+    for (row in snapshot.scan(collection, ScanSpec(order = ScanOrder.Arrival))) {
+        // A limit ends the reading here, and is no failure: what was seen is given, and that it was not all.
+        if (records >= limits.rowsScanned) {
+            complete = false
+            break
+        }
+        if (records > 0 && records % ROWS_BETWEEN_LOOKS == 0L) {
+            if (started.elapsedNow() > limits.runTime) {
+                complete = false
+                break
+            }
+            job?.ensureActive()
+        }
+        records++
+        for ((name, value) in row.payload().fields) {
+            val top = PathStep.Name(name)
+            count(listOf(top), value)
+            if (value is PileValue.Object) {
+                for ((inner, below) in value.fields) count(listOf(top, PathStep.Name(inner)), below)
+            }
+        }
+    }
+    val fields =
+        counts.entries
+            .sortedWith { a, b -> compareByCodePoint(a.key, b.key) }
+            .map { (path, count) -> FieldSchema(path, count.records, count.kinds) }
+    return CollectionSchema(collection, records, complete, fields)
+}

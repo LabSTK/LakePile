@@ -3,8 +3,11 @@ package dev.labstk.lakepile.engine
 import dev.labstk.lakepile.BatchCollection
 import dev.labstk.lakepile.BatchScope
 import dev.labstk.lakepile.CollectionInfo
+import dev.labstk.lakepile.CollectionSchema
 import dev.labstk.lakepile.CommitInfo
+import dev.labstk.lakepile.Diagnostic
 import dev.labstk.lakepile.ExperimentalLakePileApi
+import dev.labstk.lakepile.Expr
 import dev.labstk.lakepile.HybridLogicalClock
 import dev.labstk.lakepile.HybridTimestamp
 import dev.labstk.lakepile.IdGenerator
@@ -19,16 +22,30 @@ import dev.labstk.lakepile.PileOperation
 import dev.labstk.lakepile.PileRecord
 import dev.labstk.lakepile.PileValidator
 import dev.labstk.lakepile.PileValue
+import dev.labstk.lakepile.Query
+import dev.labstk.lakepile.QueryExplanation
+import dev.labstk.lakepile.QueryLimits
+import dev.labstk.lakepile.QueryParams
+import dev.labstk.lakepile.QueryResult
+import dev.labstk.lakepile.QueryToRun
 import dev.labstk.lakepile.RecordDraft
 import dev.labstk.lakepile.ReplicaId
+import dev.labstk.lakepile.RunChecks
+import dev.labstk.lakepile.checkConditionToRun
+import dev.labstk.lakepile.checkQueryToRun
+import dev.labstk.lakepile.damql.readConditionToRun
+import dev.labstk.lakepile.damql.readQueryToRun
+import dev.labstk.lakepile.failureOf
 import dev.labstk.lakepile.printable
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import kotlin.concurrent.Volatile
 import kotlin.time.Clock
 import kotlin.time.Instant
+import kotlin.time.TimeSource
 
 /**
  * A lake on this device, on top of a [StorageEngine].
@@ -52,11 +69,19 @@ internal class LocalLakePile(
     replicaId: ReplicaId,
     private val limits: PileLimits,
     private val dispatcher: CoroutineDispatcher,
+    private val queryLimits: QueryLimits,
+    private val timeSource: TimeSource,
     private val lakeId: String,
 ) : LakePile,
     LakePileAdmin,
     SystemAccess {
     private val validator = PileValidator(limits)
+
+    /**
+     * Whether the lake does what answers a query sooner (docs/spec/damql.md §8.5). Only a test
+     * turns it off, to see that the rows are the same without.
+     */
+    internal var rewrites: Boolean = true
     private val hybridClock = HybridLogicalClock(clock, replicaId)
     private val writer = Mutex()
 
@@ -105,9 +130,59 @@ internal class LocalLakePile(
             batch.changes
         }.commit
 
+    override suspend fun query(
+        damql: String,
+        params: QueryParams,
+    ): QueryResult = running(null, params, { readQueryToRun(damql, params, queryLimits, recordsOnly = false, RunChecks()) }) { it.result() }
+
+    override suspend fun query(
+        query: Query,
+        params: QueryParams,
+    ): QueryResult =
+        running(null, params, { checkQueryToRun(query, params, queryLimits, recordsOnly = false, RunChecks()) }) { it.result() }
+
+    override suspend fun explain(
+        damql: String,
+        params: QueryParams,
+    ): QueryExplanation =
+        running(null, params, { readQueryToRun(damql, params, queryLimits, recordsOnly = false, RunChecks()) }) { it.explanation() }
+
+    override suspend fun explain(
+        query: Query,
+        params: QueryParams,
+    ): QueryExplanation =
+        running(null, params, { checkQueryToRun(query, params, queryLimits, recordsOnly = false, RunChecks()) }) { it.explanation() }
+
+    /**
+     * Checks a query and runs it on the lake as it is now. A text is read here, once, on the
+     * lake's own dispatcher; what runs the query only ever sees the model. [collection] is the
+     * collection the query was handed to, or `null` when the query names its own.
+     */
+    private suspend fun <T> running(
+        collection: String?,
+        params: QueryParams,
+        check: () -> QueryToRun,
+        use: (QueryRun) -> T,
+    ): T {
+        ensureOpen()
+        return withContext(dispatcher) {
+            ensureOpen()
+            val checked = check()
+            val query = checked.query
+            if (query == null || checked.diagnostics.any { it.severity == Diagnostic.Severity.Error }) throw failureOf(checked.diagnostics)
+            // The checks refuse a query that has no source and was handed to no collection.
+            val source = collection ?: checkNotNull(query.from)
+            val now = Instant.fromEpochMilliseconds(hybridClock.wallMilliseconds())
+            val job = coroutineContext[Job]
+            engine.snapshot().use { snapshot ->
+                use(QueryRun(snapshot, checked, source, params, now, queryLimits, timeSource, job, rewrites))
+            }
+        }
+    }
+
     override suspend fun info(): LakeInfo {
         ensureOpen()
-        return LakeInfo(lakeId, limits)
+        return LakeInfo(lakeId, limits, queryLimits)
     }
 
     override suspend fun apply(
@@ -447,6 +522,50 @@ internal class LocalLakePile(
                     }
                 if (ids.isEmpty()) return deleted
                 deleted += write { ids.map { Change.Delete(name, it) } }.results.count { it != null }
+            }
+        }
+
+        override suspend fun find(
+            query: Query,
+            params: QueryParams,
+        ): List<PileRecord> =
+            running(name, params, { checkQueryToRun(query, params, queryLimits, recordsOnly = true, RunChecks(name)) }) {
+                it.records(::recordOf)
+            }
+
+        override suspend fun find(
+            damql: String,
+            params: QueryParams,
+        ): List<PileRecord> =
+            running(name, params, { readQueryToRun(damql, params, queryLimits, recordsOnly = true, RunChecks(name)) }) {
+                it.records(::recordOf)
+            }
+
+        override suspend fun deleteWhere(
+            condition: Expr,
+            params: QueryParams,
+        ): Long = deleteFound { running(name, params, { checkConditionToRun(condition, params, queryLimits) }) { it.idsToDelete() } }
+
+        override suspend fun deleteWhere(
+            condition: String,
+            params: QueryParams,
+        ): Long = deleteFound { running(name, params, { readConditionToRun(condition, params, queryLimits) }) { it.idsToDelete() } }
+
+        /** Finds the records first, all of them, and only then deletes: in steps of at most one batch, each of which happens as a whole. */
+        private suspend fun deleteFound(find: suspend () -> List<String>): Long {
+            var deleted = 0L
+            for (batch in find().chunked(limits.batchOperations)) {
+                deleted += write { batch.map { Change.Delete(name, it) } }.results.count { it != null }
+            }
+            return deleted
+        }
+
+        override suspend fun describe(): CollectionSchema {
+            ensureOpen()
+            return withContext(dispatcher) {
+                ensureOpen()
+                val job = coroutineContext[Job]
+                engine.snapshot().use { snapshot -> describeCollection(snapshot, name, queryLimits, timeSource, job) }
             }
         }
 

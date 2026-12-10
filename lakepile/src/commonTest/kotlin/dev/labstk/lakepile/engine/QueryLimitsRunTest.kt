@@ -1,0 +1,164 @@
+package dev.labstk.lakepile.engine
+
+import dev.labstk.lakepile.LakePileException
+import dev.labstk.lakepile.QueryLimits
+import dev.labstk.lakepile.RecordDraft
+import dev.labstk.lakepile.pileObject
+import dev.labstk.lakepile.testkit.LakeUnderTest
+import dev.labstk.lakepile.testkit.SteppingTimeSource
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.test.TestResult
+import kotlin.test.Test
+import kotlin.test.assertEquals
+import kotlin.test.assertFailsWith
+import kotlin.test.assertFalse
+import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.seconds
+
+/**
+ * Protects the limits on running a query (docs/spec/damql.md §8.4): going beyond any of them
+ * ends the query with `limit_exceeded` and a hint, and gives nothing. No query can take a lake
+ * down by what it asks for.
+ */
+class QueryLimitsRunTest {
+    /** Stores [count] records in one batch: `n` counts up from 0, and `pad` is a text of [padding] characters. */
+    private suspend fun LakeUnderTest.storeMany(
+        count: Int,
+        padding: Int = 0,
+    ) {
+        val drafts =
+            List(count) {
+                RecordDraft(
+                    "r" + it.toString().padStart(5, '0'),
+                    pileObject {
+                        "n" to it
+                        "pad" to "x".repeat(padding)
+                    },
+                )
+            }
+        lake.collection("events").putAll(drafts)
+    }
+
+    @Test
+    fun aQueryThatReadsMoreRowsThanTheLimitFails(): TestResult =
+        queryTest(queryLimits = QueryLimits(rowsScanned = 10)) { under ->
+            under.storeMany(11)
+            val lake = under.lake
+
+            val failure = assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events | where n < 0") }
+
+            assertEquals("The query read more than 10 rows.", failure.message)
+            assertEquals(
+                "Narrow it with a condition on _ingestedAt or _id, or raise the limit where the lake is opened: " +
+                    "queryLimits = QueryLimits(rowsScanned = …), at most 1000000000000.",
+                failure.hint,
+            )
+            assertFailsWith<LakePileException.LimitExceeded> { lake.explain("from events") }
+            assertFailsWith<LakePileException.LimitExceeded> { lake.collection("events").find("where n < 0") }
+            // A query that stops reading in time is within the limit, and so is one that reads exactly as many rows.
+            assertEquals(3, lake.query("from events | limit 3").rows.size)
+            lake.collection("events").delete("r00010")
+            assertEquals(0, lake.query("from events | where n < 0").rows.size)
+        }
+
+    @Test
+    fun aQueryThatGivesMoreRowsThanTheLimitFailsAndGivesNone(): TestResult =
+        queryTest(queryLimits = QueryLimits(rowsReturned = 3)) { under ->
+            under.storeMany(4)
+            val lake = under.lake
+
+            val failure = assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events") }
+
+            assertEquals("The query gives more than 3 rows.", failure.message)
+            assertEquals(
+                "Add a limit stage to the query, or raise the limit where the lake is opened: " +
+                    "queryLimits = QueryLimits(rowsReturned = …), at most 1000000.",
+                failure.hint,
+            )
+            val records = assertFailsWith<LakePileException.LimitExceeded> { lake.collection("events").find() }
+            assertEquals("The query gives more than 3 records.", records.message)
+            assertEquals(3, lake.query("from events | limit 3").rows.size)
+            assertEquals(3, lake.collection("events").find("limit 3").size)
+            // An explanation gives no rows, so it is not held to the number of them.
+            assertEquals(4, lake.explain("from events").statistics.rowsReturned)
+        }
+
+    @Test
+    fun aQueryThatHoldsMoreDataThanTheLimitFails(): TestResult =
+        queryTest(queryLimits = QueryLimits(memoryBytes = 2000)) { under ->
+            // Each record counts for some 480 bytes: its content, its id, its names and times.
+            under.storeMany(10, padding = 300)
+            val lake = under.lake
+
+            val sorted = assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events | sort n desc | project n") }
+            assertEquals("The query holds more than 2000 bytes of rows at one time.", sorted.message)
+            assertEquals(
+                "Put a limit directly after the sort, keep fewer columns with project, or raise the limit where the lake is opened: " +
+                    "queryLimits = QueryLimits(memoryBytes = …), at most 1073741824.",
+                sorted.hint,
+            )
+            // The rows of a result are held too.
+            assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events") }
+            assertFailsWith<LakePileException.LimitExceeded> { lake.collection("events").find() }
+            assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events | distinct big = concat(pad, _id) | project n = 1") }
+            // A sort with a limit behind it holds only the rows it gives, and small rows are no burden.
+            assertEquals(2, lake.query("from events | sort n desc | limit 2").rows.size)
+            assertEquals(10, lake.query("from events | project n | sort n desc").rows.size)
+            assertEquals(1, lake.query("from events | distinct large = n >= 0").rows.size)
+        }
+
+    @Test
+    fun aQueryThatRunsLongerThanTheLimitFails(): TestResult =
+        // A clock that moves a second each time the lake looks at it.
+        queryTest(queryLimits = QueryLimits(runTime = 5.seconds), timeSource = SteppingTimeSource(step = 1.seconds)) { under ->
+            under.storeMany(2000)
+            val lake = under.lake
+
+            val failure = assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events | where n < 0") }
+
+            assertEquals("The query ran longer than 5s.", failure.message)
+            assertEquals(
+                "Narrow it, or raise the limit where the lake is opened: queryLimits = QueryLimits(runTime = …), at most 1h.",
+                failure.hint,
+            )
+            // A query that reads little is done before the clock is looked at often enough.
+            assertEquals(10, lake.query("from events | limit 10").rows.size)
+        }
+
+    /** The clock of the test below, which has to reach it from inside the lake's run. */
+    private val watchedClock = SteppingTimeSource()
+
+    @Test
+    fun aCallThatIsCancelledEndsItsQueryAtTheNextLook(): TestResult =
+        queryTest(timeSource = watchedClock) { under ->
+            under.storeMany(2000)
+            var finished = false
+            // A clock of this kind reads itself once more the first time it is used; that is done here, so that it does not count below.
+            watchedClock.markNow()
+            val readsBefore = watchedClock.reads
+
+            val call =
+                launch {
+                    val me = checkNotNull(coroutineContext[Job])
+                    // The lake looks at its clock when it starts, and then while it reads rows: cancel at the first such look.
+                    watchedClock.onRead = { if (watchedClock.reads == readsBefore + 2) me.cancel() }
+                    under.lake.query("from events | where n < 0")
+                    finished = true
+                }
+            call.join()
+
+            assertTrue(call.isCancelled)
+            assertFalse(finished)
+            assertEquals(readsBefore + 2, watchedClock.reads, "the query read no further")
+            watchedClock.onRead = {}
+        }
+
+    @Test
+    fun theLimitsOfALakeAreTheOnesItWasOpenedWithAndItReportsThem(): TestResult =
+        queryTest(queryLimits = QueryLimits(rowsReturned = 7, textBytes = 20)) { under ->
+            assertEquals(QueryLimits(rowsReturned = 7, textBytes = 20), under.lake.info().queryLimits)
+            val tooLong = assertFailsWith<LakePileException.LimitExceeded> { under.lake.query("from events | where n > 100") }
+            assertEquals("query_too_long", tooLong.diagnostics.single().code)
+        }
+}

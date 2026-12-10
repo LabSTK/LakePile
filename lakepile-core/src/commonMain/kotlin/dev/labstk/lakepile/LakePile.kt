@@ -29,6 +29,49 @@ public interface LakePile : AutoCloseable {
      */
     public suspend fun batch(block: BatchScope.() -> Unit): CommitInfo
 
+    /**
+     * Runs a query that is written as DamQL text, and gives its rows.
+     *
+     * `lake.query("from workouts | where activity == :activity | limit 5", "activity" to "run")`
+     *
+     * [params] are the values of the parameters the text uses (`:activity`); a value is handed
+     * over next to the text and is never made part of it. Default: none.
+     *
+     * A text that is not a query, a query that uses a parameter that was not given, and one that
+     * names no collection fail with `invalid_query` before a record is read; the failure carries
+     * the `diagnostics`. A query that goes beyond a limit of the lake ([QueryLimits]) fails with
+     * `limit_exceeded` and gives nothing: no result is ever cut off.
+     *
+     * A query that does not sort gives its rows in the order in which the lake first stored
+     * their records.
+     */
+    public suspend fun query(
+        damql: String,
+        params: QueryParams = QueryParams.Empty,
+    ): QueryResult
+
+    /** Runs a query that was built in Kotlin (`query("workouts") { … }`), as [query] runs text. */
+    public suspend fun query(
+        query: Query,
+        params: QueryParams = QueryParams.Empty,
+    ): QueryResult
+
+    /**
+     * Runs a query as [query] does and gives, in place of its rows, what the lake did to answer
+     * it: the steps, with the number of rows that went through each. It costs what running the
+     * query costs, and is held to the same limits.
+     */
+    public suspend fun explain(
+        damql: String,
+        params: QueryParams = QueryParams.Empty,
+    ): QueryExplanation
+
+    /** Explains a query that was built in Kotlin, as [explain] explains text. */
+    public suspend fun explain(
+        query: Query,
+        params: QueryParams = QueryParams.Empty,
+    ): QueryExplanation
+
     /** What this lake is: its id and its limits. */
     public suspend fun info(): LakeInfo
 
@@ -97,6 +140,56 @@ public interface PileCollection {
      * collection is emptied in several steps; when the call fails halfway, call it again.
      */
     public suspend fun clear(): Long
+
+    /**
+     * The records of this collection that a query gives, in the order of the query. Default: every
+     * record, in the order in which the lake first stored them.
+     *
+     * The collection is the source, so the query names none (`find { where { … }; limit(20) }`),
+     * or names this collection. Records come from a query of `where`, `sort` and `limit` stages
+     * only: any other stage fails with `invalid_query` and a hint to ask the lake for rows.
+     *
+     * More records than the limit `rowsReturned` of the lake ([QueryLimits]) fail with
+     * `limit_exceeded`: no list is ever cut off.
+     */
+    public suspend fun find(
+        query: Query = Query.All,
+        params: QueryParams = QueryParams.Empty,
+    ): List<PileRecord>
+
+    /** The records that a query written as DamQL text gives: `find("where activity == :activity", "activity" to "run")`. */
+    public suspend fun find(
+        damql: String,
+        params: QueryParams = QueryParams.Empty,
+    ): List<PileRecord>
+
+    /**
+     * Deletes the records for which [condition] is true, and returns how many were deleted.
+     *
+     * The lake first finds the records, within the limits on running a query, and deletes
+     * nothing before it has found them all. Many records are deleted in several steps; when the
+     * call fails halfway, call it again.
+     *
+     * A condition that is true without looking at a record (`true`, `1 == 1`) fails with
+     * `invalid_query`: it would empty the collection, which [clear] does by its name.
+     */
+    public suspend fun deleteWhere(
+        condition: Expr,
+        params: QueryParams = QueryParams.Empty,
+    ): Long
+
+    /** Deletes by a condition written as DamQL text: `deleteWhere("activity == :activity", "activity" to "test")`. */
+    public suspend fun deleteWhere(
+        condition: String,
+        params: QueryParams = QueryParams.Empty,
+    ): Long
+
+    /**
+     * What the records of this collection hold: every field at the top of their content and one
+     * level below it, with the kinds of value it holds and the number of records it is in. The
+     * lake finds it by reading the records, as many as its limits on running a query allow.
+     */
+    public suspend fun describe(): CollectionSchema
 }
 
 /**
@@ -159,6 +252,8 @@ public data class LakeInfo(
     val id: String,
     /** The limits the lake puts on what is written to it. */
     val limits: PileLimits,
+    /** The limits the lake puts on a query. Default: [QueryLimits.Default]. */
+    val queryLimits: QueryLimits = QueryLimits.Default,
 )
 
 /**
