@@ -353,6 +353,11 @@
       "diagnostics": [{"code": "unknown_parameter", "start": 28, "end": 33}]
     },
     {
+      "name": "of-two-faults-the-one-that-starts-first",
+      "damql": "wher $",
+      "diagnostics": [{"code": "unknown_stage", "start": 0, "end": 4}]
+    },
+    {
       "name": "several-faults-in-the-order-of-the-text",
       "damql": "from e | where foo(a) and bar(b) | project a, a",
       "diagnostics": [{"code": "unknown_function", "start": 15, "end": 18}, {"code": "unknown_function", "start": 26, "end": 29}, {"code": "duplicate_column", "start": 46, "end": 47}]

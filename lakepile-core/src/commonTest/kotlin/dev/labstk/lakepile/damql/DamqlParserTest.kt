@@ -402,6 +402,27 @@ class DamqlParserTest {
     }
 
     @Test
+    fun ofTwoFaultsTheOneThatStartsFirstInTheTextIsReported() {
+        // The reader looks one token ahead. What it meets there does not come in front of a fault that stands earlier.
+        val stage = fault("wher \$")
+        assertEquals("unknown_stage", stage.code)
+        assertEquals("Unknown stage 'wher', at line 1, column 1.", stage.message)
+        assertEquals("Did you mean 'where'?", stage.hint)
+        assertEquals("Unknown stage 'wher', at line 1, column 10.", fault("from e | wher \$").message)
+
+        val column = fault("from e | extend a \$")
+        assertEquals("Unexpected 'a' in the extend stage, at line 1, column 17.", column.message)
+        assertEquals("Every column of extend has a name: extend total = a + b.", column.hint)
+        assertEquals("Unexpected 'a' in the summarize stage, at line 1, column 20.", fault("from e | summarize a \$").message)
+
+        // A character that is no token is still the fault when the reader gets to it with none of its own.
+        assertEquals("Unexpected '\$' in the where stage, at line 1, column 18.", fault("from e | where a \$").message)
+        assertEquals("Unexpected '\$' in the where stage, at line 1, column 16.", fault("from e | where \$").message)
+        assertEquals("Unexpected '\$', at line 1, column 1.", fault("\$").message)
+        assertEquals("Unexpected '\$', at line 1, column 10.", fault("from e | \$").message)
+    }
+
+    @Test
     fun aFaultFoundByTheChecksSaysWhereItIsInTheText() {
         val function = "from e | where lower(bukcet(a, 1w)) == 1"
         assertEquals("bukcet", marked(function, finding(function)))

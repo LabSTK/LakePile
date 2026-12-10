@@ -180,7 +180,11 @@ internal class Parser(
     /** How many parentheses, lists, calls and prefix operators are open inside one another. */
     private var nesting = 0
     private var listEnd = 0
-    private var current: Token = read()
+    private var current: Token = end
+
+    init {
+        advance()
+    }
 
     private class Parsed(
         val expr: Expr,
@@ -198,22 +202,27 @@ internal class Parser(
 
     // ---- Tokens ----
 
-    private fun read(): Token {
-        val token = lexer.next()
-        if (token != null) return token
-        if (fault == null) {
-            fault = lexer.fault
-            faultStage = stageWord
-        }
-        return end
-    }
+    /** The next token. Where the lexer met a fault, it is the end of the text, and [reachedFault] says so. */
+    private fun read(): Token = lexer.next() ?: end
 
+    /**
+     * Moves to the next token. A fault of the lexer is recorded here, when the reader gets to
+     * it, and not when the reader only looks ahead: a fault of the reader's own that stands at an
+     * earlier token is then the one reported, as the first fault of the text.
+     */
     private fun advance() {
         current = ahead ?: read()
         ahead = null
+        if (current === end && fault == null) {
+            fault = lexer.fault
+            faultStage = stageWord
+        }
     }
 
     private fun peek(): Token = ahead ?: read().also { ahead = it }
+
+    /** Whether [token] stands for a fault of the lexer, and not for the end of the text. */
+    private fun reachedFault(token: Token): Boolean = token === end
 
     private fun isWord(
         token: Token,
@@ -530,7 +539,7 @@ internal class Parser(
                 }
 
                 // A first word with a stage or nothing after it is the name of a collection.
-                isFirstWord && (peek().kind == TokenKind.Pipe || peek().kind == TokenKind.End) -> {
+                isFirstWord && (peek().kind == TokenKind.Pipe || (peek().kind == TokenKind.End && !reachedFault(peek()))) -> {
                     "A query starts with from: from events | where a == 1."
                 }
 
