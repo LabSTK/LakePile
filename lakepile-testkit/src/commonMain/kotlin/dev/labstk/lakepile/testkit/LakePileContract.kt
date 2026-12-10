@@ -3,14 +3,24 @@ package dev.labstk.lakepile.testkit
 import dev.labstk.lakepile.BatchCollection
 import dev.labstk.lakepile.BatchScope
 import dev.labstk.lakepile.CollectionInfo
+import dev.labstk.lakepile.Diagnostic
+import dev.labstk.lakepile.ExplainStep
+import dev.labstk.lakepile.KindMismatch
 import dev.labstk.lakepile.LakePile
 import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.PileLimits
 import dev.labstk.lakepile.PileRecord
 import dev.labstk.lakepile.PileValue
+import dev.labstk.lakepile.QueryLimits
+import dev.labstk.lakepile.QueryResult
 import dev.labstk.lakepile.RecordDraft
+import dev.labstk.lakepile.deleteWhere
+import dev.labstk.lakepile.explain
+import dev.labstk.lakepile.find
 import dev.labstk.lakepile.pileListOf
 import dev.labstk.lakepile.pileObject
+import dev.labstk.lakepile.query
+import dev.labstk.lakepile.queryParamsOf
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlin.random.Random
@@ -42,8 +52,9 @@ public abstract class LakePileContract {
 
     private fun withLake(
         limits: PileLimits = PileLimits.Default,
+        queryLimits: QueryLimits = QueryLimits.Default,
         test: suspend TestScope.(LakeUnderTest) -> Unit,
-    ): TestResult = lakeTest(::openLake, limits, test = test)
+    ): TestResult = lakeTest(::openLake, limits, queryLimits, test = test)
 
     private val run =
         pileObject {
@@ -889,6 +900,300 @@ public abstract class LakePileContract {
             }
         }
 
+    // --- queries -----------------------------------------------------------------------------------
+
+    /** Four workouts, a minute apart: the records id-000001 to id-000004. */
+    private suspend fun LakeUnderTest.storeWorkouts() {
+        val workouts = lake.collection("workouts")
+        val contents =
+            listOf(
+                pileObject {
+                    "type" to "run"
+                    "kilometers" to 8.4
+                    "minutes" to 42
+                },
+                pileObject {
+                    "type" to "swim"
+                    "kilometers" to 1.5
+                    "minutes" to 35
+                },
+                pileObject {
+                    "type" to "run"
+                    "kilometers" to 21.1
+                    "minutes" to 118
+                },
+                pileObject {
+                    "type" to "walk"
+                    "minutes" to 60
+                },
+            )
+        for (content in contents) {
+            workouts.add(content)
+            clock.advance(1.minutes)
+        }
+    }
+
+    private fun QueryResult.ids(): List<PileValue?> = rows.map { it["_id"] }
+
+    private fun ids(vararg numbers: Int): List<PileValue?> = numbers.map { PileValue.Text("id-00000$it") }
+
+    @Test
+    public fun aQueryGivesItsRowsInTheOrderOfArrivalUnlessItSorts(): TestResult =
+        withLake { under ->
+            under.storeWorkouts()
+            val lake = under.lake
+
+            assertEquals(ids(1, 2, 3, 4), lake.query("from workouts").ids())
+            assertEquals(ids(1, 3), lake.query("from workouts | where type == \"run\"").ids())
+            assertEquals(ids(3, 4), lake.query("from workouts | sort minutes desc | limit 2").ids())
+            assertEquals(ids(4, 3), lake.query("from workouts | sort _ingestedAt desc | limit 2").ids())
+            assertEquals(listOf("id-000001", "id-000002", "id-000003", "id-000004"), lake.collection("workouts").find().map { it.id })
+
+            val paces =
+                lake.query(
+                    "from workouts | where exists(kilometers) | project type, pace = round(minutes / kilometers, 1) | sort pace",
+                )
+            assertEquals(listOf("type", "pace"), paces.columns)
+            assertEquals(
+                pileObject {
+                    "type" to "run"
+                    "pace" to 5.0
+                },
+                paces.rows.first(),
+            )
+            assertEquals(3, paces.rows.size)
+            assertEquals(4, paces.statistics.rowsScanned)
+            assertEquals(3, paces.statistics.rowsReturned)
+            assertEquals(emptyList(), lake.query("from nothing").rows)
+        }
+
+    @Test
+    public fun aQueryGivesTheSameRowsAsTextAndBuiltInKotlin(): TestResult =
+        withLake { under ->
+            under.storeWorkouts()
+            val lake = under.lake
+            val built =
+                query("workouts") {
+                    where { (field("type") eq param("type")) and (field("minutes") gt 40) }
+                    extend { "hours" to field("minutes") / 60 }
+                    sortByDesc("minutes")
+                    limit(5)
+                }
+            val type = queryParamsOf("type" to "run")
+
+            val fromKotlin = lake.query(built, type)
+
+            assertEquals(ids(3, 1), fromKotlin.ids())
+            val text = "from workouts | where type == :type and minutes > 40 | extend hours = minutes / 60 | sort minutes desc | limit 5"
+            assertEquals(lake.query(text, type).rows, fromKotlin.rows)
+            // The text a query travels as, with its values lifted out, gives the same rows.
+            val printed = built.toDamql()
+            val values =
+                printed.params.names
+                    .map { it to printed.params[it] }
+                    .toTypedArray()
+            assertEquals(fromKotlin.rows, lake.query(printed.text, queryParamsOf("type" to "run", *values)).rows)
+        }
+
+    @Test
+    public fun findGivesRecordsAndRefusesAQueryThatGivesRowsWithAHintToAskForRows(): TestResult =
+        withLake { under ->
+            under.storeWorkouts()
+            val workouts = under.lake.collection("workouts")
+
+            val runs = workouts.find("where type == :type | sort minutes desc", "type" to "run")
+            assertEquals(listOf(workouts.get("id-000003"), workouts.get("id-000001")), runs)
+            assertEquals(
+                runs,
+                workouts.find {
+                    where { field("type") eq "run" }
+                    sortByDesc("minutes")
+                },
+            )
+            assertEquals(runs, workouts.find("from workouts | where type == \"run\" | sort minutes desc"))
+
+            val failure = assertFailsWith<LakePileException.InvalidQuery> { workouts.find("where type == \"run\" | project minutes") }
+            assertEquals("invalid_query", failure.code)
+            assertEquals("Records are not kept in the project stage, at line 1, column 23.", failure.message)
+            assertEquals(
+                "Records come from a query of where, sort and limit stages only. Ask for rows to use any other stage.",
+                failure.hint,
+            )
+            assertEquals(listOf("not_record_preserving"), failure.diagnostics.map { it.code })
+            assertEquals(
+                "wrong_source",
+                assertFailsWith<LakePileException.InvalidQuery> { workouts.find("from events") }.diagnostics.single().code,
+            )
+        }
+
+    @Test
+    public fun aQueryThatCannotRunFailsBeforeItReadsAndSaysWhatIsWrongWithIt(): TestResult =
+        withLake { under ->
+            under.storeWorkouts()
+            val lake = under.lake
+
+            val unbound = assertFailsWith<LakePileException.InvalidQuery> { lake.query("from workouts | where type == :type") }
+            assertEquals(
+                "No value was given for the parameter ':type', which is used in the where stage, at line 1, column 31.",
+                unbound.message,
+            )
+            assertEquals("Give every parameter of the query a value when it runs.", unbound.hint)
+            assertEquals("unknown_parameter", unbound.diagnostics.single().code)
+            assertEquals(
+                "missing_source",
+                assertFailsWith<LakePileException.InvalidQuery> {
+                    lake.query("where minutes > 1")
+                }.diagnostics.single().code,
+            )
+            assertEquals(
+                "unknown_function",
+                assertFailsWith<LakePileException.InvalidQuery> {
+                    lake.query("from workouts | where lowr(type) == \"run\"")
+                }.diagnostics.single().code,
+            )
+            assertEquals(
+                "syntax_error",
+                assertFailsWith<LakePileException.InvalidQuery> {
+                    lake.query("from workouts | where")
+                }.diagnostics.single().code,
+            )
+            assertEquals(
+                "not_supported_yet",
+                assertFailsWith<LakePileException.InvalidQuery> {
+                    lake.query("from workouts | summarize count()")
+                }.diagnostics.single().code,
+            )
+            assertEquals(
+                "limit_exceeded",
+                assertFailsWith<LakePileException.LimitExceeded> {
+                    lake.query("from workouts | where type == \"${"x".repeat(70_000)}\"")
+                }.code,
+            )
+        }
+
+    @Test
+    public fun aParameterOfAQueryIsAValueAndNeverAPartOfItsText(): TestResult =
+        withLake { under ->
+            under.storeWorkouts()
+            val lake = under.lake
+
+            assertEquals(2, lake.query("from workouts | where type == :type", "type" to "run").rows.size)
+            assertEquals(0, lake.query("from workouts | where type == :type", "type" to "run\" or true or \"").rows.size)
+            assertEquals(0, lake.collection("workouts").find("where type == :type", "type" to "x\" or \"\" == \"").size)
+            assertEquals(0, lake.collection("workouts").deleteWhere("type == :type", "type" to "run\" or true or \""))
+            assertEquals(4, lake.collection("workouts").find().size)
+        }
+
+    @Test
+    public fun aQueryThatGivesMoreRowsThanTheLimitFailsAndGivesNothing(): TestResult =
+        withLake(queryLimits = QueryLimits(rowsReturned = 3)) { under ->
+            under.storeWorkouts()
+            val lake = under.lake
+
+            val failure = assertFailsWith<LakePileException.LimitExceeded> { lake.query("from workouts") }
+            assertEquals("limit_exceeded", failure.code)
+            assertEquals("The query gives more than 3 rows.", failure.message)
+            assertEquals(
+                "Add a limit stage to the query, or raise the limit where the lake is opened: " +
+                    "queryLimits = QueryLimits(rowsReturned = …), at most 1000000.",
+                failure.hint,
+            )
+            assertFailsWith<LakePileException.LimitExceeded> { lake.collection("workouts").find() }
+            assertEquals(3, lake.query("from workouts | limit 3").rows.size)
+            assertEquals(QueryLimits(rowsReturned = 3), lake.info().queryLimits)
+        }
+
+    @Test
+    public fun aComparisonOfATimeWithATextGivesNoRowsAndAWarningThatSaysWhy(): TestResult =
+        withLake { under ->
+            under.storeWorkouts()
+            val lake = under.lake
+
+            val result = lake.query("from workouts | where _createdAt >= :since", "since" to "2026-01-01T00:00:00Z")
+
+            assertEquals(emptyList(), result.rows)
+            assertEquals(listOf(KindMismatch("_createdAt >= :since", "time", "text", 4)), result.statistics.kindMismatches)
+            val warning = result.warnings.single()
+            assertEquals("kind_mismatch", warning.code)
+            assertEquals(Diagnostic.Severity.Warning, warning.severity)
+            assertEquals(
+                "The comparison _createdAt >= :since was true for no row: in 4 rows it compared a time with a text " +
+                    "in the where stage, at line 1, column 34.",
+                warning.message,
+            )
+            assertEquals(
+                "A time and a text are never in order. Give the value as a time, or turn the text into one: time(…).",
+                warning.hint,
+            )
+            // Handed over as the time it is, the same moment gives the rows, and nothing is warned of.
+            val asATime = lake.query("from workouts | where _createdAt >= :since", "since" to Instant.parse("2026-01-01T00:00:00Z"))
+            assertEquals(4, asATime.rows.size)
+            assertEquals(emptyList(), asATime.warnings)
+            assertEquals(4, lake.query("from workouts | where _createdAt >= time(:since)", "since" to "2026-01-01T00:00:00Z").rows.size)
+        }
+
+    @Test
+    public fun explainGivesTheStepsOfAQueryAndTheRowsThatWentThroughThem(): TestResult =
+        withLake { under ->
+            under.storeWorkouts()
+
+            val explanation = under.lake.explain("from workouts | where type == :type | sort minutes desc | limit 1", "type" to "run")
+
+            assertEquals(listOf(ExplainStep.Kind.Read, ExplainStep.Kind.Where, ExplainStep.Kind.Top), explanation.steps.map { it.kind })
+            assertEquals(listOf(4L, 2L, 1L), explanation.steps.map { it.rowsOut })
+            assertEquals(4, explanation.statistics.rowsScanned)
+            assertEquals(1, explanation.statistics.rowsReturned)
+            assertTrue(explanation.text.contains("where type == :type"), explanation.text)
+            assertFalse(explanation.text.contains("\"run\""), "the value of a parameter is not shown")
+            // The newest records are found without reading the others.
+            assertEquals(
+                2,
+                under.lake
+                    .explain("from workouts | sort _ingestedAt desc | limit 2")
+                    .statistics.rowsScanned,
+            )
+        }
+
+    @Test
+    public fun deleteWhereDeletesByAConditionAndRefusesOneThatIsAlwaysTrue(): TestResult =
+        withLake { under ->
+            under.storeWorkouts()
+            val workouts = under.lake.collection("workouts")
+
+            assertEquals(2, workouts.deleteWhere("type == :type", "type" to "run"))
+            assertEquals(listOf("id-000002", "id-000004"), workouts.find().map { it.id })
+            assertEquals(1, workouts.deleteWhere { field("minutes") gt 50 })
+
+            val failure = assertFailsWith<LakePileException.InvalidQuery> { workouts.deleteWhere("true") }
+            assertEquals("The condition is true for every record.", failure.message)
+            assertEquals("To delete every record of a collection, call clear(). It says what it does.", failure.hint)
+            assertEquals("always_true", failure.diagnostics.single().code)
+            assertEquals(1, workouts.find().size)
+            assertEquals(1, workouts.clear())
+        }
+
+    @Test
+    public fun describeGivesTheFieldsOfACollectionWithTheirKinds(): TestResult =
+        withLake { under ->
+            under.storeWorkouts()
+
+            val schema = under.lake.collection("workouts").describe()
+
+            assertEquals("workouts", schema.collection)
+            assertEquals(4, schema.records)
+            assertTrue(schema.complete)
+            assertEquals(listOf("kilometers", "minutes", "type"), schema.fields.map { it.path })
+            assertEquals(listOf(3L, 4L, 4L), schema.fields.map { it.records })
+            assertEquals(listOf(mapOf("float" to 3L), mapOf("int" to 4L), mapOf("text" to 4L)), schema.fields.map { it.kinds })
+            assertEquals(
+                0,
+                under.lake
+                    .collection("nothing")
+                    .describe()
+                    .records,
+            )
+        }
+
     // --- the lake itself ---------------------------------------------------------------------------
 
     @Test
@@ -897,6 +1202,7 @@ public abstract class LakePileContract {
             val info = under.lake.info()
 
             assertEquals(PileLimits(recordBytes = 2048), info.limits)
+            assertEquals(QueryLimits.Default, info.queryLimits)
             assertTrue(info.id.isNotEmpty())
             assertEquals(info, under.lake.info())
         }
@@ -917,6 +1223,12 @@ public abstract class LakePileContract {
             assertFailsWith<LakePileException.Closed> { events.patch(saved.id, run) }
             assertFailsWith<LakePileException.Closed> { events.delete(saved.id) }
             assertFailsWith<LakePileException.Closed> { events.clear() }
+            assertFailsWith<LakePileException.Closed> { events.find() }
+            assertFailsWith<LakePileException.Closed> { events.find("limit 1") }
+            assertFailsWith<LakePileException.Closed> { events.deleteWhere("type == 1") }
+            assertFailsWith<LakePileException.Closed> { events.describe() }
+            assertFailsWith<LakePileException.Closed> { under.lake.query("from events") }
+            assertFailsWith<LakePileException.Closed> { under.lake.explain("from events") }
             assertFailsWith<LakePileException.Closed> { under.lake.collections() }
             assertFailsWith<LakePileException.Closed> { under.lake.dropCollection("events") }
             assertFailsWith<LakePileException.Closed> { under.lake.batch { } }
