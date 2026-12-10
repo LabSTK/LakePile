@@ -108,7 +108,7 @@ internal class QueryRun(
 ) {
     private val query = checkNotNull(checked.query) { "a query that could not be read is not run" }
     private val budget = RunBudget(limits, timeSource, job)
-    private val plan = plan(query, collection, params, now, rewrites)
+    private val plan = plan(query, collection, params, now, rewrites, limits)
 
     /** The rows of the query. Nothing is read before they are asked for, and no more than is asked for. */
     private fun rows(): Sequence<Row> =
@@ -141,7 +141,7 @@ internal class QueryRun(
      * is true without looking at a record is refused: it would empty the collection.
      */
     fun idsToDelete(): List<String> {
-        val condition = ExprCompiler(params, now).compile((query.stages.single() as Stage.Where).condition)
+        val condition = ExprCompiler(params, now, limits.memoryBytes).compile((query.stages.single() as Stage.Where).condition)
         if (condition.constant && isTrue(condition.value(NO_ROW))) {
             throw failureOf(
                 listOf(

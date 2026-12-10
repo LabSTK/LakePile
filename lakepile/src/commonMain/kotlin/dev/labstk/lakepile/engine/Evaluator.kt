@@ -4,9 +4,11 @@ package dev.labstk.lakepile.engine
 
 import dev.labstk.lakepile.Expr
 import dev.labstk.lakepile.InternalLakePileApi
+import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.PathStep
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.PileValueOrder
+import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.QueryParams
 import dev.labstk.lakepile.readTime
 import dev.labstk.lakepile.timeOfMilliseconds
@@ -79,10 +81,15 @@ internal class Comparison(
     val mismatches = LinkedHashMap<Pair<String, String>, Long>()
 }
 
-/** Makes expressions ready to run with the parameters of one run and its one moment [now]. */
+/**
+ * Makes expressions ready to run with the parameters of one run and its one moment [now].
+ * [mostBytesOfAText] bounds a text that an expression makes: the limit of the run on what it
+ * holds.
+ */
 internal class ExprCompiler(
     private val params: QueryParams,
     now: Instant,
+    private val mostBytesOfAText: Long = QueryLimits.Default.memoryBytes,
 ) {
     /** Every `==`, `<`, `<=`, `>` and `>=` that was compiled, in the order it was met. */
     val comparisons = ArrayList<Comparison>()
@@ -195,6 +202,10 @@ internal class ExprCompiler(
                         comparisons.add(comparison)
                         return Compare(expr.name, arguments[0], arguments[1], comparison)
                     }
+                }
+
+                "concat" -> {
+                    Strict({ concat(it, mostBytesOfAText) }, arguments)
                 }
 
                 else -> {
@@ -582,9 +593,26 @@ private fun substr(arguments: Array<PileValue>): PileValue {
     return PileValue.Text(charactersFrom(text.value, start, length))
 }
 
-private fun concat(arguments: Array<PileValue>): PileValue {
-    val joined = StringBuilder()
-    for (argument in arguments) joined.append((argument as? PileValue.Text)?.value ?: return PileValue.Null)
+/**
+ * The texts, joined. It is the one function that makes a text longer than what it was given, and
+ * stage after stage could double one without end: so what it makes is held to the limit on what
+ * a query holds, and fails beyond it before the text is made.
+ */
+private fun concat(
+    arguments: Array<PileValue>,
+    mostBytes: Long,
+): PileValue {
+    var length = 0L
+    for (argument in arguments) length += (argument as? PileValue.Text)?.value?.length ?: return PileValue.Null
+    // A character takes at least one byte, so a text of more characters than the limit has bytes is too long.
+    if (length > mostBytes) {
+        throw LakePileException.LimitExceeded(
+            "A text that concat makes takes more than $mostBytes bytes.",
+            "The limit is the one on what a query holds: queryLimits = QueryLimits(memoryBytes = …), at most ${QueryLimits.MAX_MEMORY_BYTES}.",
+        )
+    }
+    val joined = StringBuilder(length.toInt())
+    for (argument in arguments) joined.append((argument as PileValue.Text).value)
     return PileValue.Text(joined.toString())
 }
 
@@ -656,7 +684,6 @@ private fun strictFunction(
         "upper" -> ofText { it.uppercase() }
         "trim" -> ofText(::trimmed)
         "len" -> function { length(it[0]) }
-        "concat" -> ::concat
         "substr" -> ::substr
         "abs" -> function { absolute(it[0]) }
         "floor" -> function { toWhole(it[0], ::floor) }

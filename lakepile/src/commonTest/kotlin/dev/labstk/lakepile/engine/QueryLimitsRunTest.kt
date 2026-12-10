@@ -113,6 +113,30 @@ class QueryLimitsRunTest {
         }
 
     @Test
+    fun aTextThatAQueryMakesCannotGrowBeyondTheLimitOnMemory(): TestResult =
+        queryTest(queryLimits = QueryLimits(memoryBytes = 2000)) { under ->
+            under.storeMany(2, padding = 300)
+            val lake = under.lake
+            // Each stage doubles the text: sixty-four of them would make more than any machine holds, in one row.
+            val doubling = List(8) { "extend pad = concat(pad, pad)" }.joinToString(" | ")
+
+            val failure = assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events | $doubling | project n") }
+
+            assertEquals("A text that concat makes takes more than 2000 bytes.", failure.message)
+            assertEquals(
+                "The limit is the one on what a query holds: queryLimits = QueryLimits(memoryBytes = …), at most 1073741824.",
+                failure.hint,
+            )
+            assertFailsWith<LakePileException.LimitExceeded> {
+                lake.collection("events").find("where len(concat(pad, pad, pad, pad, pad, pad, pad)) > 0")
+            }
+            assertFailsWith<LakePileException.LimitExceeded> {
+                lake.collection("events").deleteWhere("concat(pad, pad, pad, pad, pad, pad, pad) == \"x\"")
+            }
+            assertEquals(2, lake.query("from events | extend twice = concat(pad, pad) | project n, size = len(twice)").rows.size)
+        }
+
+    @Test
     fun aQueryThatRunsLongerThanTheLimitFails(): TestResult =
         // A clock that moves a second each time the lake looks at it.
         queryTest(queryLimits = QueryLimits(runTime = 5.seconds), timeSource = SteppingTimeSource(step = 1.seconds)) { under ->

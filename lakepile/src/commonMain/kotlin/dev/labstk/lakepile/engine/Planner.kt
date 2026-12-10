@@ -11,6 +11,7 @@ import dev.labstk.lakepile.PathStep
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.PileValueOrder
 import dev.labstk.lakepile.Query
+import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.QueryParams
 import dev.labstk.lakepile.SortDirection
 import dev.labstk.lakepile.Stage
@@ -53,13 +54,14 @@ internal fun plan(
     params: QueryParams,
     now: Instant,
     rewrites: Boolean,
+    limits: QueryLimits,
 ): Plan {
-    val compiler = ExprCompiler(params, now)
+    val compiler = ExprCompiler(params, now, limits.memoryBytes)
     var stages = query.stages.mapIndexed { index, stage -> Placed(index, stage) }
     var scan = ScanSpec(order = ScanOrder.Arrival)
     var hinted = emptyList<String>()
     if (rewrites) {
-        val hints = Hints(params, now)
+        val hints = Hints(params, now, limits)
         for (placed in stages) hints.take((placed.stage as? Stage.Where ?: break).condition)
         scan = scan.copy(ids = hints.ids, createdRange = hints.created, ingestedRange = hints.ingested, fieldRanges = hints.fields)
         hinted = hints.names.toList()
@@ -200,6 +202,7 @@ private fun withLimitsMovedForward(stages: List<Placed>): List<Placed> {
 private class Hints(
     params: QueryParams,
     now: Instant,
+    limits: QueryLimits,
 ) {
     var ids: Set<String>? = null
     var created: TimeRange? = null
@@ -210,7 +213,7 @@ private class Hints(
     val names = LinkedHashSet<String>()
 
     /** Works out what is the same for every row. Apart from the compiler of the run, so that nothing is counted twice. */
-    private val constants = ExprCompiler(params, now)
+    private val constants = ExprCompiler(params, now, limits.memoryBytes)
 
     fun take(condition: Expr) {
         if (condition !is Expr.Call) return
