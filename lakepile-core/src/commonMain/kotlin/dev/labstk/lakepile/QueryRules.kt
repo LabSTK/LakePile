@@ -20,6 +20,28 @@ private class ReadOnlyList<T>(
 /** A copy of [list] that cannot be changed, also not through a cast or from Java. */
 internal fun <T> frozen(list: List<T>): List<T> = ReadOnlyList(list.toList())
 
+/** The names of a map, in the order of the map: a set with no way to change it or the map, whatever it is cast to. */
+private class ReadOnlyNames(
+    private val map: Map<String, *>,
+) : AbstractSet<String>() {
+    override val size: Int get() = map.size
+
+    override fun contains(element: String): Boolean = map.containsKey(element)
+
+    override fun iterator(): Iterator<String> {
+        val each = map.keys.iterator()
+        // An iterator of its own: the one of the map could take a name out of it.
+        return object : Iterator<String> {
+            override fun hasNext(): Boolean = each.hasNext()
+
+            override fun next(): String = each.next()
+        }
+    }
+}
+
+/** The names of [map] as a set that cannot be changed, also not through a cast or from Java. The map is not copied. */
+internal fun frozenNames(map: Map<String, *>): Set<String> = ReadOnlyNames(map)
+
 internal fun checkWritable(
     text: String,
     what: String,

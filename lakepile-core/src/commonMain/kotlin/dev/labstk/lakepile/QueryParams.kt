@@ -11,8 +11,8 @@ package dev.labstk.lakepile
 public class QueryParams internal constructor(
     private val values: Map<String, PileValue>,
 ) {
-    /** The names of the parameters, in the order they were given. */
-    public val names: Set<String> get() = values.keys
+    /** The names of the parameters, in the order they were given. The set cannot be changed. */
+    public val names: Set<String> = frozenNames(values)
 
     /** The value of the parameter [name], or `null` when there is no such parameter. */
     public operator fun get(name: String): PileValue? = values[name]
