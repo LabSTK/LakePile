@@ -1,0 +1,3 @@
+from workouts | where activity == :activty and at >= :since or kind in :types and x == :missing
+| project a + 1, foo(:p), a = :q, a = bar(:activity)
+| summarize baz(:sinse), n = count() by n = qux(:p)
