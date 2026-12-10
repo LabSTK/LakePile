@@ -52,6 +52,11 @@
       "canonical": "from events\n| limit 5"
     },
     {
+      "name": "comment-with-a-carriage-return-at-the-end-of-the-text",
+      "damql": "from events // the source\r\n| limit 5 // done\r",
+      "canonical": "from events\n| limit 5"
+    },
+    {
       "name": "time-zone",
       "damql": "set timeZone = \"Europe/Warsaw\" from events | limit 1",
       "canonical": "set timeZone = \"Europe/Warsaw\"\nfrom events\n| limit 1"

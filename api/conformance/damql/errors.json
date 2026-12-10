@@ -67,6 +67,11 @@
       "diagnostics": [{"code": "syntax_error", "start": 15, "end": 16}]
     },
     {
+      "name": "carriage-return-alone-in-a-comment",
+      "damql": "from events // all rows\r| where tenant == :tenant",
+      "diagnostics": [{"code": "syntax_error", "start": 23, "end": 24}]
+    },
+    {
       "name": "number-with-a-leading-zero",
       "damql": "where a == 007",
       "diagnostics": [{"code": "syntax_error", "start": 11, "end": 14}]

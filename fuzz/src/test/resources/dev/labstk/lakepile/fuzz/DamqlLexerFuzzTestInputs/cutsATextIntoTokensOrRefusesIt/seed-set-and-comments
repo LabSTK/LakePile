@@ -1,2 +1,2 @@
 set timeZone = "Europe/Warsaw" // zone
-from `my events` | where a.b[0]["c d"] =~ :p and not (x in [1, -2.5, ["a", true, null], []])
+from `my events` | where a.b[0]["c d"] =~ :p and not (x in [1, -2.5, ["a", true, null], []]) // done

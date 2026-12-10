@@ -222,6 +222,28 @@ class DamqlLexerTest {
     }
 
     @Test
+    fun aCarriageReturnInACommentCannotHideTheRestOfItsLine() {
+        // Shown to a person, the text below has two lines. Only a line feed ends a comment, so its second line would be comment.
+        val text = "from events // all rows\r| where tenant == :tenant"
+        val hidden = fault(text)
+        assertEquals("syntax_error", hidden.code)
+        assertEquals("A carriage return in a comment", hidden.what)
+        assertEquals("Only a line feed ends a comment. Take the carriage return out, or write a line feed directly after it.", hidden.hint)
+        assertEquals(text.indexOf('\r'), hidden.start)
+        assertEquals(text.indexOf('\r') + 1, hidden.end)
+        assertEquals("A carriage return in a comment", fault("// a\r\r\n").what)
+        assertEquals("A carriage return in a comment", fault("// a\r ").what)
+
+        // In front of the line feed that ends the comment it is the line end of Windows, and at the end of the text it hides nothing.
+        val pipeAndLimit =
+            listOf(TokenKind.Identifier, TokenKind.Identifier, TokenKind.Pipe, TokenKind.Identifier, TokenKind.Whole, TokenKind.End)
+        assertEquals(pipeAndLimit, kinds("from events // all rows\r\n| limit 5"))
+        assertEquals(listOf(TokenKind.Identifier, TokenKind.Identifier, TokenKind.End), kinds("from events // all rows\r"))
+        // Outside a comment it stays space.
+        assertEquals(pipeAndLimit, kinds("from events\r| limit 5"))
+    }
+
+    @Test
     fun aTextOrANameThatIsNotClosedIsRefusedWhereItStarts() {
         val atTheEnd = fault("where note == \"knee")
         assertEquals("The text that starts here is not closed", atTheEnd.what)

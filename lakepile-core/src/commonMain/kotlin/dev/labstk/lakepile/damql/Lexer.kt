@@ -79,6 +79,8 @@ private const val LARGEST_WHOLE_DIGITS = "9223372036854775808"
 
 private const val HALF_SURROGATE = "Half of a surrogate pair"
 private const val HALF_SURROGATE_HINT = "The text is not valid: no character can be half of a surrogate pair."
+private const val CARRIAGE_RETURN_HINT =
+    "Only a line feed ends a comment. Take the carriage return out, or write a line feed directly after it."
 private const val UNITS_HINT = "The units of a duration are s, m, h, d, w, mo and y."
 private const val TIME_HINT = "Write a time as @2026-11-22, @2026-11-22T10:00:00 or @2026-11-22T10:00:00Z."
 private const val DATE_LENGTH = 10
@@ -178,6 +180,10 @@ internal class Lexer(
     /**
      * Moves past a comment, up to the line feed that ends it. A comment may hold any character
      * that cannot make the query look different from what it is.
+     *
+     * A carriage return is one that can: where a text is shown, it starts a new line, and the
+     * comment goes on. It is allowed where nothing follows it that it could hide: directly in
+     * front of the line feed that ends the comment, and as the last character of the text.
      */
     private fun comment(): Boolean {
         var index = position + 2
@@ -185,7 +191,14 @@ internal class Lexer(
             val character = text[index]
             val code = character.code
             when {
-                character == '\t' || character == '\r' -> {}
+                character == '\t' -> {}
+
+                character == '\r' -> {
+                    if (index + 1 < text.length && text[index + 1] != '\n') {
+                        fail("A carriage return in a comment", CARRIAGE_RETURN_HINT, index, index + 1)
+                        return false
+                    }
+                }
 
                 code < 0x20 || code in 0x7F..0x9F || code == 0x2028 || code == 0x2029 -> {
                     fail("A control character in a comment", "Take it out: only a line feed ends a comment.", index, index + 1)
