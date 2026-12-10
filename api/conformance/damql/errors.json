@@ -353,6 +353,21 @@
       "diagnostics": [{"code": "unknown_parameter", "start": 28, "end": 33}]
     },
     {
+      "name": "list-written-in-parentheses",
+      "damql": "from events | where type in (1, 2, 3)",
+      "diagnostics": [{"code": "syntax_error", "start": 30, "end": 31}]
+    },
+    {
+      "name": "sort-with-the-by-of-another-language",
+      "damql": "from events | sort by happenedAt desc",
+      "diagnostics": [{"code": "syntax_error", "start": 19, "end": 21}]
+    },
+    {
+      "name": "count-with-a-star",
+      "damql": "from events | summarize count(*)",
+      "diagnostics": [{"code": "syntax_error", "start": 30, "end": 31}]
+    },
+    {
       "name": "of-two-faults-the-one-that-starts-first",
       "damql": "wher $",
       "diagnostics": [{"code": "unknown_stage", "start": 0, "end": 4}]

@@ -23,6 +23,7 @@ internal object QueryOperators {
     const val AND = "and"
     const val NOT = "not"
     const val MINUS = "-"
+    const val IN = "in"
 
     /** The comparison operators, which do not chain. */
     val comparators: List<String> =
@@ -34,7 +35,7 @@ internal object QueryOperators {
             ">",
             ">=",
             "=~",
-            "in",
+            IN,
             "contains",
             "startsWith",
             "endsWith",

@@ -402,6 +402,39 @@ class DamqlParserTest {
     }
 
     @Test
+    fun aMistakeFromAnotherLanguageGetsItsOwnHintOnlyWhereItIsThatMistake() {
+        val brackets = "A list is written in brackets: type in [1, 2, 3]."
+        assertEquals(brackets, fault("where a in (1, 2)").hint)
+        assertEquals(brackets, fault("where a IN (\"x\", \"y\") and b").hint)
+        // Parentheses that hold one value group it, and a comma in other parentheses is the general fault.
+        assertEquals("where a in b", canonical("where a in (b)"))
+        assertEquals("Expected ')'.", fault("where a == (1, 2)").hint)
+        assertEquals("Expected ')'.", fault("where a in ((1, 2))").hint)
+        assertEquals("Expected ')'.", fault("where a in (1 2)").hint)
+
+        val withoutBy = "sort takes its keys directly, without by: sort happenedAt desc."
+        assertEquals(withoutBy, fault("sort by a").hint)
+        assertEquals(withoutBy, fault("sort BY a.b desc, c").hint)
+        assertEquals(withoutBy, fault("sort by lower(a)").hint)
+        assertEquals("by", marked("from e | sort by a | limit 1", fault("from e | sort by a | limit 1")))
+        // A field that is called by sorts like any other.
+        assertEquals("sort by asc", canonical("sort by"))
+        assertEquals("sort by desc", canonical("sort by desc"))
+        assertEquals("sort by asc nulls last, a asc", canonical("sort by nulls last, a"))
+        assertEquals("sort by asc, a desc\n| limit 1", canonical("sort by, a desc | limit 1"))
+        assertEquals("sort by.x asc, a + by asc", canonical("sort by.x, a + by"))
+        assertEquals("Expected '|' or the end of the query.", fault("sort a by").hint)
+        assertEquals("Expected '|' or the end of the query.", fault("sort a, by b").hint)
+
+        val star = "count() counts the rows. There is no '*' that stands for every column."
+        assertEquals(star, fault("summarize count(*)").hint)
+        assertEquals(star, fault("summarize n = COUNT( * ) by a").hint)
+        assertEquals(star, fault("where count(*) > 1").hint)
+        assertEquals("Expected a value, a field or a function.", fault("summarize sum(a, *)").hint)
+        assertEquals("Expected a value, a field or a function.", fault("project *").hint)
+    }
+
+    @Test
     fun ofTwoFaultsTheOneThatStartsFirstInTheTextIsReported() {
         // The reader looks one token ahead. What it meets there does not come in front of a fault that stands earlier.
         val stage = fault("wher \$")

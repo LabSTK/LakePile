@@ -252,6 +252,11 @@
       "canonical": "sort a asc, b desc, c asc nulls last, d desc nulls first"
     },
     {
+      "name": "sort-by-a-field-that-is-called-by",
+      "damql": "sort by desc, a | sort by",
+      "canonical": "sort by desc, a asc\n| sort by asc"
+    },
+    {
       "name": "limit",
       "damql": "limit 10",
       "canonical": "limit 10"

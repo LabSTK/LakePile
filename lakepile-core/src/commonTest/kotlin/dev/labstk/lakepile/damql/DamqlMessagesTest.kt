@@ -282,6 +282,33 @@ class DamqlMessagesTest {
         )
 
     @Test
+    fun aListWrittenInParentheses() =
+        check(
+            "from events | where type in (1, 2, 3)",
+            "syntax_error",
+            "Unexpected ',' in the where stage, at line 1, column 31.",
+            "A list is written in brackets: type in [1, 2, 3].",
+        )
+
+    @Test
+    fun sortWithTheByOfAnotherLanguage() =
+        check(
+            "from events | sort by happenedAt desc",
+            "syntax_error",
+            "Unexpected 'by' in the sort stage, at line 1, column 20.",
+            "sort takes its keys directly, without by: sort happenedAt desc.",
+        )
+
+    @Test
+    fun countWithAStar() =
+        check(
+            "from events | summarize count(*)",
+            "syntax_error",
+            "Unexpected '*' in the summarize stage, at line 1, column 31.",
+            "count() counts the rows. There is no '*' that stands for every column.",
+        )
+
+    @Test
     fun aWordOperatorWrittenAsAFunction() =
         check(
             "from events | where contains(note, \"knee\")",

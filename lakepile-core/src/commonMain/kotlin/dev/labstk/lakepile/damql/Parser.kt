@@ -149,6 +149,9 @@ private const val NO_REGULAR_EXPRESSIONS_HINT =
     "DamQL has no regular expressions. Use like with * and ?, or contains, startsWith and endsWith."
 private const val ALL_STAGES_HINT = "The stages are where, extend, project, summarize, sort, limit and distinct."
 private const val COLLECTION_IN_BACKTICKS_HINT = "A collection name that is no plain word is written in backticks: from `my-events`."
+private const val LIST_IN_BRACKETS_HINT = "A list is written in brackets: type in [1, 2, 3]."
+private const val SORT_WITHOUT_BY_HINT = "sort takes its keys directly, without by: sort happenedAt desc."
+private const val NO_STAR_HINT = "count() counts the rows. There is no '*' that stands for every column."
 private const val LIMIT_PARAMETER_HINT = "The count and the offset of limit are written as numbers. Neither can be a parameter."
 
 /**
@@ -180,6 +183,9 @@ internal class Parser(
     /** How many parentheses, lists, calls and prefix operators are open inside one another. */
     private var nesting = 0
     private var listEnd = 0
+
+    /** The parenthesis that directly follows `in`: a comma inside it is a list written as other languages write one. */
+    private var parenthesisAfterIn: Token? = null
     private var current: Token = end
 
     init {
@@ -628,7 +634,13 @@ internal class Parser(
             if (current.kind == TokenKind.End || current.kind == TokenKind.Pipe) {
                 return unexpected(if (keys.isEmpty()) "Expected a key to sort by." else "Expected another key to sort by.")
             }
+            val first = current
             val key = expression() ?: return null
+            // `sort by a`, as other languages write it. A field that is called by is a key like any other: the
+            // mistake is the word by alone with another key directly after it.
+            val isBy = keys.isEmpty() && isWord(first, "by") && key.spans.span.end == first.end
+            val isDirection = isWord(current, "asc") || isWord(current, "desc") || isWord(current, "nulls")
+            if (isBy && startsOperand(current) && !isDirection) return unexpected(SORT_WITHOUT_BY_HINT, first)
             var direction = SortDirection.Ascending
             if (isWord(current, "asc")) {
                 advance()
@@ -697,6 +709,7 @@ internal class Parser(
             val level = QueryOperators.level(name, 2)
             if (level < minimum) break
             advance()
+            if (name == QueryOperators.IN && current.kind == TokenKind.LeftParenthesis) parenthesisAfterIn = current
             // A comparison takes sums on both sides; every other operator groups from the left.
             val right = expression(if (level == QueryOperators.LEVEL_COMPARISON) QueryOperators.LEVEL_SUM else level + 1) ?: return null
             val depth = 1 + maxOf(left.depth, right.depth)
@@ -736,6 +749,25 @@ internal class Parser(
         }
 
     private fun isComparator(token: Token): Boolean = infixOperator(token) in QueryOperators.comparators
+
+    /** Whether [token] is one that an operand starts with. */
+    private fun startsOperand(token: Token): Boolean =
+        when (token.kind) {
+            TokenKind.Identifier,
+            TokenKind.QuotedName,
+            TokenKind.Text,
+            TokenKind.Whole,
+            TokenKind.Fractional,
+            TokenKind.Duration,
+            TokenKind.Time,
+            TokenKind.LocalTime,
+            TokenKind.Parameter,
+            TokenKind.LeftParenthesis,
+            TokenKind.LeftBracket,
+            -> true
+
+            else -> false
+        }
 
     /** `true`, `false`, `null` and the operator words, in any letter case: none can be the name of a function. */
     private fun isWordOfTheLanguage(word: String): Boolean =
@@ -863,6 +895,7 @@ internal class Parser(
         if (!enter(open)) return null
         advance()
         val inner = expression() ?: return null
+        if (current.kind == TokenKind.Comma && open === parenthesisAfterIn) return unexpected(LIST_IN_BRACKETS_HINT)
         if (current.kind != TokenKind.RightParenthesis) return afterOperand("Expected ')'.")
         val close = current
         advance()
@@ -902,6 +935,7 @@ internal class Parser(
             advance()
             return Arguments(emptyList(), emptyList(), 0, close.end)
         }
+        if (current.kind == TokenKind.Star) return unexpected(NO_STAR_HINT)
         if (!enter(open)) return null
         val exprs = ArrayList<Expr>()
         val spans = ArrayList<ExprSpans>()
