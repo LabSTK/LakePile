@@ -5,6 +5,13 @@ package dev.labstk.lakepile
 /** The most diagnostics one check gives back, so that a query cannot make the answer large. */
 internal const val MAX_DIAGNOSTICS = 100
 
+/**
+ * Among how many of the parameters that were given a near name is looked for, for one that was
+ * not given: the first of them, in the order they were given. It bounds the work of one
+ * diagnostic whatever number of parameters a caller hands over.
+ */
+internal const val MAX_NAMES_COMPARED = 100
+
 private const val MISPLACED_AGGREGATE_HINT =
     "An aggregate is written directly after summarize: summarize total = count(). Use its column in the stages that follow."
 
@@ -107,7 +114,12 @@ private fun callName(
     return name.toString()
 }
 
-/** Checks a query, or one condition, and collects what is wrong with it. */
+/**
+ * Checks a query, or one condition, and collects what is wrong with it.
+ *
+ * It stops at [MAX_DIAGNOSTICS] findings: nothing of the query is looked at after that, so the
+ * work of a check is bounded by the query and by that number, and not by how much is wrong.
+ */
 internal class QueryChecker(
     private val parameterNames: Set<String>?,
     private val limits: QueryLimits,
@@ -145,7 +157,7 @@ internal class QueryChecker(
         var recordsKept = true
         for ((index, each) in query.stages.withIndex()) {
             // What lies beyond the limit is reported above and not looked at.
-            if (index >= limits.stages) break
+            if (index >= limits.stages || isFull()) break
             stage = index
             stageWord = stageWord(each)
             if (recordsOnly && recordsKept && !(each is Stage.Where || each is Stage.Sort || each is Stage.Limit)) {
@@ -190,13 +202,19 @@ internal class QueryChecker(
             }
 
             is Stage.Summarize -> {
-                for ((index, aggregate) in stage.aggregates.withIndex()) aggregate(aggregate, index)
+                for ((index, aggregate) in stage.aggregates.withIndex()) {
+                    if (isFull()) return
+                    aggregate(aggregate, index)
+                }
                 columns(stage.by, stage.aggregates.size)
                 names(stage.aggregates.map { derivedName(it) } + stage.by.map { it.name ?: derivedName(it.expr) })
             }
 
             is Stage.Sort -> {
-                for ((index, key) in stage.keys.withIndex()) expression(key.expr, index)
+                for ((index, key) in stage.keys.withIndex()) {
+                    if (isFull()) return
+                    expression(key.expr, index)
+                }
             }
 
             is Stage.Limit -> {}
@@ -207,13 +225,17 @@ internal class QueryChecker(
         columns: List<Named>,
         firstSlot: Int,
     ) {
-        for ((index, column) in columns.withIndex()) expression(column.expr, firstSlot + index)
+        for ((index, column) in columns.withIndex()) {
+            if (isFull()) return
+            expression(column.expr, firstSlot + index)
+        }
     }
 
     /** The names of the columns of one stage, by slot: each is there, and no two are the same. */
     private fun names(names: List<String?>) {
         val seen = HashSet<String>()
         for ((index, name) in names.withIndex()) {
+            if (isFull()) return
             if (name == null) {
                 add(
                     "unnamed_column",
@@ -263,11 +285,7 @@ internal class QueryChecker(
                 wrongArgumentCount(signature, aggregate.arguments.size)
             }
         }
-        for ((index, argument) in aggregate.arguments.withIndex()) {
-            path.add(index)
-            walk(argument)
-            path.removeAt(path.lastIndex)
-        }
+        walkArguments(aggregate.arguments)
     }
 
     private fun expression(
@@ -291,14 +309,20 @@ internal class QueryChecker(
 
             is Expr.Call -> {
                 if (QueryOperators.argumentCounts(expr.name) == null) function(expr.name, expr.arguments.size)
-                for ((index, argument) in expr.arguments.withIndex()) {
-                    path.add(index)
-                    walk(argument)
-                    path.removeAt(path.lastIndex)
-                }
+                walkArguments(expr.arguments)
             }
 
             else -> {}
+        }
+    }
+
+    /** Walks [arguments] in order, and none of them once the findings are full. */
+    private fun walkArguments(arguments: List<Expr>) {
+        for ((index, argument) in arguments.withIndex()) {
+            if (isFull()) return
+            path.add(index)
+            walk(argument)
+            path.removeAt(path.lastIndex)
         }
     }
 
@@ -344,7 +368,8 @@ internal class QueryChecker(
         name: String,
         given: Set<String>,
     ) {
-        val nearest = nearest(name, given)
+        // Among the first names only: the work of one diagnostic does not grow with the number of parameters.
+        val nearest = nearest(name, given.take(MAX_NAMES_COMPARED))
         add(
             "unknown_parameter",
             "No value was given for the parameter ':${printable(name)}', which is used",
@@ -365,6 +390,9 @@ internal class QueryChecker(
 
     private fun node(): QueryAnchor = QueryAnchor.Node(stage, slot, path.toList())
 
+    /** Whether the findings are as many as come back. Nothing more is looked at then. */
+    private fun isFull(): Boolean = findings.size >= MAX_DIAGNOSTICS
+
     private fun add(
         code: String,
         what: String,
@@ -372,7 +400,7 @@ internal class QueryChecker(
         anchor: QueryAnchor,
         inStage: Boolean = true,
     ) {
-        if (findings.size >= MAX_DIAGNOSTICS) return
+        if (isFull()) return
         findings.add(Finding(code, what, hint, anchor, if (inStage) stageWord else null, stage + 1))
     }
 }

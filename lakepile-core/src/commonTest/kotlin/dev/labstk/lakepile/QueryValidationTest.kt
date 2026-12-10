@@ -290,6 +290,81 @@ class QueryValidationTest {
         assertEquals(100, query(manyFaults).validate().size)
     }
 
+    /** Names that count the work done with them: how often one is asked for, and how many are walked. */
+    private class CountedNames(
+        private val names: List<String>,
+    ) : AbstractSet<String>() {
+        private val asSet = names.toHashSet()
+        var asked = 0
+        var walked = 0
+
+        override val size: Int get() = names.size
+
+        override fun contains(element: String): Boolean {
+            asked++
+            return element in asSet
+        }
+
+        override fun iterator(): Iterator<String> {
+            val each = names.iterator()
+            return object : Iterator<String> {
+                override fun hasNext(): Boolean = each.hasNext()
+
+                override fun next(): String {
+                    walked++
+                    return each.next()
+                }
+            }
+        }
+    }
+
+    @Test
+    fun theWorkOfTheChecksDoesNotGrowWithTheParametersThatWereGiven() {
+        // A thousand uses of parameters that were not given, and a thousand names that were. No clock: the work is counted.
+        val given = CountedNames(List(1_000) { "given$it" })
+        val uses = List(1_000) { Expr.Param("missing$it") }
+        val checker = QueryChecker(given, QueryLimits.Default)
+
+        checker.query(query(Stage.Where(call("coalesce", *uses.toTypedArray()))), recordsOnly = false)
+
+        assertEquals(100, checker.findings.size)
+        assertTrue(checker.findings.all { it.code == "unknown_parameter" })
+        // The walk ends with the hundredth diagnostic, and a near name is looked for among the first hundred names.
+        assertTrue(given.asked <= 100, "the names were asked for one ${given.asked} times")
+        assertTrue(given.walked <= 100 * 100, "${given.walked} names were compared")
+    }
+
+    @Test
+    fun theWalkOfAQueryEndsWithTheHundredthDiagnostic() {
+        val given = CountedNames(listOf("p"))
+        val unknown = List(1_000) { call("unknown$it", Expr.Param("p")) }
+
+        val inOneExpression = QueryChecker(given, QueryLimits.Default)
+        inOneExpression.query(query(Stage.Where(call("coalesce", *unknown.toTypedArray()))), recordsOnly = false)
+        assertEquals(100, inOneExpression.findings.size)
+        // What stands behind the hundredth function that does not exist is not looked at: its parameter is not asked for.
+        assertTrue(given.asked <= 100, "the names were asked for one ${given.asked} times")
+
+        given.asked = 0
+        val inManyColumns = QueryChecker(given, QueryLimits.Default)
+        val columns = Stage.Project(List(500) { column(unknown[it], "c$it") })
+        inManyColumns.query(query(columns, columns, Stage.Sort(unknown.map { SortKey(it) })), recordsOnly = false)
+        assertEquals(100, inManyColumns.findings.size)
+        assertTrue(given.asked <= 100, "the names were asked for one ${given.asked} times")
+    }
+
+    @Test
+    fun aNearNameForAParameterIsLookedForAmongTheFirstHundredThatWereGiven() {
+        val byActivity = query(Stage.Where(call("==", field("activity"), Expr.Param("activity"))))
+        val others = List(99) { "other$it" to it }
+
+        val amongTheFirstHundred = queryParamsOf(*others.toTypedArray(), "activty" to "run")
+        assertEquals("Did you mean ':activty'?", onlyFault(byActivity, amongTheFirstHundred).hint)
+
+        val behindThem = queryParamsOf(*others.toTypedArray(), "another" to 1, "activty" to "run")
+        assertEquals("Give every parameter of the query a value when it runs.", onlyFault(byActivity, behindThem).hint)
+    }
+
     @Test
     fun aMessageShowsANameCutAndWithoutItsLineBreaks() {
         val fault = onlyFault(query(Stage.Where(call("==", field("a"), Expr.Param("a".repeat(60))))), QueryParams.Empty)
