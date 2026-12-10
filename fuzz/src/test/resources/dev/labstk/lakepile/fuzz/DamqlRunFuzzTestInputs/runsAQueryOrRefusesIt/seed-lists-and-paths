@@ -1,0 +1,1 @@
+from e | where a == :p or has(a, 1) or a in :types or a.x == 1 or a[0] == 1 | distinct a, b | limit 4

@@ -1,0 +1,1 @@
+from e | sort _ingestedAt desc | limit 2 | project _id

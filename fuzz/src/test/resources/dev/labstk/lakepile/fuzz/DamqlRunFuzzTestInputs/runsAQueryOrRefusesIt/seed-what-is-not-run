@@ -1,0 +1,1 @@
+from e | summarize count() by week = bucket(_createdAt, 1w) | where year(a) > 1mo and a > @2026-01-01

@@ -1,0 +1,1 @@
+from e | where a / 0 == null and -a % 2 < 9223372036854775807 * 2 and round(a, 2) >= floor(a) | sort abs(a)

@@ -1,0 +1,1 @@
+from e | extend c = a + 1, d = c * 2 | project name, d, k = typeOf(a) | distinct k | sort k

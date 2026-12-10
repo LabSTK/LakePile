@@ -16,6 +16,7 @@ configurations.testImplementation {
 
 dependencies {
     fuzzed(project(":lakepile-core"))
+    fuzzed(project(":lakepile"))
 
     testImplementation(libs.jazzer.junit)
     // The bug planted for the test of the harness itself (fuzzFindsPlantedBug).

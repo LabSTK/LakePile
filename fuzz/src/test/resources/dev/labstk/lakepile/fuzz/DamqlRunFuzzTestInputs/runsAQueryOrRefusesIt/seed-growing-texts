@@ -1,0 +1,1 @@
+from e | extend name = concat(name, name) | extend name = concat(name, name) | extend name = concat(name, name) | where substr(name, 3, 2) != "" | limit 1

@@ -1,0 +1,1 @@
+where a like "?*" or lower(b) contains "B" or a =~ b | sort b nulls last

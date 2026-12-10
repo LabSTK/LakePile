@@ -1,0 +1,1 @@
+from e | where now() - a > 1d and time(toInt(a)) == a or toFloat(name) == null | project t = a + 90s, n = if(exists(a), 1, 0)
