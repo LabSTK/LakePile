@@ -180,6 +180,7 @@ internal class QueryChecker(
         expression(expr, 0)
     }
 
+    /** Checks one stage, slot by slot: of each column its name, then its expression. */
     private fun stage(stage: Stage) {
         when (stage) {
             is Stage.Where -> {
@@ -187,27 +188,25 @@ internal class QueryChecker(
             }
 
             is Stage.Extend -> {
-                columns(stage.columns, 0)
-                names(stage.columns.map { it.name })
+                columns(stage.columns, 0, HashSet(), namedAfterItsExpression = false)
             }
 
             is Stage.Project -> {
-                columns(stage.columns, 0)
-                names(stage.columns.map { it.name ?: derivedName(it.expr) })
+                columns(stage.columns, 0, HashSet())
             }
 
             is Stage.Distinct -> {
-                columns(stage.columns, 0)
-                names(stage.columns.map { it.name ?: derivedName(it.expr) })
+                columns(stage.columns, 0, HashSet())
             }
 
             is Stage.Summarize -> {
+                val seen = HashSet<String>()
                 for ((index, aggregate) in stage.aggregates.withIndex()) {
                     if (isFull()) return
+                    name(derivedName(aggregate), index, seen)
                     aggregate(aggregate, index)
                 }
-                columns(stage.by, stage.aggregates.size)
-                names(stage.aggregates.map { derivedName(it) } + stage.by.map { it.name ?: derivedName(it.expr) })
+                columns(stage.by, stage.aggregates.size, seen)
             }
 
             is Stage.Sort -> {
@@ -221,36 +220,43 @@ internal class QueryChecker(
         }
     }
 
+    /**
+     * The columns of a stage, in the slots from [firstSlot] on. [seen] holds the names of the
+     * columns of the stage that stand in front of them.
+     */
     private fun columns(
         columns: List<Named>,
         firstSlot: Int,
+        seen: MutableSet<String>,
+        namedAfterItsExpression: Boolean = true,
     ) {
         for ((index, column) in columns.withIndex()) {
             if (isFull()) return
+            name(column.name ?: if (namedAfterItsExpression) derivedName(column.expr) else null, firstSlot + index, seen)
             expression(column.expr, firstSlot + index)
         }
     }
 
-    /** The names of the columns of one stage, by slot: each is there, and no two are the same. */
-    private fun names(names: List<String?>) {
-        val seen = HashSet<String>()
-        for ((index, name) in names.withIndex()) {
-            if (isFull()) return
-            if (name == null) {
-                add(
-                    "unnamed_column",
-                    "Unnamed column",
-                    "Its name cannot be made from its expression. Write a name in front of it: total = a + b.",
-                    QueryAnchor.Column(stage, index),
-                )
-            } else if (!seen.add(name)) {
-                add(
-                    "duplicate_column",
-                    "Two columns are named '${printable(name)}'",
-                    "Give one of them another name: total = sum(a).",
-                    QueryAnchor.Column(stage, index),
-                )
-            }
+    /** The name of the column in [slot]: it has one, and no column in front of it has the same. */
+    private fun name(
+        name: String?,
+        slot: Int,
+        seen: MutableSet<String>,
+    ) {
+        if (name == null) {
+            add(
+                "unnamed_column",
+                "Unnamed column",
+                "Its name cannot be made from its expression. Write a name in front of it: total = a + b.",
+                QueryAnchor.Column(stage, slot),
+            )
+        } else if (!seen.add(name)) {
+            add(
+                "duplicate_column",
+                "Two columns are named '${printable(name)}'",
+                "Give one of them another name: total = sum(a).",
+                QueryAnchor.Column(stage, slot),
+            )
         }
     }
 
@@ -258,6 +264,7 @@ internal class QueryChecker(
         aggregate: Aggregate,
         slot: Int,
     ) {
+        if (isFull()) return
         this.slot = slot
         path.clear()
         val depth = 1 + (aggregate.arguments.maxOfOrNull { depthOf(it) } ?: 0)
@@ -292,6 +299,7 @@ internal class QueryChecker(
         expr: Expr,
         slot: Int,
     ) {
+        if (isFull()) return
         this.slot = slot
         path.clear()
         if (depthOf(expr) > limits.nestingDepth) {

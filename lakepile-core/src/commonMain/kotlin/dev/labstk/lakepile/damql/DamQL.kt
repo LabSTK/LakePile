@@ -21,7 +21,10 @@ import dev.labstk.lakepile.utf8Length
 public data class ParseResult(
     /** The query, when the text could be read as one, or `null`. */
     val query: Query?,
-    /** What is wrong with the text or with the query, in the order of the text. Empty when nothing is. */
+    /**
+     * What is wrong with the text or with the query, by where each fault starts in the text. Empty
+     * when nothing is.
+     */
     val diagnostics: List<Diagnostic>,
 )
 
@@ -29,7 +32,10 @@ public data class ParseResult(
 public data class FilterParseResult(
     /** The condition, when the text could be read as one, or `null`. */
     val expression: Expr?,
-    /** What is wrong with the text or with the condition, in the order of the text. Empty when nothing is. */
+    /**
+     * What is wrong with the text or with the condition, by where each fault starts in the text.
+     * Empty when nothing is.
+     */
     val diagnostics: List<Diagnostic>,
 )
 
@@ -94,7 +100,7 @@ internal fun parseQuery(
     val parsed = parser.query() ?: return ParseResult(null, listOf(syntaxDiagnostic(parser, text)))
     val checker = QueryChecker(params?.names, limits)
     checker.query(parsed.query, recordsOnly)
-    return ParseResult(parsed.query, checker.findings.map { diagnostic(it, parsed.spans.of(it.anchor), text) })
+    return ParseResult(parsed.query, inTheOrderOfTheText(checker.findings.map { diagnostic(it, parsed.spans.of(it.anchor), text) }))
 }
 
 /** Reads one condition, without the net of [DamQL.parseFilter]. */
@@ -110,12 +116,20 @@ internal fun parseCondition(
     checker.condition(parsed.expr)
     return FilterParseResult(
         parsed.expr,
-        checker.findings.map { finding ->
-            val path = (finding.anchor as? QueryAnchor.Node)?.path
-            diagnostic(finding, path?.let { parsed.spans.at(it) }, text)
-        },
+        inTheOrderOfTheText(
+            checker.findings.map { finding ->
+                val path = (finding.anchor as? QueryAnchor.Node)?.path
+                diagnostic(finding, path?.let { parsed.spans.at(it) }, text)
+            },
+        ),
     )
 }
+
+/**
+ * [diagnostics] by where each starts in the text. Two that start at the same place stay in the
+ * order they were found, and one without a place comes last.
+ */
+private fun inTheOrderOfTheText(diagnostics: List<Diagnostic>): List<Diagnostic> = diagnostics.sortedBy { it.start ?: Int.MAX_VALUE }
 
 /** The diagnostic for a text longer than the limit, or `null` when it is not. Nothing of such a text is read. */
 private fun tooLong(

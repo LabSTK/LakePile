@@ -378,6 +378,11 @@
       "diagnostics": [{"code": "unknown_function", "start": 15, "end": 18}, {"code": "unknown_function", "start": 26, "end": 29}, {"code": "duplicate_column", "start": 46, "end": 47}]
     },
     {
+      "name": "several-faults-in-one-stage-in-the-order-of-the-text",
+      "damql": "from e | project a + 1, foo(b) | summarize bar(a), n = count() by n = baz(b)",
+      "diagnostics": [{"code": "unnamed_column", "start": 17, "end": 22}, {"code": "unknown_function", "start": 24, "end": 27}, {"code": "unknown_function", "start": 43, "end": 46}, {"code": "duplicate_column", "start": 66, "end": 67}, {"code": "unknown_function", "start": 70, "end": 73}]
+    },
+    {
       "name": "nested-deeper-than-64-levels",
       "damql": "where not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not not a",
       "diagnostics": [{"code": "query_too_deep", "start": 6, "end": 263}]

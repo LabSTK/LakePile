@@ -523,6 +523,25 @@ class DamqlParserTest {
         assertNotNull(result.query)
         assertEquals(listOf("unknown_function", "unknown_function", "duplicate_column"), result.diagnostics.map { it.code })
         assertEquals(listOf(15, 26, 46), result.diagnostics.map { it.start })
+
+        // Inside one stage too: the name of a column stands in front of what its expression holds.
+        fun order(text: String): List<Pair<String, Int?>> = read(text).diagnostics.map { it.code to it.start }
+
+        assertEquals(listOf("unnamed_column" to 17, "unknown_function" to 24), order("from e | project a + 1, foo(b)"))
+        assertEquals(
+            listOf("unknown_function" to 20, "duplicate_column" to 28, "unknown_function" to 32),
+            order("from e | extend a = foo(1), a = bar(2)"),
+        )
+        assertEquals(
+            listOf("unknown_function" to 19, "duplicate_column" to 42, "unknown_function" to 46),
+            order("from e | summarize foo(a), n = count() by n = bar(b)"),
+        )
+        // Two that start at the same place: the column, then what is in it.
+        assertEquals(listOf("unnamed_column" to 17, "unknown_function" to 17), order("from e | project foo(a) + 1"))
+        assertEquals(
+            listOf("unknown_function" to 0, "unknown_function" to 11),
+            parseCondition("foo(a) and bar(b)", null, QueryLimits.Default).diagnostics.map { it.code to it.start },
+        )
     }
 
     @Test

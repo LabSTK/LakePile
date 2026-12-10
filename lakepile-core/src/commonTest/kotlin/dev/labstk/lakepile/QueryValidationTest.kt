@@ -284,6 +284,32 @@ class QueryValidationTest {
     }
 
     @Test
+    fun theDiagnosticsOfAQueryComeBackByStageAndInsideAStageByColumn() {
+        val faults =
+            query(
+                Stage.Project(listOf(column(call("+", field("a"), literal(1))), column(call("foo", field("b"))))),
+                Stage.Summarize(
+                    listOf(Aggregate(null, "bar", listOf(field("a"))), Aggregate("n", "count", emptyList())),
+                    listOf(column(call("baz", field("b")), "n")),
+                ),
+                Stage.Sort(listOf(SortKey(call("first", field("a"))), SortKey(call("qux", field("b"))))),
+            ).validate()
+
+        assertEquals(
+            listOf(
+                "Unnamed column in the project stage (stage 1).",
+                "Unknown function 'foo' in the project stage (stage 1).",
+                "Unknown function 'bar' in the summarize stage (stage 2).",
+                "Two columns are named 'n' in the summarize stage (stage 2).",
+                "Unknown function 'baz' in the summarize stage (stage 2).",
+                "Misplaced aggregate function 'first' in the sort stage (stage 3).",
+                "Unknown function 'qux' in the sort stage (stage 3).",
+            ),
+            faults.map { it.message },
+        )
+    }
+
+    @Test
     fun noMoreThanAHundredDiagnosticsComeBack() {
         val manyFaults = Stage.Project(List(250) { column(call("unknown$it", field("a")), "c$it") })
 
