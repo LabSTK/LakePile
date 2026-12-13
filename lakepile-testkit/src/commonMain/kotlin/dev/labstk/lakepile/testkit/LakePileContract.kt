@@ -965,6 +965,47 @@ public abstract class LakePileContract {
         }
 
     @Test
+    public fun aFieldOfTheContentWithANameOfARecordIsNoColumnOfItsRowAndIsReachedThroughData(): TestResult =
+        withLake { under ->
+            val lake = under.lake
+            lake.collection("odd").add(
+                pileObject {
+                    "_id" to "inner"
+                    "_data" to "inner-data"
+                    "x" to 1
+                },
+            )
+
+            val result = lake.query("from odd")
+
+            assertEquals(listOf("_id", "_createdAt", "_ingestedAt", "_updatedAt", "x"), result.columns)
+            assertEquals(
+                result.columns,
+                result.rows
+                    .single()
+                    .fields.keys
+                    .toList(),
+            )
+            assertEquals(PileValue.Text("id-000001"), result.rows.single()["_id"])
+            assertEquals(
+                pileObject {
+                    "id" to "inner"
+                    "data" to "inner-data"
+                },
+                lake.query("from odd | project id = _data._id, data = _data._data").rows.single(),
+            )
+            // find gives the record as it is.
+            assertEquals(
+                PileValue.Text("inner-data"),
+                lake
+                    .collection("odd")
+                    .find()
+                    .single()
+                    .data["_data"],
+            )
+        }
+
+    @Test
     public fun aQueryGivesTheSameRowsAsTextAndBuiltInKotlin(): TestResult =
         withLake { under ->
             under.storeWorkouts()

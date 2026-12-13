@@ -272,11 +272,9 @@ internal class QueryRun(
             .toList()
 }
 
-private val NAMES_OF_A_RECORD = listOf(ID, CREATED_AT, INGESTED_AT, UPDATED_AT)
-
 /** The four names of a record, then every other name a row has, in the order in which the rows first have them. */
 private fun columnsOfRecords(rows: List<PileValue.Object>): List<String> {
-    val names = LinkedHashSet(NAMES_OF_A_RECORD)
+    val names = LinkedHashSet(NAMES_WRITTEN_OUT)
     for (row in rows) names.addAll(row.fields.keys)
     return names.toList()
 }

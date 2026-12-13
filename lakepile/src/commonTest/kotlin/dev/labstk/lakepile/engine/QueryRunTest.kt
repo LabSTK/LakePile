@@ -230,17 +230,36 @@ class QueryRunTest {
             assertEquals("QueryResult(9 columns, 5 rows)", result.toString())
             assertEquals("QueryResult(1 column, 1 row)", lake.query("from events | limit 1 | project n").toString())
 
-            // A field of the content that has one of the four names is reached through _data.
+            // A field of the content that has one of the five names of a record is reached through _data, and is not
+            // written out: no column of such a row means one thing in the result and another in the query.
             lake.collection("odd").add(
                 pileObject {
                     "_id" to "inner"
+                    "_data" to "inner-data"
+                    "_updatedAt" to 5
                     "x" to 1
                 },
             )
-            val odd = lake.query("from odd | extend inner = _data._id").rows.single()
+            val plain = lake.query("from odd")
+            assertEquals(listOf("_id", "_createdAt", "_ingestedAt", "_updatedAt", "x"), plain.columns)
+            assertEquals(
+                listOf("_id", "_createdAt", "_ingestedAt", "_updatedAt", "x"),
+                plain.rows
+                    .single()
+                    .fields.keys
+                    .toList(),
+            )
+            assertEquals(PileValue.Text("id-000006"), plain.rows.single()["_id"])
+            assertEquals(1, lake.query("from odd | where _data._data == \"inner-data\" and _data.x == 1").rows.size)
+            assertEquals(0, lake.query("from odd | where _data == \"inner-data\"").rows.size)
+
+            val odd = lake.query("from odd | extend inner = _data._id, innerData = _data._data").rows.single()
             assertEquals(PileValue.Text("id-000006"), odd["_id"])
             assertEquals(PileValue.Text("inner"), odd["inner"])
-            assertEquals(listOf("_id", "_createdAt", "_ingestedAt", "_updatedAt", "x", "inner"), odd.fields.keys.toList())
+            assertEquals(PileValue.Text("inner-data"), odd["innerData"])
+            assertEquals(listOf("_id", "_createdAt", "_ingestedAt", "_updatedAt", "x", "inner", "innerData"), odd.fields.keys.toList())
+            // A column that a query itself gives one of these names is a column like any other.
+            assertEquals(PileValue.Int(7), lake.query("from odd | extend _data = 7").rows.single()["_data"])
         }
 
     @Test

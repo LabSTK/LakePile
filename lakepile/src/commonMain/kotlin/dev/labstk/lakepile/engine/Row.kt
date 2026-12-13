@@ -12,7 +12,13 @@ internal const val UPDATED_AT = "_updatedAt"
 internal const val DATA = "_data"
 
 /** The names of a record that are written out when a record is returned as a row, in their order. */
-private val NAMES_OF_A_RECORD = listOf(ID, CREATED_AT, INGESTED_AT, UPDATED_AT)
+internal val NAMES_WRITTEN_OUT = listOf(ID, CREATED_AT, INGESTED_AT, UPDATED_AT)
+
+/**
+ * The five names that belong to a record in a query (docs/adr/0010). A field of the content
+ * that has one of them is reached through `_data`, and is not a column of the record's row.
+ */
+private val NAMES_OF_A_RECORD = setOf(ID, CREATED_AT, INGESTED_AT, UPDATED_AT, DATA)
 
 /**
  * What a row that is still a record counts for besides its content and its id, in bytes: the
@@ -98,11 +104,12 @@ internal class RecordRow(
     /**
      * The four names of the record first, then the fields of its content in their order, then
      * what was added. A column that was replaced stands where the one it replaced stood. `_data`
-     * is not written out: it would repeat the content.
+     * is not written out: it would repeat the content. Nor is a field of the content that has
+     * one of the five names of a record: in a query that name means the record's own.
      */
     override fun toObject(): PileValue.Object {
         val columns = LinkedHashMap<String, PileValue>()
-        for (name in NAMES_OF_A_RECORD) column(name)?.let { columns[name] = it }
+        for (name in NAMES_WRITTEN_OUT) column(name)?.let { columns[name] = it }
         for ((name, value) in stored.payload().fields) {
             if (name in NAMES_OF_A_RECORD) continue
             if (changes != null && changes.containsKey(name)) changes[name]?.let { columns[name] = it } else columns[name] = value
