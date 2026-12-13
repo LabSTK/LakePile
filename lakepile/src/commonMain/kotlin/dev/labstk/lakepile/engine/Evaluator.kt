@@ -16,6 +16,7 @@ import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.truncate
 import kotlin.time.Instant
+import kotlin.time.TimeSource
 
 // What an expression of DamQL gives: docs/spec/damql.md §6.1, §6.2 and §8. This file and
 // Texts.kt are the only place where a query has a meaning; the reader and the builders only
@@ -83,13 +84,13 @@ internal class Comparison(
 
 /**
  * Makes expressions ready to run with the parameters of one run and its one moment [now].
- * [mostBytesOfAText] bounds a text that an expression makes: the limit of the run on what it
- * holds.
+ * What they do when they are worked out is counted as work of [budget], whose limit on what a
+ * run holds also bounds a text that an expression makes. Without one, the default limits hold.
  */
 internal class ExprCompiler(
     private val params: QueryParams,
     now: Instant,
-    private val mostBytesOfAText: Long = QueryLimits.Default.memoryBytes,
+    private val budget: RunBudget = RunBudget(QueryLimits.Default, TimeSource.Monotonic, null),
 ) {
     /** Every `==`, `<`, `<=`, `>` and `>=` that was compiled, in the order it was met. */
     val comparisons = ArrayList<Comparison>()
@@ -196,20 +197,22 @@ internal class ExprCompiler(
                     val unfoldable =
                         everyArgumentIsConstant && mismatch(expr.name, arguments[0].value(NO_ROW), arguments[1].value(NO_ROW)) != null
                     if (everyArgumentIsConstant && !unfoldable) {
-                        Constant(bool(holds(expr.name, arguments[0].value(NO_ROW), arguments[1].value(NO_ROW))))
+                        val left = arguments[0].value(NO_ROW)
+                        val right = arguments[1].value(NO_ROW)
+                        Constant(bool(holds(expr.name, left, right))).also { budget.compared(left, right) }
                     } else {
                         val comparison = Comparison(expr, stage, slot, path.toList())
                         comparisons.add(comparison)
-                        return Compare(expr.name, arguments[0], arguments[1], comparison)
+                        return Compare(expr.name, arguments[0], arguments[1], comparison, budget)
                     }
                 }
 
                 "concat" -> {
-                    Strict({ concat(it, mostBytesOfAText) }, arguments)
+                    Strict({ concat(it, budget.limits.memoryBytes) }, arguments, budget, readsTexts = true)
                 }
 
                 else -> {
-                    Strict(strictFunction(expr.name, arguments.size), arguments)
+                    Strict(strictFunction(expr.name, arguments.size, budget), arguments, budget, expr.name in READ_THEIR_TEXTS)
                 }
             }
         return if (everyArgumentIsConstant && !node.constant) Constant(node.value(NO_ROW)) else node
@@ -292,6 +295,7 @@ private class Compare(
     private val left: Compiled,
     private val right: Compiled,
     private val counted: Comparison,
+    private val budget: RunBudget,
 ) : Compiled() {
     override fun value(row: Row): PileValue {
         val leftValue = left.value(row)
@@ -302,17 +306,56 @@ private class Compare(
             return FALSE
         }
         val holds = holds(operator, leftValue, rightValue)
+        budget.compared(leftValue, rightValue)
         if (holds) counted.trueRows++
         return bool(holds)
     }
 }
 
-/** A function that works on values alone: a missing argument counts as null, and the result is a value. */
+/**
+ * The operators and functions that read a text they are given from end to end, or make a copy
+ * of it. The lengths of their texts are counted as work of the run before they start.
+ */
+private val READ_THEIR_TEXTS =
+    setOf(
+        "lower",
+        "upper",
+        "trim",
+        "len",
+        "substr",
+        "=~",
+        "contains",
+        "containsCaseSensitive",
+        "startsWith",
+        "startsWithCaseSensitive",
+        "endsWith",
+        "endsWithCaseSensitive",
+        "like",
+        "likeCaseSensitive",
+        "toInt",
+        "toFloat",
+        "time",
+    )
+
+/**
+ * A function that works on values alone: a missing argument counts as null, and the result is a
+ * value. With [readsTexts] the lengths of the texts among its arguments count as work.
+ */
 private class Strict(
     private val function: (Array<PileValue>) -> PileValue,
     private val arguments: List<Compiled>,
+    private val budget: RunBudget,
+    private val readsTexts: Boolean,
 ) : Compiled() {
-    override fun value(row: Row): PileValue = function(Array(arguments.size) { arguments[it].value(row) ?: PileValue.Null })
+    override fun value(row: Row): PileValue {
+        val values = Array(arguments.size) { arguments[it].value(row) ?: PileValue.Null }
+        if (readsTexts) {
+            var characters = 0L
+            for (value in values) if (value is PileValue.Text) characters += value.value.length
+            budget.worked(characters)
+        }
+        return function(values)
+    }
 }
 
 private fun isNumber(value: PileValue?): Boolean = value is PileValue.Int || value is PileValue.Float
@@ -635,24 +678,42 @@ private fun onTexts(
         }
     }
 
-private fun like(withoutCase: Boolean): (Array<PileValue>) -> PileValue =
+private fun like(
+    withoutCase: Boolean,
+    budget: RunBudget,
+): (Array<PileValue>) -> PileValue =
     { arguments ->
         val text = arguments[0]
         val pattern = arguments[1]
         if (text is PileValue.Text && pattern is PileValue.Text) {
             checkPattern(pattern.value)
             bool(
-                if (withoutCase) fitsPattern(text.value.lowercase(), pattern.value.lowercase()) else fitsPattern(text.value, pattern.value),
+                if (withoutCase) {
+                    fitsPattern(text.value.lowercase(), pattern.value.lowercase(), budget)
+                } else {
+                    fitsPattern(text.value, pattern.value, budget)
+                },
             )
         } else {
             FALSE
         }
     }
 
+/** Whether [list] is a list that holds an item equal to [value]. Each item it looks at is counted, and what comparing it cost. */
 private fun holdsAnEqual(
     list: PileValue,
     value: PileValue,
-): PileValue = bool(list is PileValue.List && list.items.any { sameValue(it, value) })
+    budget: RunBudget,
+): PileValue {
+    if (list !is PileValue.List) return FALSE
+    for (item in list.items) {
+        budget.worked(1)
+        val same = sameValue(item, value)
+        budget.compared(item, value)
+        if (same) return TRUE
+    }
+    return FALSE
+}
 
 /** Names a function of values, so that a block after `->` is read as the function it is. */
 private fun function(body: (Array<PileValue>) -> PileValue): (Array<PileValue>) -> PileValue = body
@@ -661,6 +722,7 @@ private fun function(body: (Array<PileValue>) -> PileValue): (Array<PileValue>) 
 private fun strictFunction(
     name: String,
     count: Int,
+    budget: RunBudget,
 ): (Array<PileValue>) -> PileValue =
     when (name) {
         "+" -> function { sum(it[0], it[1]) }
@@ -668,18 +730,18 @@ private fun strictFunction(
         "*" -> function { product(it[0], it[1]) }
         "/" -> function { quotient(it[0], it[1]) }
         "%" -> function { remainder(it[0], it[1]) }
-        "!=" -> function { bool(!sameValue(it[0], it[1])) }
+        "!=" -> function { bool(!sameValue(it[0], it[1])).also { _ -> budget.compared(it[0], it[1]) } }
         "=~" -> onTexts(withoutCase = true) { left, right -> left == right }
-        "in" -> function { holdsAnEqual(it[1], it[0]) }
-        "has" -> function { holdsAnEqual(it[0], it[1]) }
+        "in" -> function { holdsAnEqual(it[1], it[0], budget) }
+        "has" -> function { holdsAnEqual(it[0], it[1], budget) }
         "contains" -> onTexts(withoutCase = true, ::containsText)
         "containsCaseSensitive" -> onTexts(withoutCase = false, ::containsText)
         "startsWith" -> onTexts(withoutCase = true) { text, start -> text.startsWith(start) }
         "startsWithCaseSensitive" -> onTexts(withoutCase = false) { text, start -> text.startsWith(start) }
         "endsWith" -> onTexts(withoutCase = true) { text, end -> text.endsWith(end) }
         "endsWithCaseSensitive" -> onTexts(withoutCase = false) { text, end -> text.endsWith(end) }
-        "like" -> like(withoutCase = true)
-        "likeCaseSensitive" -> like(withoutCase = false)
+        "like" -> like(withoutCase = true, budget)
+        "likeCaseSensitive" -> like(withoutCase = false, budget)
         "lower" -> ofText { it.lowercase() }
         "upper" -> ofText { it.uppercase() }
         "trim" -> ofText(::trimmed)

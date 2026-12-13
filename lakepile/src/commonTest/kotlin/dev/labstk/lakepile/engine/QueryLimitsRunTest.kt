@@ -1,6 +1,7 @@
 package dev.labstk.lakepile.engine
 
 import dev.labstk.lakepile.LakePileException
+import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.RecordDraft
 import dev.labstk.lakepile.pileObject
@@ -9,6 +10,7 @@ import dev.labstk.lakepile.testkit.SteppingTimeSource
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
+import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
@@ -153,13 +155,111 @@ class QueryLimitsRunTest {
             assertEquals(10, lake.query("from events | limit 10").rows.size)
         }
 
+    /** A lake whose clock moves a second each time the lake looks at it, and whose queries may run five. */
+    private fun slowQueryTest(test: suspend TestScope.(LakeUnderTest) -> Unit): TestResult =
+        queryTest(queryLimits = QueryLimits(runTime = 5.seconds), timeSource = SteppingTimeSource(step = 1.seconds), test = test)
+
+    private fun assertRanTooLong(failure: LakePileException.LimitExceeded) = assertEquals("The query ran longer than 5s.", failure.message)
+
+    @Test
+    fun aQueryThatIsDearInsideAFewRowsIsHeldToItsTime(): TestResult =
+        slowQueryTest { under ->
+            // Ten rows are far fewer than the lake reads between two looks at its clock: the work is in the text of each.
+            under.storeMany(10, padding = 100_000)
+
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | where pad like :q", "q" to "*y") })
+            assertRanTooLong(assertFailsWith { under.lake.collection("events").find("where pad like :q", "q" to "*y") })
+            assertRanTooLong(assertFailsWith { under.lake.collection("events").deleteWhere("pad like :q", "q" to "*y") })
+            assertEquals(
+                10,
+                under.lake
+                    .query("from events | where n >= 0 | project n")
+                    .rows.size,
+            )
+        }
+
+    @Test
+    fun whatIsWorkedOutBeforeARowIsReadIsHeldToTheTimeOfTheQuery(): TestResult =
+        slowQueryTest { under ->
+            val long = "x".repeat(200_000)
+
+            // The collection holds no record: both sides of each like are parameters, the same for every row.
+            assertRanTooLong(
+                assertFailsWith {
+                    under.lake.query(
+                        "from nothing | where :p like :q or :p like :q or :p like :q",
+                        "p" to long,
+                        "q" to "*y",
+                    )
+                },
+            )
+            assertRanTooLong(
+                assertFailsWith {
+                    under.lake.collection("nothing").deleteWhere(":p like :q or :p like :q or :p like :q", "p" to long, "q" to "*y")
+                },
+            )
+            assertEquals(
+                0,
+                under.lake
+                    .query("from nothing | where :p like :q", "p" to "x", "q" to "*y")
+                    .rows.size,
+            )
+        }
+
+    @Test
+    fun theComparisonsOfASortAreHeldToTheTimeOfTheQuery(): TestResult =
+        slowQueryTest { under ->
+            // Two hundred rows, sorted by a text of five thousand characters that is the same in all: each comparison reads it to its end.
+            under.storeMany(200, padding = 5000)
+
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | sort pad | project n") })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | sort pad | limit 150 | project n") })
+            assertEquals(
+                200,
+                under.lake
+                    .query("from events | sort n desc | project n")
+                    .rows.size,
+            )
+        }
+
+    @Test
+    fun anExtendOfManyColumnsCopiesWhatARowHadOnceAndNotOnceForEachColumn(): TestResult =
+        slowQueryTest { under ->
+            under.storeMany(10)
+            val columns = List(1000) { "c$it = 1" }.joinToString()
+
+            // What a row copies is work. Copied once for each column, ten rows would be five million units, and the time would be up.
+            assertEquals(
+                10,
+                under.lake
+                    .query("from events | extend $columns")
+                    .rows.size,
+            )
+            assertEquals(
+                10,
+                under.lake
+                    .query("from events | project n | extend $columns")
+                    .rows.size,
+            )
+            // Each column still sees the ones before it, and one whose value is missing is taken away.
+            val row =
+                under.lake
+                    .query("from events | extend a = 1, b = a + 1, c = b + 1, pad = nothing | limit 1")
+                    .rows
+                    .single()
+            assertEquals(PileValue.Int(2), row["b"])
+            assertEquals(PileValue.Int(3), row["c"])
+            assertFalse("pad" in row.fields)
+        }
+
     /** The clock of the test below, which has to reach it from inside the lake's run. */
     private val watchedClock = SteppingTimeSource()
 
     @Test
     fun aCallThatIsCancelledEndsItsQueryAtTheNextLook(): TestResult =
         queryTest(timeSource = watchedClock) { under ->
-            under.storeMany(2000)
+            // Ten rows with a long text: the lake looks at its clock, and at its caller, inside the first of them.
+            under.storeMany(10, padding = 100_000)
             var finished = false
             // A clock of this kind reads itself once more the first time it is used; that is done here, so that it does not count below.
             watchedClock.markNow()
@@ -168,9 +268,9 @@ class QueryLimitsRunTest {
             val call =
                 launch {
                     val me = checkNotNull(coroutineContext[Job])
-                    // The lake looks at its clock when it starts, and then while it reads rows: cancel at the first such look.
+                    // The lake looks at its clock when it starts, and then while it works: cancel at the first such look.
                     watchedClock.onRead = { if (watchedClock.reads == readsBefore + 2) me.cancel() }
-                    under.lake.query("from events | where n < 0")
+                    under.lake.query("from events | where pad like :q", "q" to "*y")
                     finished = true
                 }
             call.join()

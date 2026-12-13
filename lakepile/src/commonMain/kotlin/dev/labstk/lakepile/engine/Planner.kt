@@ -11,7 +11,6 @@ import dev.labstk.lakepile.PathStep
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.PileValueOrder
 import dev.labstk.lakepile.Query
-import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.QueryParams
 import dev.labstk.lakepile.SortDirection
 import dev.labstk.lakepile.Stage
@@ -46,7 +45,8 @@ private class Placed(
 
 /**
  * Plans [query] on [collection]. With [rewrites] the lake does what answers sooner and changes
- * no row (docs/spec/damql.md §8.5); without, every stage is carried out as it is written.
+ * no row (docs/spec/damql.md §8.5); without, every stage is carried out as it is written. What
+ * the plan works out once, for every row, is counted as work of [budget].
  */
 internal fun plan(
     query: Query,
@@ -54,14 +54,14 @@ internal fun plan(
     params: QueryParams,
     now: Instant,
     rewrites: Boolean,
-    limits: QueryLimits,
+    budget: RunBudget,
 ): Plan {
-    val compiler = ExprCompiler(params, now, limits.memoryBytes)
+    val compiler = ExprCompiler(params, now, budget)
     var stages = query.stages.mapIndexed { index, stage -> Placed(index, stage) }
     var scan = ScanSpec(order = ScanOrder.Arrival)
     var hinted = emptyList<String>()
     if (rewrites) {
-        val hints = Hints(params, now, limits)
+        val hints = Hints(params, now, budget)
         for (placed in stages) hints.take((placed.stage as? Stage.Where ?: break).condition)
         scan = scan.copy(ids = hints.ids, createdRange = hints.created, ingestedRange = hints.ingested, fieldRanges = hints.fields)
         hinted = hints.names.toList()
@@ -80,21 +80,22 @@ internal fun plan(
         val next = stages.getOrNull(index + 1)
         val stage = placed.stage
         if (rewrites && stage is Stage.Sort && next != null && next.stage is Stage.Limit) {
-            steps += TopStep(sortKeys(stage, placed.index, compiler), next.stage, damqlOf(stage) + " | " + damqlOf(next.stage))
+            steps +=
+                TopStep(sortKeys(stage, placed.index, compiler), next.stage, damqlOf(stage) + " | " + damqlOf(next.stage), partsOf(stage))
             index += 2
             continue
         }
         steps +=
             when (stage) {
-                is Stage.Where -> WhereStep(compiler.compile(stage.condition, placed.index, 0), damqlOf(stage))
+                is Stage.Where -> WhereStep(compiler.compile(stage.condition, placed.index, 0), damqlOf(stage), partsOf(stage))
 
-                is Stage.Extend -> ExtendStep(columns(stage.columns, placed.index, compiler), damqlOf(stage))
+                is Stage.Extend -> ExtendStep(columns(stage.columns, placed.index, compiler), damqlOf(stage), partsOf(stage))
 
-                is Stage.Project -> ProjectStep(columns(stage.columns, placed.index, compiler), damqlOf(stage))
+                is Stage.Project -> ProjectStep(columns(stage.columns, placed.index, compiler), damqlOf(stage), partsOf(stage))
 
-                is Stage.Distinct -> DistinctStep(columns(stage.columns, placed.index, compiler), damqlOf(stage))
+                is Stage.Distinct -> DistinctStep(columns(stage.columns, placed.index, compiler), damqlOf(stage), partsOf(stage))
 
-                is Stage.Sort -> SortStep(sortKeys(stage, placed.index, compiler), damqlOf(stage))
+                is Stage.Sort -> SortStep(sortKeys(stage, placed.index, compiler), damqlOf(stage), partsOf(stage))
 
                 is Stage.Limit -> LimitStep(stage.count, stage.offset, damqlOf(stage))
 
@@ -106,6 +107,25 @@ internal fun plan(
     val read = ReadStep(damqlOf(Query(collection, emptyList())), readNote(scan.order, hinted))
     return Plan(collection, scan, read, steps, columnsOf(query), compiler.comparisons)
 }
+
+/**
+ * How many parts the expressions of [stage] have: every literal, parameter, field, operator and
+ * function. It is what a row that comes into the stage counts for as work, and at least 1.
+ */
+private fun partsOf(stage: Stage): Long {
+    val parts =
+        when (stage) {
+            is Stage.Where -> partsOf(stage.condition)
+            is Stage.Extend -> stage.columns.sumOf { partsOf(it.expr) }
+            is Stage.Project -> stage.columns.sumOf { partsOf(it.expr) }
+            is Stage.Distinct -> stage.columns.sumOf { partsOf(it.expr) }
+            is Stage.Sort -> stage.keys.sumOf { partsOf(it.expr) }
+            is Stage.Limit, is Stage.Summarize -> 1L
+        }
+    return maxOf(parts, 1L)
+}
+
+private fun partsOf(expr: Expr): Long = if (expr is Expr.Call) 1L + expr.arguments.sumOf(::partsOf) else 1L
 
 /** One stage as DamQL text, with its literals in place and its parameters by name. */
 private fun damqlOf(stage: Stage): String = damqlOf(Query(null, listOf(stage)))
@@ -202,7 +222,7 @@ private fun withLimitsMovedForward(stages: List<Placed>): List<Placed> {
 private class Hints(
     params: QueryParams,
     now: Instant,
-    limits: QueryLimits,
+    budget: RunBudget,
 ) {
     var ids: Set<String>? = null
     var created: TimeRange? = null
@@ -212,8 +232,11 @@ private class Hints(
     /** The fields that something was found for, in the order they were met. */
     val names = LinkedHashSet<String>()
 
-    /** Works out what is the same for every row. Apart from the compiler of the run, so that nothing is counted twice. */
-    private val constants = ExprCompiler(params, now, limits.memoryBytes)
+    /**
+     * Works out what is the same for every row. Apart from the compiler of the run, so that no
+     * comparison is reported twice. The work is done a second time here, and counted as such.
+     */
+    private val constants = ExprCompiler(params, now, budget)
 
     fun take(condition: Expr) {
         if (condition !is Expr.Call) return
@@ -355,6 +378,8 @@ internal class SortKeyPlan(
 internal sealed class Step(
     val kind: ExplainStep.Kind,
     val damql: String,
+    /** What a row that comes into the step counts for as work: the parts of the step's expressions. */
+    private val workOfARow: Long,
     val note: String? = null,
 ) {
     var rowsIn = 0L
@@ -366,7 +391,14 @@ internal sealed class Step(
     fun rows(
         input: Sequence<Row>,
         budget: RunBudget,
-    ): Sequence<Row> = carriedOut(input.onEach { rowsIn++ }, budget).onEach { rowsOut++ }
+    ): Sequence<Row> =
+        carriedOut(
+            input.onEach {
+                rowsIn++
+                budget.worked(workOfARow)
+            },
+            budget,
+        ).onEach { rowsOut++ }
 
     protected abstract fun carriedOut(
         input: Sequence<Row>,
@@ -396,7 +428,8 @@ internal class ReadStep(
 internal class WhereStep(
     private val condition: Compiled,
     damql: String,
-) : Step(ExplainStep.Kind.Where, damql) {
+    workOfARow: Long,
+) : Step(ExplainStep.Kind.Where, damql, workOfARow) {
     override fun carriedOut(
         input: Sequence<Row>,
         budget: RunBudget,
@@ -406,21 +439,19 @@ internal class WhereStep(
 internal class ExtendStep(
     private val columns: List<Pair<String, Compiled>>,
     damql: String,
-) : Step(ExplainStep.Kind.Extend, damql) {
+    workOfARow: Long,
+) : Step(ExplainStep.Kind.Extend, damql, workOfARow) {
     override fun carriedOut(
         input: Sequence<Row>,
         budget: RunBudget,
-    ): Sequence<Row> =
-        input.map { row ->
-            // From left to right: each column sees the ones before it.
-            columns.fold(row) { extended, (name, expr) -> extended.with(name, expr.value(extended)) }
-        }
+    ): Sequence<Row> = input.map { row -> row.extended(columns, budget) }
 }
 
 internal class ProjectStep(
     private val columns: List<Pair<String, Compiled>>,
     damql: String,
-) : Step(ExplainStep.Kind.Project, damql) {
+    workOfARow: Long,
+) : Step(ExplainStep.Kind.Project, damql, workOfARow) {
     override fun carriedOut(
         input: Sequence<Row>,
         budget: RunBudget,
@@ -436,7 +467,8 @@ internal class ProjectStep(
 internal class DistinctStep(
     private val columns: List<Pair<String, Compiled>>,
     damql: String,
-) : Step(ExplainStep.Kind.Distinct, damql) {
+    workOfARow: Long,
+) : Step(ExplainStep.Kind.Distinct, damql, workOfARow) {
     override fun carriedOut(
         input: Sequence<Row>,
         budget: RunBudget,
@@ -446,6 +478,8 @@ internal class DistinctStep(
             for (row in input) {
                 // Missing and null are one, reported as null.
                 val values = columns.map { (_, expr) -> expr.value(row) ?: PileValue.Null }
+                // Telling a row from the ones before it reads its values.
+                values.forEach(budget::read)
                 if (!met.add(values.map(::normalized))) continue
                 budget.hold(values.sumOf { jsonBytes(it) })
                 val distinct = LinkedHashMap<String, PileValue>()
@@ -495,11 +529,18 @@ private fun keyed(
     arrived: Long,
 ): Keyed = Keyed(row, Array(keys.size) { keys[it].expr.value(row) }, arrived)
 
-/** The order of a `sort`: key by key, and rows that are equal in every key as they came in. */
-private fun orderOf(keys: List<SortKeyPlan>): Comparator<Keyed> =
+/**
+ * The order of a `sort`: key by key, and rows that are equal in every key as they came in. Each
+ * comparison is counted as work of [budget], so a sort is held to the time of its run too.
+ */
+private fun orderOf(
+    keys: List<SortKeyPlan>,
+    budget: RunBudget,
+): Comparator<Keyed> =
     Comparator { a, b ->
+        budget.worked(1)
         for ((index, key) in keys.withIndex()) {
-            val byKey = compareKey(a.keys[index], b.keys[index], key)
+            val byKey = compareKey(a.keys[index], b.keys[index], key, budget)
             if (byKey != 0) return@Comparator byKey
         }
         a.arrived.compareTo(b.arrived)
@@ -509,18 +550,21 @@ private fun compareKey(
     a: PileValue?,
     b: PileValue?,
     key: SortKeyPlan,
+    budget: RunBudget,
 ): Int {
     val aIsNothing = a == null || a == PileValue.Null
     val bIsNothing = b == null || b == PileValue.Null
     if (aIsNothing != bIsNothing) return if (aIsNothing == key.nullsFirst) -1 else 1
     val order = PileValueOrder.compare(a, b)
+    budget.compared(a, b)
     return if (key.descending) -order else order
 }
 
 internal class SortStep(
     private val keys: List<SortKeyPlan>,
     damql: String,
-) : Step(ExplainStep.Kind.Sort, damql) {
+    workOfARow: Long,
+) : Step(ExplainStep.Kind.Sort, damql, workOfARow) {
     override fun carriedOut(
         input: Sequence<Row>,
         budget: RunBudget,
@@ -531,7 +575,7 @@ internal class SortStep(
                 budget.hold(row.bytes)
                 held += keyed(row, keys, held.size.toLong())
             }
-            held.sortWith(orderOf(keys))
+            held.sortWith(orderOf(keys, budget))
             for (each in held) {
                 // Whoever takes the row holds it from here on.
                 budget.release(each.row.bytes)
@@ -548,7 +592,8 @@ internal class TopStep(
     private val keys: List<SortKeyPlan>,
     private val limit: Stage.Limit,
     damql: String,
-) : Step(ExplainStep.Kind.Top, damql, "as one step that holds ${rowCount(wanted(limit))} at most") {
+    workOfARow: Long,
+) : Step(ExplainStep.Kind.Top, damql, workOfARow, "as one step that holds ${rowCount(wanted(limit))} at most") {
     override fun carriedOut(
         input: Sequence<Row>,
         budget: RunBudget,
@@ -556,7 +601,7 @@ internal class TopStep(
         sequence {
             val wanted = wanted(limit)
             if (limit.count == 0L) return@sequence
-            val order = orderOf(keys)
+            val order = orderOf(keys, budget)
             // A heap with the worst row on top.
             val heap = ArrayList<Keyed>()
             var arrived = 0L
@@ -625,7 +670,7 @@ internal class LimitStep(
     private val count: Long,
     private val offset: Long,
     damql: String,
-) : Step(ExplainStep.Kind.Limit, damql) {
+) : Step(ExplainStep.Kind.Limit, damql, workOfARow = 1) {
     override fun carriedOut(
         input: Sequence<Row>,
         budget: RunBudget,

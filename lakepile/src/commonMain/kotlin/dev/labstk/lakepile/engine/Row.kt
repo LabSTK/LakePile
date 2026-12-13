@@ -35,15 +35,20 @@ internal sealed class Row {
     /** What the row counts for against the limit on memory: the bytes of its JSON. */
     abstract val bytes: Long
 
-    /** The row with the column [name] set to [value], or without it when [value] is `null`. */
-    abstract fun with(
-        name: String,
-        value: PileValue?,
+    /**
+     * The row with each of [columns] set, from left to right, each seeing the ones before it. A
+     * column whose value is missing is taken away. What the row had is copied once, whatever
+     * the number of columns, and counted as work of [budget] with each column that is set.
+     */
+    abstract fun extended(
+        columns: List<Pair<String, Compiled>>,
+        budget: RunBudget,
     ): Row
 }
 
 /** A row that is no longer a record: exactly the columns a `project` or a `distinct` gave it, and what was added since. */
 internal class ColumnRow(
+    // Not changed once the row is handed on: only `extended` writes to it, while it makes the row.
     private val columns: Map<String, PileValue>,
 ) : Row() {
     override fun column(name: String): PileValue? = columns[name]
@@ -53,20 +58,26 @@ internal class ColumnRow(
     @OptIn(InternalLakePileApi::class)
     override val bytes: Long by lazy { jsonBytes(toObject()) }
 
-    override fun with(
-        name: String,
-        value: PileValue?,
+    override fun extended(
+        columns: List<Pair<String, Compiled>>,
+        budget: RunBudget,
     ): Row {
-        val changed = LinkedHashMap(columns)
-        if (value == null) changed.remove(name) else changed[name] = value
-        return ColumnRow(changed)
+        budget.worked(this.columns.size.toLong() + columns.size)
+        val changed = LinkedHashMap(this.columns)
+        val extended = ColumnRow(changed)
+        for ((name, expr) in columns) {
+            val value = expr.value(extended)
+            if (value == null) changed.remove(name) else changed[name] = value
+        }
+        return extended
     }
 }
 
 /**
  * A row that is still a record. Its content is read from storage only as far as it is asked
  * for. [changes] are the columns that an `extend` set, in the order it set them: a name with no
- * value there is a column that was taken away.
+ * value there is a column that was taken away. They are not changed once the row is handed on:
+ * only `extended` writes to them, while it makes the row.
  */
 internal class RecordRow(
     val stored: StoredRow,
@@ -113,13 +124,15 @@ internal class RecordRow(
         total
     }
 
-    override fun with(
-        name: String,
-        value: PileValue?,
+    override fun extended(
+        columns: List<Pair<String, Compiled>>,
+        budget: RunBudget,
     ): Row {
+        budget.worked((changes?.size ?: 0).toLong() + columns.size)
         val changed = LinkedHashMap<String, PileValue?>()
         if (changes != null) changed.putAll(changes)
-        changed[name] = value
-        return RecordRow(stored, changed)
+        val extended = RecordRow(stored, changed)
+        for ((name, expr) in columns) changed[name] = expr.value(extended)
+        return extended
     }
 }

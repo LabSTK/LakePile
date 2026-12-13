@@ -9,6 +9,7 @@ import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.RecordDraft
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.queryParamsOf
+import dev.labstk.lakepile.testkit.SteppingTimeSource
 import kotlinx.coroutines.test.TestResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -16,6 +17,8 @@ import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
 import kotlin.test.assertNull
 import kotlin.test.assertTrue
+import kotlin.time.Duration.Companion.milliseconds
+import kotlin.time.Duration.Companion.seconds
 
 /**
  * Protects deleting by a condition (docs/spec/damql.md §8.6): the records it deletes, that
@@ -201,5 +204,24 @@ class DeleteWhereAndDescribeTest {
             assertEquals(1000, wide.fields.size)
             assertEquals("f0999", wide.fields.last().path)
             assertFalse(wide.complete)
+        }
+
+    @Test
+    fun describeLooksAtItsClockByTheFieldsItCountsAndNotOnlyByTheRecordsItReads(): TestResult =
+        queryTest(queryLimits = QueryLimits(runTime = 500.milliseconds), timeSource = SteppingTimeSource(step = 1.seconds)) { under ->
+            // Seventy records are fewer than are read between two looks at the clock. Each has a thousand fields to count.
+            val wide =
+                PileValue.Object(
+                    (0 until 10).associate { outer ->
+                        "f$outer" to PileValue.Object((0 until 99).associate { inner -> "g$inner" to PileValue.Int(1) })
+                    },
+                )
+            under.lake.collection("wide").putAll(List(70) { RecordDraft("r$it", wide) })
+
+            val part = under.lake.collection("wide").describe()
+
+            assertFalse(part.complete)
+            assertTrue(part.records in 1..69, "it stopped after ${part.records} records")
+            assertEquals(1000, part.fields.size)
         }
 }

@@ -27,8 +27,14 @@ import kotlinx.coroutines.ensureActive
 import kotlin.time.Instant
 import kotlin.time.TimeSource
 
-/** After how many rows read a run looks at its clock and at whether its caller has given up. */
-private const val ROWS_BETWEEN_LOOKS = 256
+/**
+ * After how much work a run looks at its clock and at whether its caller has given up. A unit of
+ * work is about one small operation: a part of an expression worked out, a character read.
+ */
+private const val WORK_BETWEEN_LOOKS = 65_536L
+
+/** What reading one row from the collection counts for: reading is the dearest thing a run does. */
+private const val WORK_OF_A_ROW_READ = 256L
 
 /** The most fields `describe` lists. */
 private const val MAX_FIELDS_DESCRIBED = 1000
@@ -36,20 +42,25 @@ private const val MAX_FIELDS_DESCRIBED = 1000
 /**
  * What one run of a query may cost, and what it has cost so far (docs/spec/damql.md §8.4).
  * Going beyond a limit ends the run with `limit_exceeded`; nothing of its answer is given.
+ *
+ * Everything a run does adds to one count of work, wherever it is done: between rows, inside a
+ * row, and before the first row is read. Every so much work the run looks at its clock and at
+ * its caller, so the limit on time holds whatever a query is made of.
  */
 internal class RunBudget(
-    private val limits: QueryLimits,
+    val limits: QueryLimits,
     timeSource: TimeSource,
     private val job: Job?,
 ) {
     private val started = timeSource.markNow()
     private var held = 0L
+    private var workSinceTheLastLook = 0L
 
     /** How many rows were read from the collection. */
     var rowsScanned = 0L
         private set
 
-    /** Counts a row that was read from the collection. Every so many rows it looks at the clock and at the caller. */
+    /** Counts a row that was read from the collection. */
     fun rowRead() {
         if (rowsScanned >= limits.rowsScanned) {
             throw LakePileException.LimitExceeded(
@@ -59,15 +70,50 @@ internal class RunBudget(
             )
         }
         rowsScanned++
-        if (rowsScanned % ROWS_BETWEEN_LOOKS == 0L) {
-            if (timeIsUp()) {
-                throw LakePileException.LimitExceeded(
-                    "The query ran longer than ${limits.runTime}.",
-                    "Narrow it, or raise the limit where the lake is opened: queryLimits = QueryLimits(runTime = …), " +
-                        "at most ${QueryLimits.MAX_RUN_TIME}.",
-                )
-            }
-            job?.ensureActive()
+        worked(WORK_OF_A_ROW_READ)
+    }
+
+    /** Counts [units] of work that the run does. Every so much work it looks at the clock and at the caller. */
+    fun worked(units: Long) {
+        workSinceTheLastLook += units
+        if (workSinceTheLastLook >= WORK_BETWEEN_LOOKS) look()
+    }
+
+    /** Looks at the clock and at the caller now: the run ends when its time is up or its caller has given up. */
+    fun look() {
+        workSinceTheLastLook = 0
+        if (timeIsUp()) {
+            throw LakePileException.LimitExceeded(
+                "The query ran longer than ${limits.runTime}.",
+                "Narrow it, or raise the limit where the lake is opened: queryLimits = QueryLimits(runTime = …), " +
+                    "at most ${QueryLimits.MAX_RUN_TIME}.",
+            )
+        }
+        job?.ensureActive()
+    }
+
+    /**
+     * Counts a comparison of [left] with [right] that was made. Two texts cost the length of the
+     * shorter. What two lists or two objects cost is not known without comparing them, so the
+     * run looks at its clock after each.
+     */
+    fun compared(
+        left: PileValue?,
+        right: PileValue?,
+    ) {
+        if (left is PileValue.Text && right is PileValue.Text) {
+            worked(minOf(left.value.length, right.value.length).toLong())
+        } else if ((left is PileValue.List && right is PileValue.List) || (left is PileValue.Object && right is PileValue.Object)) {
+            look()
+        }
+    }
+
+    /** Counts one pass over [value], as a `distinct` makes to tell it from the ones it has met. */
+    fun read(value: PileValue) {
+        if (value is PileValue.Text) {
+            worked(value.value.length.toLong())
+        } else if (value is PileValue.List || value is PileValue.Object) {
+            look()
         }
     }
 
@@ -108,7 +154,9 @@ internal class QueryRun(
 ) {
     private val query = checkNotNull(checked.query) { "a query that could not be read is not run" }
     private val budget = RunBudget(limits, timeSource, job)
-    private val plan = plan(query, collection, params, now, rewrites, limits)
+
+    // The budget is there before the plan: what a plan works out once, for every row, is work of the run.
+    private val plan = plan(query, collection, params, now, rewrites, budget)
 
     /** The rows of the query. Nothing is read before they are asked for, and no more than is asked for. */
     private fun rows(): Sequence<Row> =
@@ -141,7 +189,7 @@ internal class QueryRun(
      * is true without looking at a record is refused: it would empty the collection.
      */
     fun idsToDelete(): List<String> {
-        val condition = ExprCompiler(params, now, limits.memoryBytes).compile((query.stages.single() as Stage.Where).condition)
+        val condition = ExprCompiler(params, now, budget).compile((query.stages.single() as Stage.Where).condition)
         if (condition.constant && isTrue(condition.value(NO_ROW))) {
             throw failureOf(
                 listOf(
@@ -280,6 +328,7 @@ internal fun describeCollection(
     val counts = LinkedHashMap<String, FieldCount>()
     var records = 0L
     var complete = true
+    var workSinceTheLastLook = 0L
 
     fun count(
         path: List<PathStep>,
@@ -288,6 +337,7 @@ internal fun describeCollection(
         // A path is written as a query writes one, so that it can be used in a query as it is.
         val written = Expr.Field(path).toString()
         val known = counts[written]
+        workSinceTheLastLook++
         when {
             known != null -> known.count(value)
             counts.size < MAX_FIELDS_DESCRIBED -> counts[written] = FieldCount().also { it.count(value) }
@@ -301,7 +351,9 @@ internal fun describeCollection(
             complete = false
             break
         }
-        if (records > 0 && records % ROWS_BETWEEN_LOOKS == 0L) {
+        // The work is counted as a query counts it: a record read, and each field that is counted.
+        if (workSinceTheLastLook >= WORK_BETWEEN_LOOKS) {
+            workSinceTheLastLook = 0
             if (started.elapsedNow() > limits.runTime) {
                 complete = false
                 break
@@ -309,6 +361,7 @@ internal fun describeCollection(
             job?.ensureActive()
         }
         records++
+        workSinceTheLastLook += WORK_OF_A_ROW_READ
         for ((name, value) in row.payload().fields) {
             val top = PathStep.Name(name)
             count(listOf(top), value)

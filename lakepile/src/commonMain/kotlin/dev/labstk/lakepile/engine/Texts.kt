@@ -5,6 +5,9 @@ import dev.labstk.lakepile.LakePileException
 /** The most characters a pattern of `like` can have. The time `like` takes grows with its pattern. */
 internal const val MAX_PATTERN_CHARACTERS = 256
 
+/** In pieces of how many steps the matcher of `like` counts its work. */
+private const val STEPS_COUNTED_AT_ONCE = 4096
+
 private const val STAR = '*'.code
 private const val QUESTION_MARK = '?'.code
 
@@ -100,11 +103,14 @@ internal fun containsText(
 /**
  * Whether the whole of [text] fits [pattern], in which `*` stands for any characters, none
  * included, and `?` for exactly one. The work is at most the product of the two lengths, which
- * the limit on the pattern bounds; a longer pattern fails with `limit_exceeded`.
+ * the limit on the pattern bounds; a longer pattern fails with `limit_exceeded`. The steps are
+ * counted as work of the run from inside the loop, so a long text does not outrun the limit on
+ * time.
  */
 internal fun fitsPattern(
     text: String,
     pattern: String,
+    budget: RunBudget,
 ): Boolean {
     val wanted = codePoints(pattern)
     val given = codePoints(text)
@@ -112,7 +118,12 @@ internal fun fitsPattern(
     var inPattern = 0
     var star = -1
     var afterStar = 0
+    var steps = 0
     while (inText < given.size) {
+        if (++steps == STEPS_COUNTED_AT_ONCE) {
+            budget.worked(steps.toLong())
+            steps = 0
+        }
         when {
             inPattern < wanted.size && wanted[inPattern] == STAR -> {
                 star = inPattern++
@@ -135,6 +146,7 @@ internal fun fitsPattern(
             }
         }
     }
+    budget.worked(steps.toLong())
     while (inPattern < wanted.size && wanted[inPattern] == STAR) inPattern++
     return inPattern == wanted.size
 }
