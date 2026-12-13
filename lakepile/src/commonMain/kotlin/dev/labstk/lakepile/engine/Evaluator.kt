@@ -276,7 +276,9 @@ private class If(
     private val then: Compiled,
     private val otherwise: Compiled,
 ) : Compiled() {
-    override fun value(row: Row): PileValue? = if (isTrue(condition.value(row))) then.value(row) else otherwise.value(row)
+    // The value it chooses is an argument like any other: a missing one counts as null.
+    override fun value(row: Row): PileValue =
+        (if (isTrue(condition.value(row))) then.value(row) else otherwise.value(row)) ?: PileValue.Null
 }
 
 private class Exists(

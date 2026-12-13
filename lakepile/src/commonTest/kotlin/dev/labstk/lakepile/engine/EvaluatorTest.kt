@@ -337,7 +337,7 @@ class EvaluatorTest {
     }
 
     @Test
-    fun existsIfAndTypeOfTellMissingFromNull() {
+    fun onlyExistsAndTypeOfTellMissingFromNullAndIfGivesNullForAMissingValue() {
         "exists(int)" gives true
         "exists(nothing)" gives true
         "exists(absent)" gives false
@@ -348,7 +348,11 @@ class EvaluatorTest {
         "if(nothing, 1, 2)" gives 2
         "if(int, 1, 2)" gives 2
         "if(absent, 1, 2)" gives 2
-        "if(yes, absent, 2)" gives Missing
+        // What if chooses is an argument like any other: a missing one counts as null.
+        "if(yes, absent, 2)" gives null
+        "if(no, 2, absent)" gives null
+        "typeOf(if(yes, absent, 2))" gives "null"
+        "exists(if(yes, absent, 2))" gives true
         "typeOf(nothing)" gives "null"
         "typeOf(yes)" gives "bool"
         "typeOf(int)" gives "int"

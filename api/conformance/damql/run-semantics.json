@@ -991,6 +991,23 @@
       ]
     },
     {
+      "name": "if-gives-null-when-the-value-it-chooses-is-missing",
+      "data": "kinds",
+      "damql": "from things | where name == \"two\" or name == \"missing\" | project name, chosen = if(true, v, 0), kind = typeOf(if(true, v, 0))",
+      "rows": [
+        {
+          "name": "two",
+          "chosen": 2,
+          "kind": "int"
+        },
+        {
+          "name": "missing",
+          "chosen": null,
+          "kind": "null"
+        }
+      ]
+    },
+    {
       "name": "toint-cuts-a-fraction-and-reads-a-time",
       "data": "kinds",
       "damql": "from things | project name, whole = toInt(v) | where whole != null",
