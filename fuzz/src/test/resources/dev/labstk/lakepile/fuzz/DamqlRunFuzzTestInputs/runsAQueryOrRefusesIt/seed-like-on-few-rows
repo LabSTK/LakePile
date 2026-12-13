@@ -1,0 +1,1 @@
+from e | where _id in ["r01", "r02"] and (name like "*r?c*d*1" or concat(name, name, name) likeCaseSensitive :activity) | extend c1 = 1, c2 = c1, c3 = if(c2 == 1, nope, 2)

@@ -1,0 +1,1 @@
+from e | sort concat(name, name, lower(b)) desc, len(name) | limit 3 | project name
