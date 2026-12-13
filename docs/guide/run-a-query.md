@@ -294,6 +294,25 @@ Rows read: 5. Rows returned: 2.
 
 A parameter is shown by its name, never by its value, and of the records only numbers are shown.
 
+A query built in Kotlin is explained in the same way. A program reads `steps`, and leaves the
+text to people:
+
+<!-- snippet: RunAQueryExample.kt#explain-built -->
+```kotlin
+val ofBuilt =
+    lake.explain(
+        query("workouts") {
+            where { field("activity") eq "run" }
+            sortByDesc("minutes")
+            limit(2)
+        },
+    )
+
+val kinds = ofBuilt.steps.map { it.kind } // Read, Where, Top
+val rowsOfEach = ofBuilt.steps.map { it.rowsOut } // 5, 3, 2
+```
+<!-- /snippet -->
+
 ## Delete by a condition
 
 <!-- snippet: RunAQueryExample.kt#delete-where -->
@@ -304,13 +323,15 @@ val alsoDeleted = workouts.deleteWhere { field("minutes") gt 100 } // 1
 ```
 <!-- /snippet -->
 
-The lake first finds the records, and deletes none before it has found them all. A condition
+The lake first finds the records, and deletes none before it has found them all. A record it
+found is then deleted by its id, also when it was written again in the meantime. A condition
 that is true without looking at a record would empty the collection, so it is refused; `clear()`
 does that, and says so by its name.
 
 <!-- snippet: RunAQueryExample.kt#delete-everything -->
 ```kotlin
-val failure = assertFailsWith<LakePileException.InvalidQuery> { workouts.deleteWhere("true") }
+val failure = runCatching { workouts.deleteWhere("true") }.exceptionOrNull() as LakePileException
+// failure.code:    invalid_query
 // failure.message: The condition is true for every record.
 // failure.hint:    To delete every record of a collection, call clear(). It says what it does.
 

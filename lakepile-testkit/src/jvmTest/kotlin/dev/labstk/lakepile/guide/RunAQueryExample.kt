@@ -15,7 +15,6 @@ import java.io.ByteArrayOutputStream
 import java.io.PrintStream
 import kotlin.test.Test
 import kotlin.test.assertEquals
-import kotlin.test.assertFailsWith
 import kotlin.test.assertTrue
 import kotlin.time.Instant
 
@@ -193,6 +192,21 @@ class RunAQueryExample {
                 """.trimIndent(),
                 explanation.text,
             )
+            // snippet:start explain-built
+            val ofBuilt =
+                lake.explain(
+                    query("workouts") {
+                        where { field("activity") eq "run" }
+                        sortByDesc("minutes")
+                        limit(2)
+                    },
+                )
+
+            val kinds = ofBuilt.steps.map { it.kind } // Read, Where, Top
+            val rowsOfEach = ofBuilt.steps.map { it.rowsOut } // 5, 3, 2
+            // snippet:end explain-built
+            assertEquals(steps, kinds)
+            assertEquals(listOf(5L, 3L, 2L), rowsOfEach)
             lake.close()
         }
 
@@ -273,12 +287,14 @@ class RunAQueryExample {
             assertEquals(3, workouts.find().size)
 
             // snippet:start delete-everything
-            val failure = assertFailsWith<LakePileException.InvalidQuery> { workouts.deleteWhere("true") }
+            val failure = runCatching { workouts.deleteWhere("true") }.exceptionOrNull() as LakePileException
+            // failure.code:    invalid_query
             // failure.message: The condition is true for every record.
             // failure.hint:    To delete every record of a collection, call clear(). It says what it does.
 
             val all = workouts.clear() // 3
             // snippet:end delete-everything
+            assertEquals("invalid_query", failure.code)
             assertEquals("The condition is true for every record.", failure.message)
             assertEquals("To delete every record of a collection, call clear(). It says what it does.", failure.hint)
             assertEquals(3, all)
