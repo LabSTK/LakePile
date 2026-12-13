@@ -6,6 +6,47 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.8 (2026-12-13)
+
+The fixes that the review of 0.1.7 asked for. The limits on running a query hold against a query
+that is written to be dear: its time on few rows or none, and its memory in the keys of a sort.
+The decisions behind this version are in
+`docs/adr/0014-what-the-review-of-running-a-query-changed.md`.
+
+### Changed
+
+- **The limit on time holds whatever a query is made of.** A lake looked at its clock at every
+  256th row it read, and nowhere else. It now counts the work of a run and looks at the clock by
+  it: inside a row, in the middle of a long `like`, and while it works out what is the same for
+  every row, before the first row is read. A call that is cancelled ends at the same looks.
+  `describe` counts the fields it looks at in the same way.
+- **The limit on memory counts the keys of a sort.** A key that a sort works out for a row
+  (`sort concat(first, last)`) counts as the bytes of its JSON while the sort holds the row. A
+  query within the default limits could exhaust the heap through such keys.
+- A text that `concat` makes is measured in bytes of UTF-8, as its message says, and no longer
+  in characters.
+- An `extend` copies what its row had once, and no longer once for each column.
+- `if(c, a, b)` gives null when the value it chooses is missing, as the specification says of
+  every function. It gave missing, so a column made with `if` could be left out of a row.
+- The row of a record no longer has a column for a field of its content that is called `_data`.
+  Such a field is reached as `_data._data`, as the fields called `_id` and like the three times
+  already were.
+- A lake takes content nested up to 127 levels (`PileLimits.MAX_NESTING_DEPTH`, new), one less
+  than before and than any value can have. So `project d = _data` no longer fails on a record
+  that is nested as deep as its lake allows. The default of 64 is as it was.
+- A result and an explanation carry at most 100 warnings. Their statistics have every
+  comparison.
+
+### Documented
+
+- `deleteWhere` deletes a record it found by its id, also when the record was written again
+  before the delete. The specification (§8.6), the KDoc, the guide and the threat model say so,
+  and a test pins it.
+- The threat model no longer says that nothing runs a query, and says what is still not timed
+  and not counted.
+- The page "Run a query" shows `explain` for a query built in Kotlin, and its last snippet
+  catches its failure as the others do.
+
 ## 0.1.7 (2026-12-10)
 
 A lake runs queries. The stages `where`, `extend`, `project`, `sort`, `limit` and `distinct` run,
