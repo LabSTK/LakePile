@@ -10,6 +10,8 @@ import dev.labstk.lakepile.RecordDraft
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.queryParamsOf
 import dev.labstk.lakepile.testkit.SteppingTimeSource
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -94,6 +96,43 @@ class DeleteWhereAndDescribeTest {
                     .records,
                 "nothing was deleted",
             )
+        }
+
+    /** The clock of the test below, which has to reach it from inside the lake's search. */
+    private val clockOfTheSearch = SteppingTimeSource()
+
+    @Test
+    fun aRecordThatTheSearchFoundIsDeletedByItsIdWhateverBecameOfItSince(): TestResult =
+        queryTest(timeSource = clockOfTheSearch) { under ->
+            val tasks = under.lake.collection("tasks")
+            for (id in listOf("changed", "replaced", "gone", "untouched")) tasks.put(RecordDraft(id, pileObject { "status" to "done" }))
+            val open = pileObject { "status" to "open" }
+            // The search reads its clock once it has its view of the lake. Another writer steps in right then, with one
+            // batch: the lake takes it up when the search is through, which is before the first record is deleted.
+            var written = false
+            clockOfTheSearch.onRead = {
+                if (!written) {
+                    written = true
+                    launch(start = CoroutineStart.UNDISPATCHED) {
+                        under.lake.batch {
+                            val changing = collection("tasks")
+                            changing.put(RecordDraft("changed", open))
+                            changing.delete("replaced")
+                            changing.insert(RecordDraft("replaced", open))
+                            changing.delete("gone")
+                        }
+                    }
+                }
+            }
+
+            val deleted = tasks.deleteWhere("status == \"done\"")
+
+            clockOfTheSearch.onRead = {}
+            assertTrue(written)
+            // The one that was deleted in between is not counted. The one that was written again is deleted with its new
+            // content, and so is the one that was deleted and written again under its id: the mark is the id.
+            assertEquals(3, deleted)
+            assertEquals(emptyList(), tasks.find())
         }
 
     @Test
