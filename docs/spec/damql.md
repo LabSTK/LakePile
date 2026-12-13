@@ -416,7 +416,9 @@ Three things hold for every operator and every function:
 
 - **Nothing fails because of what a record holds.** Given a value of a kind it does not take,
   an operator or a function gives null, or `false` where its answer is true or false.
-- **A missing argument counts as null.** Only `exists` and `typeOf` tell the two apart.
+- **A missing argument counts as null.** Only `exists` and `typeOf` tell the two apart. So an
+  operator or a function never gives missing: `if` gives null when the value it chooses is
+  missing.
 - **A result that no value can hold is null:** a whole number outside 64 bits, a fractional
   number that is not finite, a time outside the years 0000 to 9999.
 
@@ -478,12 +480,12 @@ the unit of `bucket` and `shift`.
 | Function | Gives |
 |---|---|
 | `exists(x)` | `true` when `x` is there, also when it holds null; `false` when it is missing |
-| `if(c, a, b)` | `a` when `c` is true, otherwise `b` |
+| `if(c, a, b)` | `a` when `c` is true, otherwise `b`. Null when the one it gives is missing (§6.1): `project x = if(c, a, b)` gives every row a column `x` |
 | `typeOf(x)` | the kind of `x`, as a text: `"null"`, `"bool"`, `"int"`, `"float"`, `"text"`, `"time"`, `"list"`, `"object"`, or `"missing"` |
-| `lower(t)`, `upper(t)` | the text in lower case, in upper case |
+| `lower(t)`, `upper(t)` | the text in lower case, in upper case. For a few letters that is longer than the text was: `upper("ß")` is `"SS"`. A text grows by this at most three times, and no further when the function is used on its own result |
 | `trim(t)` | the text without the white space at its two ends: the space, the tab, the line ends, and the other characters that Unicode calls white space |
 | `len(x)` | of a text, the number of its characters; of a list, the number of its items |
-| `concat(a, b, …)` | the texts, joined. Null when one of them is not a text. It is the one function that makes a text longer than what it is given, so what it makes is held to the limit `memoryBytes` (§8.4): a longer text ends the query with `limit_exceeded` |
+| `concat(a, b, …)` | the texts, joined. Null when one of them is not a text. It is the one function that can make a text longer without end, so what it makes is held to the limit `memoryBytes` (§8.4), in bytes of UTF-8: a longer text ends the query with `limit_exceeded` |
 | `substr(t, start)`, `substr(t, start, length)` | the part of the text that begins at the character `start`, counted from 0, and is `length` characters long or runs to the end. A part that would reach beyond the end stops there, and a `start` beyond the end gives the empty text. Null when `start` or `length` is below 0 or is no `Int` |
 | `abs(n)` | the number without its sign |
 | `floor(n)`, `ceil(n)` | the nearest whole number that is not above `n`, not below `n`, as an `Int` |
@@ -680,9 +682,13 @@ called *record-preserving*. Any other stage gives rows that are no longer record
   field of something that is no object, an index beyond the end of a list.
 - **A record as a row.** In a result (§8.3) a row that is still a record has the four names
   `_id`, `_createdAt`, `_ingestedAt` and `_updatedAt` first, and then the fields of its content
-  in their order. `_data` is not written out: it would repeat the content. A field of the
-  content that has one of the four names is not written out either; `project` gives it another
-  name.
+  in their order. `_data` is not written out: it would repeat the content.
+- **A field of the content that has a name of a record.** Five names belong to a record (§1):
+  those four and `_data`. A field of the content that has one of the five is not written out in
+  such a row either. In a query the name means the record's own, and a column of that name
+  would mean one thing in the result and another in the query that gave it. The field is
+  reached through `_data` (`_data._id`, `_data._data`), and `project` gives it another name. A
+  column that an `extend` gives one of these names is a column like any other from there on.
 
 ### 8.2 Running a query
 
@@ -740,6 +746,8 @@ numbers, two texts or two times.
   many rows, and its hint says what probably was meant.
 - A comparison is named as the query prints it without its values (§9) and, when the query came
   from text, by its place in the text.
+- A result carries at most **100** warnings: those of the first hundred such comparisons, in
+  the order of the query. The statistics have every comparison.
 
 A query that hands over a time as a text gets no rows, and is told why:
 
@@ -758,7 +766,7 @@ one: time(…).
 |---|---|---|---|
 | `rowsScanned` | the rows a query reads from its collection | 10 000 000 | 1 000 000 000 000 |
 | `rowsReturned` | the rows of a result, and the records of a `find` | 10 000 | 1 000 000 |
-| `memoryBytes` | the data a query holds at one time: the rows that a `sort` or a `distinct` keeps, and the rows of the result | 64 MiB | 1 GiB |
+| `memoryBytes` | the data a query holds at one time: the rows that a `sort` or a `distinct` keeps, the keys that a `sort` works out for its rows, and the rows of the result | 64 MiB | 1 GiB |
 | `runTime` | how long a query runs | 30 seconds | 1 hour |
 
 - A query that goes beyond a limit ends with `limit_exceeded`. The message names the limit and
@@ -771,16 +779,38 @@ one: time(…).
   of a record (§7 there): the bytes of its columns as compact JSON. A row that is still a record
   counts for its content, its id, and 160 bytes for its names and times. That counts the data.
   The memory a runtime needs to hold it is several times as much.
-- **A text that a query makes** is held to `memoryBytes` too. `concat` is the one function that
-  makes a text longer than what it is given, and stage after stage could double one without
-  end; a text of more bytes than the limit ends the query before it is made.
+- **The keys of a sort.** A `sort` holds, next to each row, the value of each of its keys. A
+  key that is a field of the row (`sort minutes`, `sort route.name`) is held by the row already
+  and counts nothing more. Nor does a key that is the same for every row, which is held once.
+  Every other key, one that is worked out for the row (`sort concat(first, last)`), counts as
+  the bytes of its JSON for as long as the sort holds the row.
+- **A text that a query makes** is held to `memoryBytes` too, in bytes of UTF-8. `concat` is the
+  one function that can make a text longer without end, and stage after stage could double one;
+  a text of more bytes than the limit ends the query before it is made. `upper` and `lower` can
+  make a text longer for a few letters, at most three times in all (§6.2), and are not held to
+  it.
 - A `sort` that is directly followed by a `limit` keeps only the rows that the `limit` lets
-  through and the ones it drops in front of them. So the five largest of a million rows hold
-  five rows, not a million.
-- **Time** is measured by a clock that only runs forward. It is looked at while rows are read,
-  so a query ends a moment after its time is up, not at that instant.
-- A caller that gives up is obeyed in the same way: when the call is cancelled, the query ends
-  within a few hundred rows.
+  through and the ones it drops in front of them, with their keys. So the five largest of a
+  million rows hold five rows, not a million.
+- **Time** is measured by a clock that only runs forward. A lake counts the work of a run, and
+  each time so much work is done it looks at the clock, wherever the run is: between two rows,
+  inside one row, in the middle of a long `like`, and while it works out what is the same for
+  every row, before the first row is read. Work is:
+  - a row that is read from the collection;
+  - a row that comes into a stage, by the number of parts the expressions of the stage have;
+  - the characters of a text that an operator or a function reads;
+  - the steps that `like` takes to fit a text to a pattern;
+  - the items of a list that `in` or `has` looks through;
+  - a comparison of two values, by the length of the shorter of two texts: of `==`, `!=`, `<`,
+    `<=`, `>` and `>=`, of `in` and `has`, of a `sort` and of a `distinct`;
+  - the columns that an `extend` sets.
+
+  So a query ends a moment after its time is up, not at that instant, whatever it is made of
+  and however few rows it reads. What is not interrupted is one operation on one text other
+  than `like`: a search, a change of case, a join. A query can overrun its time by one pass
+  over the longest text it holds.
+- A caller that gives up is obeyed at the same looks: when the call is cancelled, the query
+  ends a moment's work later, also in the middle of a row.
 - The four are set when a lake is opened, together with the three of §7.2, each between 1 (one
   millisecond for `runTime`) and its hard maximum. A lake reports them.
 - They hold for every way of running a query: `query`, `find`, `explain`, and the search of
@@ -861,6 +891,12 @@ how many it deleted. The condition is one expression, as it stands after `where`
 - Then it deletes each as `delete` does. More of them than one batch holds (`batchOperations`,
   data model §7) are deleted in several steps, each of which happens as a whole. When the call
   fails halfway, calling it again deletes the rest.
+- **A record that the search found is deleted by its id,** whatever became of it since. Other
+  writes can happen between the moment of the search and the delete. A record that was written
+  again in between is deleted with what it holds by then, also when the condition is no longer
+  true for it. One that was deleted and written again under the same id is deleted too: the
+  mark is the id. One that was deleted in between and not written again is not counted in the
+  number that comes back.
 - **A condition that is true without looking at a record is refused** (`always_true`): `true`,
   `1 == 1`, a parameter that holds `true`, `x or true`. It would empty the collection, and
   nobody should do that by a slip. The hint names `clear()`, which says what it does. To decide

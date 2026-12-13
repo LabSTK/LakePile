@@ -274,7 +274,7 @@ Every value that enters a lake passes the same checks, through whichever way it 
 | A record id: not empty, and writable as UTF-8 | — | — | `invalid_argument` |
 | The length of a record id, in bytes of UTF-8 (`idBytes`) | 256 | 1024 | `limit_exceeded` |
 | The size of a record's `data` (`recordBytes`): the bytes of its JSON as §3 writes it (compact, not plain), as UTF-8 | 1 MiB | 16 MiB | `limit_exceeded` |
-| The nesting depth of `data`, as §1 counts it (`nestingDepth`) | 64 | 128 | `limit_exceeded` |
+| The nesting depth of `data`, as §1 counts it (`nestingDepth`) | 64 | 127 | `limit_exceeded` |
 | Text and field names in `data`: writable as UTF-8 | — | — | `invalid_argument` |
 | The length of a field name, in bytes of UTF-8 (`keyBytes`) | 1024 | 4096 | `limit_exceeded` |
 | The number of changes committed as one (`batchOperations`) | 100 000 | 1 000 000 | `limit_exceeded` |
@@ -282,6 +282,9 @@ Every value that enters a lake passes the same checks, through whichever way it 
 
 - A limit is set when the lake is opened, between 1 (one second for `aheadOfClock`) and its hard
   maximum. A lake reports its limits.
+- The hard maximum of `nestingDepth` is one level less than the 128 that any value can have. A
+  row of a query that holds the whole content of a record as a column (`project d = _data`) is
+  one level deeper than the content, and no query fails for what a record holds (DamQL §6.1).
 - The size of a record is measured on its JSON, not on what it takes in a file, so that a
   client in any language can work it out, and so that it does not depend on how a lake keeps its
   records. Two runtimes can differ in it by the few bytes by which they differ in writing a
@@ -332,7 +335,8 @@ An entry for a field:
   Fields further down, and the items of a list, are not listed.
 - The records are looked at as they are at one moment, in the order of arrival (DamQL §8,
   rule 11). The limits `rowsScanned` and `runTime` of DamQL §8.4 hold here too, but going beyond
-  one is no failure: the lake stops looking, and `complete` is `false`.
+  one is no failure: the lake stops looking, and `complete` is `false`. The time is looked at
+  by the work done, as for a query: a record that is read, and each field that is counted.
 - At most **1000** fields are listed, the first thousand that are met. When the records have
   more, `complete` is `false`.
 - The entries are in the order of their paths, as §2 orders texts.

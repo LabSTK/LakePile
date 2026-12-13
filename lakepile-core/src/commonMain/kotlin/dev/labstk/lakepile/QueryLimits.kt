@@ -31,11 +31,16 @@ public data class QueryLimits(
     val rowsReturned: Int = 10_000,
     /**
      * The most data a query holds at one time, in bytes: the rows that a `sort` or a `distinct`
-     * keeps, and the rows of its result, each counted as its compact JSON. The memory it takes to
-     * hold them is several times as much. Default 64 MiB, at most 1 GiB.
+     * keeps, the keys that a `sort` works out for them, and the rows of its result, each counted
+     * as its compact JSON. The memory it takes to hold them is several times as much. A text that
+     * `concat` makes is held to it too. Default 64 MiB, at most 1 GiB.
      */
     val memoryBytes: Long = 64L * 1024 * 1024,
-    /** How long a query may run. Default 30 seconds, at most 1 hour, and at least 1 millisecond. */
+    /**
+     * How long a query may run. The lake looks at its clock by the work a query does, so the
+     * limit holds for a query that is slow inside a few rows as for one that reads many. Default
+     * 30 seconds, at most 1 hour, and at least 1 millisecond.
+     */
     val runTime: Duration = 30.seconds,
 ) {
     init {

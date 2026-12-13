@@ -202,6 +202,9 @@ public interface PileCollection {
      * nothing before it has found them all. Many records are deleted in several steps; when the
      * call fails halfway, call it again.
      *
+     * A record that was found is deleted by its id, whatever became of it since: also when it was
+     * written again before the delete, and the condition is no longer true for it.
+     *
      * A condition that is true without looking at a record (`true`, `1 == 1`) fails with
      * `invalid_query`: it would empty the collection, which [clear] does by its name.
      */

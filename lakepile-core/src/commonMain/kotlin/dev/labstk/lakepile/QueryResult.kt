@@ -24,7 +24,8 @@ public class QueryResult(
 
     /**
      * What the query may not have meant. A result with a warning is the whole and right answer
-     * to the query as it was written.
+     * to the query as it was written. At most 100 come back; [statistics] has every comparison
+     * that could not be made.
      */
     public val warnings: List<Diagnostic> = frozen(warnings)
 
