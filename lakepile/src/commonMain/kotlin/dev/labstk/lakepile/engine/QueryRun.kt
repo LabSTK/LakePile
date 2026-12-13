@@ -36,6 +36,9 @@ private const val WORK_BETWEEN_LOOKS = 65_536L
 /** What reading one row from the collection counts for: reading is the dearest thing a run does. */
 private const val WORK_OF_A_ROW_READ = 256L
 
+/** The most warnings a result carries, as the checks of a query give a hundred diagnostics at most. */
+private const val MAX_WARNINGS = 100
+
 /** The most fields `describe` lists. */
 private const val MAX_FIELDS_DESCRIBED = 1000
 
@@ -245,22 +248,28 @@ internal class QueryRun(
             },
         )
 
-    /** A warning for each comparison that was true for no row and false, in some, for the kinds of its sides alone. */
+    /**
+     * A warning for each comparison that was true for no row and false, in some, for the kinds of
+     * its sides alone: for the first hundred of them. The statistics have them all.
+     */
     private fun warnings(): List<Diagnostic> =
-        plan.comparisons.mapNotNull { comparison ->
-            if (comparison.trueRows > 0) return@mapNotNull null
-            val (kinds, rows) = comparison.mismatches.maxByOrNull { it.value } ?: return@mapNotNull null
-            checked.diagnostic(
-                "kind_mismatch",
-                "The comparison ${comparison.expr} was true for no row: in ${rowCount(rows)} it compared " +
-                    "${withArticle(kinds.first)} with ${withArticle(kinds.second)}",
-                whatToDoAbout(comparison.expr, kinds.first, kinds.second),
-                Diagnostic.Severity.Warning,
-                comparison.stage,
-                comparison.slot,
-                comparison.path,
-            )
-        }
+        plan.comparisons
+            .asSequence()
+            .mapNotNull { comparison ->
+                if (comparison.trueRows > 0) return@mapNotNull null
+                val (kinds, rows) = comparison.mismatches.maxByOrNull { it.value } ?: return@mapNotNull null
+                checked.diagnostic(
+                    "kind_mismatch",
+                    "The comparison ${comparison.expr} was true for no row: in ${rowCount(rows)} it compared " +
+                        "${withArticle(kinds.first)} with ${withArticle(kinds.second)}",
+                    whatToDoAbout(comparison.expr, kinds.first, kinds.second),
+                    Diagnostic.Severity.Warning,
+                    comparison.stage,
+                    comparison.slot,
+                    comparison.path,
+                )
+            }.take(MAX_WARNINGS)
+            .toList()
 }
 
 private val NAMES_OF_A_RECORD = listOf(ID, CREATED_AT, INGESTED_AT, UPDATED_AT)

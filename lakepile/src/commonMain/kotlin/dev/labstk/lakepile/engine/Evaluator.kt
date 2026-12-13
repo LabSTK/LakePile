@@ -12,6 +12,7 @@ import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.QueryParams
 import dev.labstk.lakepile.readTime
 import dev.labstk.lakepile.timeOfMilliseconds
+import dev.labstk.lakepile.utf8Bytes
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.truncate
@@ -637,9 +638,9 @@ private fun substr(arguments: Array<PileValue>): PileValue {
 }
 
 /**
- * The texts, joined. It is the one function that makes a text longer than what it was given, and
- * stage after stage could double one without end: so what it makes is held to the limit on what
- * a query holds, and fails beyond it before the text is made.
+ * The texts, joined. It is the one function that makes a text longer without end: stage after
+ * stage could double one. So what it makes is held to the limit on what a query holds, in bytes
+ * of UTF-8, and fails beyond it before the text is made.
  */
 private fun concat(
     arguments: Array<PileValue>,
@@ -647,8 +648,15 @@ private fun concat(
 ): PileValue {
     var length = 0L
     for (argument in arguments) length += (argument as? PileValue.Text)?.value?.length ?: return PileValue.Null
-    // A character takes at least one byte, so a text of more characters than the limit has bytes is too long.
-    if (length > mostBytes) {
+    // A unit of a text takes at least one byte and at most three. So only a text between a third of the limit and the
+    // limit has to be measured.
+    val tooLong =
+        when {
+            length > mostBytes -> true
+            length * MOST_BYTES_OF_A_UNIT <= mostBytes -> false
+            else -> arguments.sumOf { utf8Bytes((it as PileValue.Text).value) } > mostBytes
+        }
+    if (tooLong) {
         throw LakePileException.LimitExceeded(
             "A text that concat makes takes more than $mostBytes bytes.",
             "The limit is the one on what a query holds: queryLimits = QueryLimits(memoryBytes = …), at most ${QueryLimits.MAX_MEMORY_BYTES}.",
@@ -658,6 +666,9 @@ private fun concat(
     for (argument in arguments) joined.append((argument as PileValue.Text).value)
     return PileValue.Text(joined.toString())
 }
+
+/** The most bytes of UTF-8 that one unit of a text takes: a pair of surrogates takes four for its two. */
+private const val MOST_BYTES_OF_A_UNIT = 3
 
 /** A function of one text that gives a text, and null for anything else. */
 private fun ofText(change: (String) -> String): (Array<PileValue>) -> PileValue =

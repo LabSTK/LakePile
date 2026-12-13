@@ -163,7 +163,9 @@ private fun sortKeys(
         val descending = key.direction == SortDirection.Descending
         // Going up, null and missing come first; going down, last; unless the key says where.
         val nullsFirst = key.nulls?.let { it == NullsPosition.First } ?: !descending
-        SortKeyPlan(compiler.compile(key.expr, index, slot), descending, nullsFirst)
+        val compiled = compiler.compile(key.expr, index, slot)
+        // A field is held by the row it is read from, and a value that is the same for every row is held once.
+        SortKeyPlan(compiled, descending, nullsFirst, countsAsHeld = key.expr !is Expr.Field && !compiled.constant)
     }
 
 /**
@@ -372,6 +374,8 @@ internal class SortKeyPlan(
     val expr: Compiled,
     val descending: Boolean,
     val nullsFirst: Boolean,
+    /** Whether a value of this key is data that a sort holds besides its row: a value that was worked out for the row. */
+    val countsAsHeld: Boolean,
 )
 
 /** One step of a plan. It counts the rows of the run it is made for. */
@@ -521,13 +525,27 @@ private class Keyed(
     val row: Row,
     val keys: Array<PileValue?>,
     val arrived: Long,
-)
+    /** The bytes of the keys that were worked out for the row, as JSON: a step that holds the row holds them too. */
+    private val bytesOfKeys: Long,
+) {
+    /** What the row and its keys count for against the limit on memory. */
+    val bytes: Long get() = row.bytes + bytesOfKeys
+}
 
 private fun keyed(
     row: Row,
     keys: List<SortKeyPlan>,
     arrived: Long,
-): Keyed = Keyed(row, Array(keys.size) { keys[it].expr.value(row) }, arrived)
+): Keyed {
+    var bytesOfKeys = 0L
+    val values =
+        Array(keys.size) { index ->
+            val value = keys[index].expr.value(row)
+            if (value != null && keys[index].countsAsHeld) bytesOfKeys += jsonBytes(value)
+            value
+        }
+    return Keyed(row, values, arrived, bytesOfKeys)
+}
 
 /**
  * The order of a `sort`: key by key, and rows that are equal in every key as they came in. Each
@@ -572,13 +590,14 @@ internal class SortStep(
         sequence {
             val held = ArrayList<Keyed>()
             for (row in input) {
-                budget.hold(row.bytes)
-                held += keyed(row, keys, held.size.toLong())
+                val keyed = keyed(row, keys, held.size.toLong())
+                budget.hold(keyed.bytes)
+                held += keyed
             }
             held.sortWith(orderOf(keys, budget))
             for (each in held) {
-                // Whoever takes the row holds it from here on.
-                budget.release(each.row.bytes)
+                // Whoever takes the row holds it from here on, and nobody holds its keys.
+                budget.release(each.bytes)
                 yield(each.row)
             }
         }
@@ -608,19 +627,19 @@ internal class TopStep(
             for (row in input) {
                 val candidate = keyed(row, keys, arrived++)
                 if (heap.size < wanted) {
-                    budget.hold(row.bytes)
+                    budget.hold(candidate.bytes)
                     heap += candidate
                     siftUp(heap, heap.lastIndex, order)
                 } else if (order.compare(candidate, heap[0]) < 0) {
-                    budget.release(heap[0].row.bytes)
-                    budget.hold(row.bytes)
+                    budget.release(heap[0].bytes)
+                    budget.hold(candidate.bytes)
                     heap[0] = candidate
                     siftDown(heap, 0, order)
                 }
             }
             heap.sortWith(order)
             for ((index, each) in heap.withIndex()) {
-                budget.release(each.row.bytes)
+                budget.release(each.bytes)
                 if (index >= limit.offset) yield(each.row)
             }
         }

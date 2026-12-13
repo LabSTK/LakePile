@@ -114,6 +114,48 @@ class QueryLimitsRunTest {
         }
 
     @Test
+    fun theKeysASortWorksOutCountAsDataItHolds(): TestResult =
+        queryTest(queryLimits = QueryLimits(memoryBytes = 20_000)) { under ->
+            // Ten small rows, some 3000 bytes together. A key of 3000 characters for each is more than the limit.
+            under.storeMany(10, padding = 100)
+            val lake = under.lake
+            val longKey = "concat(" + List(30) { "pad" }.joinToString() + ")"
+
+            val sorted = assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events | sort $longKey desc | project n") }
+            assertEquals("The query holds more than 20000 bytes of rows at one time.", sorted.message)
+            // A limit behind the sort that keeps more rows than fit does not help.
+            assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events | sort $longKey desc | limit 8 | project n") }
+            assertFailsWith<LakePileException.LimitExceeded> { lake.collection("events").find("sort $longKey desc") }
+
+            // A limit that keeps few rows holds few keys. A key that is a field of the row is held by the row already,
+            // and one that is the same for every row is held once.
+            assertEquals(2, lake.query("from events | sort $longKey desc | limit 2 | project n").rows.size)
+            assertEquals(10, lake.query("from events | sort pad, n desc | project n").rows.size)
+            assertEquals(10, lake.query("from events | sort :long, n desc | project n", "long" to "x".repeat(3000)).rows.size)
+            // What a sort hands on it no longer holds, its keys included: this query sorts twice.
+            assertEquals(5, lake.query("from events | where n < 5 | sort $longKey | sort $longKey desc | project n").rows.size)
+        }
+
+    @Test
+    fun aResultCarriesAHundredWarningsAtMost(): TestResult =
+        queryTest { under ->
+            under.storeMany(3)
+            // A hundred and fifty comparisons of a number with a text, none of which is ever true.
+            val never = "extend " + List(150) { "c$it = n < \"a\"" }.joinToString() + " | project n"
+
+            val result = under.lake.query("from events | $never")
+
+            assertEquals(100, result.warnings.size)
+            assertEquals(150, result.statistics.kindMismatches.size, "the statistics still have every comparison")
+            assertEquals(
+                100,
+                under.lake
+                    .explain("from events | $never")
+                    .warnings.size,
+            )
+        }
+
+    @Test
     fun aTextThatAQueryMakesCannotGrowBeyondTheLimitOnMemory(): TestResult =
         queryTest(queryLimits = QueryLimits(memoryBytes = 2000)) { under ->
             under.storeMany(2, padding = 300)
@@ -135,6 +177,16 @@ class QueryLimitsRunTest {
                 lake.collection("events").deleteWhere("concat(pad, pad, pad, pad, pad, pad, pad) == \"x\"")
             }
             assertEquals(2, lake.query("from events | extend twice = concat(pad, pad) | project n, size = len(twice)").rows.size)
+            // The limit is in bytes, as the message says: a hundred euro signs are three hundred bytes.
+            val euros = "€".repeat(100)
+            val six = lake.query("from events | project size = len(concat(:t, :t, :t, :t, :t, :t))", "t" to euros)
+            assertEquals(PileValue.Int(600), six.rows.first()["size"])
+            assertFailsWith<LakePileException.LimitExceeded> {
+                lake.query("from events | project size = len(concat(:t, :t, :t, :t, :t, :t, :t))", "t" to euros)
+            }
+            assertFailsWith<LakePileException.LimitExceeded> {
+                lake.query("from events | project size = len(concat(pad, :t, :t, :t, :t, :t, :t))", "t" to euros)
+            }
         }
 
     @Test
