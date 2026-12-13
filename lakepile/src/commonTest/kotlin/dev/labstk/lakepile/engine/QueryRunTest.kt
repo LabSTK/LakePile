@@ -3,6 +3,7 @@ package dev.labstk.lakepile.engine
 import dev.labstk.lakepile.Diagnostic
 import dev.labstk.lakepile.KindMismatch
 import dev.labstk.lakepile.LakePileException
+import dev.labstk.lakepile.PileLimits
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.Query
 import dev.labstk.lakepile.RecordDraft
@@ -260,6 +261,22 @@ class QueryRunTest {
             assertEquals(listOf("_id", "_createdAt", "_ingestedAt", "_updatedAt", "x", "inner", "innerData"), odd.fields.keys.toList())
             // A column that a query itself gives one of these names is a column like any other.
             assertEquals(PileValue.Int(7), lake.query("from odd | extend _data = 7").rows.single()["_data"])
+        }
+
+    @Test
+    fun noQueryFailsForHowDeepARecordIsNested(): TestResult =
+        queryTest(limits = PileLimits(nestingDepth = 127)) { under ->
+            // As deep as any lake takes a record. A row that holds the whole content as a column is one level deeper.
+            var deep: PileValue = PileValue.Int(1)
+            repeat(126) { deep = PileValue.Object(mapOf("in" to deep)) }
+            under.lake.collection("deep").add(PileValue.Object(mapOf("in" to deep, "n" to PileValue.Int(1))))
+            val lake = under.lake
+
+            assertEquals(1, lake.query("from deep").rows.size)
+            assertEquals(1, lake.query("from deep | project d = _data").rows.size)
+            assertEquals(1, lake.query("from deep | distinct d = _data").rows.size)
+            assertEquals(1, lake.query("from deep | extend d = _data").rows.size)
+            assertEquals(1, lake.query("from deep | sort _data | project d = _data, n").rows.size)
         }
 
     @Test

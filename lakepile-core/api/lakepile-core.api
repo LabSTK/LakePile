@@ -595,6 +595,7 @@ public final class dev/labstk/lakepile/PileLimits {
 	public static final field MAX_BATCH_OPERATIONS I
 	public static final field MAX_ID_BYTES I
 	public static final field MAX_KEY_BYTES I
+	public static final field MAX_NESTING_DEPTH I
 	public static final field MAX_RECORD_BYTES I
 	public fun <init> ()V
 	public synthetic fun <init> (IIIIIJILkotlin/jvm/internal/DefaultConstructorMarker;)V

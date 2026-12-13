@@ -840,6 +840,8 @@ final class dev.labstk.lakepile/PileLimits { // dev.labstk.lakepile/PileLimits|n
             final fun <get-MAX_ID_BYTES>(): kotlin/Int // dev.labstk.lakepile/PileLimits.Companion.MAX_ID_BYTES.<get-MAX_ID_BYTES>|<get-MAX_ID_BYTES>(){}[0]
         final const val MAX_KEY_BYTES // dev.labstk.lakepile/PileLimits.Companion.MAX_KEY_BYTES|{}MAX_KEY_BYTES[0]
             final fun <get-MAX_KEY_BYTES>(): kotlin/Int // dev.labstk.lakepile/PileLimits.Companion.MAX_KEY_BYTES.<get-MAX_KEY_BYTES>|<get-MAX_KEY_BYTES>(){}[0]
+        final const val MAX_NESTING_DEPTH // dev.labstk.lakepile/PileLimits.Companion.MAX_NESTING_DEPTH|{}MAX_NESTING_DEPTH[0]
+            final fun <get-MAX_NESTING_DEPTH>(): kotlin/Int // dev.labstk.lakepile/PileLimits.Companion.MAX_NESTING_DEPTH.<get-MAX_NESTING_DEPTH>|<get-MAX_NESTING_DEPTH>(){}[0]
         final const val MAX_RECORD_BYTES // dev.labstk.lakepile/PileLimits.Companion.MAX_RECORD_BYTES|{}MAX_RECORD_BYTES[0]
             final fun <get-MAX_RECORD_BYTES>(): kotlin/Int // dev.labstk.lakepile/PileLimits.Companion.MAX_RECORD_BYTES.<get-MAX_RECORD_BYTES>|<get-MAX_RECORD_BYTES>(){}[0]
 

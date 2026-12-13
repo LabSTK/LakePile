@@ -320,7 +320,7 @@ internal fun timeOutOfRange(): LakePileException =
 internal fun nestingTooDeep(): LakePileException =
     LakePileException.LimitExceeded(
         "A value is nested more than ${PileValue.MAX_NESTING_DEPTH} levels deep.",
-        "Flatten the structure. No lake accepts more than ${PileValue.MAX_NESTING_DEPTH} levels.",
+        "Flatten the structure. No value can be nested deeper, and a lake takes a record of at most ${PileLimits.MAX_NESTING_DEPTH} levels.",
     )
 
 /** Cuts [instant] to whole milliseconds, and refuses one outside the years 0000 to 9999. */

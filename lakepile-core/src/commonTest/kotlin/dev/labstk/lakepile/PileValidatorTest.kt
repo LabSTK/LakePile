@@ -240,7 +240,7 @@ class PileValidatorTest {
         PileLimits(
             recordBytes = PileLimits.MAX_RECORD_BYTES,
             idBytes = PileLimits.MAX_ID_BYTES,
-            nestingDepth = PileValue.MAX_NESTING_DEPTH,
+            nestingDepth = PileLimits.MAX_NESTING_DEPTH,
             keyBytes = PileLimits.MAX_KEY_BYTES,
             batchOperations = PileLimits.MAX_BATCH_OPERATIONS,
             aheadOfClock = PileLimits.MAX_AHEAD_OF_CLOCK,
@@ -252,7 +252,9 @@ class PileValidatorTest {
         assertEquals("The limit recordBytes must be between 1 and 16777216; 16777217 is not.", failure.message)
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(recordBytes = 0) }
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(idBytes = 1025) }
-        assertFailsWith<LakePileException.InvalidArgument> { PileLimits(nestingDepth = 129) }
+        // One level below what a value can be nested: a row of a query that holds a whole content is one level deeper than it.
+        val tooDeep = assertFailsWith<LakePileException.InvalidArgument> { PileLimits(nestingDepth = 128) }
+        assertEquals("The limit nestingDepth must be between 1 and 127; 128 is not.", tooDeep.message)
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(keyBytes = -1) }
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(batchOperations = 1_000_001) }
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(aheadOfClock = 24.hours + 1.milliseconds) }
