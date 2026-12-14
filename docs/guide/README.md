@@ -8,6 +8,7 @@ a user can call adds its page here first.
 | [Store anything, without a class](store-anything.md) | A lake in memory: storing, reading, changing and deleting records, and what a failure looks like |
 | [Write a query](write-a-query.md) | A query in Kotlin and as DamQL text: building, printing and checking one, where its values go, and what a mistake looks like |
 | [Run a query](run-a-query.md) | Running a query for rows and for records, the order rows come in, the warning for a comparison that can never be true, the limits, `explain`, deleting by a condition, and `describe` |
+| [Ask a question](ask-a-question.md) | Totals per group with `summarize` and the aggregates, windows of time with `bucket`, the time zone of a query, and a day on which the clocks change |
 
 ## How this guide is kept true
 

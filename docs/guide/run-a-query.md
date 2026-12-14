@@ -175,12 +175,7 @@ written again is a new record, and comes last.
   other.
 - A `sort` keeps rows that it finds equal in the order they came in.
 
-## What a query can do in this version
-
-`where`, `extend`, `project`, `sort`, `limit` and `distinct` run. Grouping (`summarize`), the
-functions of the calendar (`bucket`, `shift`, `year`, `month`, `day`, `weekday`, `hour`), a time
-without a zone (`@2026-11-22`) and the time zone of a query come with the next version. A query
-that uses one is refused with the code `not_supported_yet`, and is not run halfway.
+## Times in a query
 
 A time with `Z` or an offset is a value like any other, and times can be subtracted and moved:
 
@@ -188,6 +183,9 @@ A time with `Z` or an offset is a value like any other, and times can be subtrac
 from workouts | where _createdAt > now() - 7d
 from workouts | where _createdAt >= @2026-11-01T00:00:00Z | extend ageInDays = (now() - _createdAt) / 1d
 ```
+
+Totals per group, windows of time and the time zone of a query are on the page
+[Ask a question](ask-a-question.md).
 
 ## When a comparison can never be true
 
