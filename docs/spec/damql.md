@@ -4,10 +4,8 @@ This is the normative description of DamQL, the query language of LakePile: what
 how it is written as text, how it is printed, and what is checked before it runs. Where it and
 the code differ, one of them has a bug.
 
-Status: version 0.1.7. A query can be written, checked, printed and run. A lake runs the stages
-`where`, `extend`, `project`, `sort`, `limit` and `distinct`. `summarize`, the functions of the
-calendar and the time zone of a query are part of the language, and a later version runs them
-(§8.2). Everything here can still change between `0.x` versions.
+Status: version 0.1.9. A query can be written, checked, printed and run, and a lake runs every
+part of the language. Everything here can still change between `0.x` versions.
 
 Values, their kinds and their order are those of [the data model](data-model.md).
 
@@ -91,7 +89,7 @@ Operators and functions are both calls. `a + 1` is the call `+` with two argumen
 
 A duration and a local time are not values: neither can be stored, and neither can be a
 parameter. A duration keeps its unit (`7d` is not `1w`). A local time becomes a point in time
-only when the query runs, in the query's time zone (§8).
+only when the query runs, in the query's time zone (§8.7).
 
 ### What a model refuses
 
@@ -160,8 +158,8 @@ Outside text literals, quoted names and comments, a query is written in ASCII.
 
   | Form | Example | Is |
   |---|---|---|
-  | a date | `@2026-11-22` | a local time: midnight of that day in the query's time zone |
-  | a date and a time of day | `@2026-11-22T10:00:00` | a local time, in the query's time zone |
+  | a date | `@2026-11-22` | a local time: the start of that day in the query's time zone (§8.7) |
+  | a date and a time of day | `@2026-11-22T10:00:00` | a local time, in the query's time zone (§8.7) |
   | the same with `Z` or an offset | `@2026-11-22T10:00:00Z`, `@2026-11-22T12:00:00+02:00` | a literal of kind `Time` |
 
   The time of day is `HH:MM:SS` with an optional fraction of one to nine digits; digits beyond
@@ -396,14 +394,14 @@ with another number cannot be made (§2), and a function with another number is 
 | `round` | 1 or 2 | |
 | `now` | 0 | |
 | `time`, `year`, `month`, `day`, `weekday`, `hour` | 1 | |
-| `bucket`, `shift` | 2 | |
+| `bucket` | 2 | |
 | `has` | 2 | |
 | `typeOf` | 1 | |
 | `count` | 0 or 1 | yes |
 | `sum`, `avg`, `min`, `max`, `countDistinct`, `first`, `last` | 1 | yes |
 | `argMax`, `argMin` | 2 | yes |
 
-What each of them does is in §6.1 and §6.2. Every function is pure: none reads a file, the
+What each of them does is in §6.1, §6.2 and §6.3. Every function is pure: none reads a file, the
 network, the environment or a clock, apart from `now`, which is the one moment the whole run of
 a query shares (§8). There are no regular expressions.
 
@@ -455,8 +453,8 @@ arithmetic takes a time.
 milliseconds wherever a value can stand: `90s` is `90000`, and `1d` is `86400000`. So
 `(now() - _createdAt) / 1d` is an age in days, and `_createdAt > now() - 7d` keeps the last
 seven days. A duration in months or years has no fixed length and is no number. It is refused
-before the query runs (`misplaced_duration`, §7), with a hint to use `shift`, everywhere but as
-the unit of `bucket` and `shift`.
+before the query runs (`misplaced_duration`, §7) everywhere but as the unit of `bucket`. The
+hint says so, and to write a length of time in days.
 
 **Texts.**
 
@@ -496,12 +494,77 @@ the unit of `bucket` and `shift`.
 | `now()` | the moment the run of the query started, a `Time`. Every row sees the same (§8 rule 10) |
 | `time(x)` | a `Time` as it is; a text in the form of RFC 3339 with `Z` or an offset, as the data model reads one; an `Int` as that many milliseconds since 1970-01-01T00:00:00Z |
 | `has(list, value)` | `true` when `list` is a list and `value == item` holds for one of its items |
+| `year(t)`, `month(t)`, `day(t)`, `hour(t)` | of a time, the year, the month (1 to 12), the day of the month (1 to 31) and the hour (0 to 23) that a calendar and a clock in the query's time zone show at that moment, each an `Int` |
+| `weekday(t)` | of a time, the day of the week in the query's time zone, an `Int`: 1 for Monday to 7 for Sunday |
+| `bucket(t, unit)` | of a time, the start of the window of time that it lies in, a `Time`. The unit says how long the windows are (below) |
 
 Whatever a row of this table does not name gives null, and `false` with `exists` and `has`:
-`lower(5)` is null, and so is `len` of an object.
+`lower(5)` is null, and so are `len` of an object and `year` of a text.
 
-`bucket`, `shift`, `year`, `month`, `day`, `weekday`, `hour` and the aggregates are specified
-with the version that runs them. Until then a lake refuses a query that uses one (§8.2).
+**The windows of `bucket`.** `bucket` cuts time into windows that follow one another without a
+gap, and gives the start of the one a time lies in. So every time of one window gives the same
+value, which is what a `summarize` groups by. The unit is written as a duration (§3.1):
+
+| Unit | The windows |
+|---|---|
+| `s`, `m`, `h`, with any amount from 1 | have that fixed length and are laid end to end from 1970-01-01T00:00:00Z. `bucket(t, 15m)` starts a window at every quarter of an hour, and `bucket(t, 6h)` at 00:00, 06:00, 12:00 and 18:00 UTC |
+| `1d` | are the days of the calendar in the query's time zone: each starts with the first moment of its day there |
+| `1w` | are the weeks of the calendar there, each starting with the first moment of its Monday |
+| `1mo` | are the months of the calendar there, each starting with the first moment of its first day |
+| `1y` | are the years of the calendar there, each starting with the first moment of 1 January |
+
+- The windows of seconds, minutes and hours do not depend on the time zone and not on when the
+  query runs: the same query cuts time the same way on every run. In a time zone that is not a
+  whole number of windows away from UTC they do not start at a round time of the local clock:
+  those of `6h` start at 01:00, 07:00, 13:00 and 19:00 in `Europe/Warsaw` in winter, and those
+  of `1h` at half past in `Asia/Kolkata`.
+- A day of the calendar is 23 or 25 hours long when the clocks change, and its window is as
+  long as the day.
+- Anything else in the place of the unit is refused before the query runs (`invalid_unit`, §7):
+  a number, a field or a parameter; an amount of 0; an amount other than 1 of days, weeks,
+  months or years; and a length of more than 2 to the power of 63 milliseconds.
+- Periods that are counted back from the moment a query runs are arithmetic, not windows:
+  `floor((now() - _createdAt) / 15m)` is how many quarters of an hour ago a record was made.
+
+### 6.3 What the aggregates do
+
+An aggregate stands in a `summarize` (§8.1) and gives one value for the rows of a group. Each
+works its arguments out for every row of the group, in the order the rows come in.
+
+| Aggregate | Gives |
+|---|---|
+| `count()` | the number of rows |
+| `count(x)` | the number of rows in which `x` is there and not null |
+| `sum(x)` | the sum of the numbers among the values of `x`. `0` when there is none |
+| `avg(x)` | their sum divided by how many they are, a `Float`. Null when there is none |
+| `min(x)`, `max(x)` | the value of `x` that stands first, or last, in the order of the data model. Null when there is none |
+| `countDistinct(x)` | how many different values `x` has. Two values are the same when `==` holds for them |
+| `first(x)`, `last(x)` | the first, or the last, value of `x` in the order the rows come in. Null when there is none |
+| `argMax(by, value)`, `argMin(by, value)` | `value` of the row in which `by` is largest, or smallest, in the order of the data model. Null when no row has a `by` |
+
+- **Every aggregate skips null and missing.** A row in which the argument is null or missing
+  counts for nothing: not for `count(x)`, not as the `first`, not as the smallest. `sum` and
+  `avg` also skip every value that is not a number. `argMax` and `argMin` skip the rows in
+  which `by` is null or missing; the `value` of the row they choose is given as it is, and as
+  null when it is missing.
+- **`min` and `max` take every kind.** Over values of several kinds the order of the data model
+  decides, so a number is below a time and a time below a text. Of several values that stand at
+  the same place, `1` and `1.0`, the first one met is given. So it is for the rows that are
+  equal in the `by` of `argMax` and `argMin`: the first of them is chosen.
+- **A sum of whole numbers is exact.** The `Int`s of a group are added without a limit on the
+  total while they are added, so the sum is the same in whatever order the rows come. It is an
+  `Int`.
+- **A sum that no `Int` can hold is null, with a warning.** An `Int` has 64 bits. When the
+  total of a group lies outside them, the sum of that group is null and the result carries the
+  warning `sum_too_large` (§8.3): a sum is never made approximate without a word. `avg` has no
+  such limit: its answer is a `Float`.
+- **A sum with a fractional number in it is a `Float`, and approximate.** The whole numbers are
+  added exactly and made the nearest `Float`, the fractional ones are added to one another in
+  the order of the rows, and the two totals are added. A `Float` holds some fifteen digits, so
+  such a sum can differ from the sum on paper in its last digits, and by the order of the rows
+  there. `0.1` is not exactly a tenth before anything is added. An application that needs
+  exact amounts, of money for example, stores whole numbers: cents. A sum or an average that
+  is not finite is null, with the same warning.
 
 ## 7. Checks before a query runs
 
@@ -512,7 +575,7 @@ Reading a text and checking a model never fail with an exception. They give **di
 | `code` | one of the codes below, for programs |
 | `message` | a sentence for people: what was found, what was expected, and where |
 | `hint` | what to do, when there is something useful to say |
-| `severity` | `error` or `warning`. Every check of this section gives an error. The one warning comes with a result (§8.3) |
+| `severity` | `error` or `warning`. Every check of this section gives an error. The warnings come with a result (§8.3) |
 | `start`, `end` | where in the text, when the query came from text: `start` is the first unit of the fault and `end` the one after its last |
 
 **Positions.** `start` and `end` count from 0 in the units of UTF-16, which is how a string is
@@ -551,7 +614,8 @@ then its expression. In a `summarize` the aggregates come before the group colum
 | `unknown_parameter` | The query uses a parameter that was not given. Checked only when the parameters are known |
 | `duplicate_column` | One stage gives two of its columns the same name (§7.1) |
 | `unnamed_column` | A column has no name and none can be made for it (§7.1) |
-| `misplaced_duration` | A duration in months or years stands where a value is expected: anywhere but as the unit of `bucket` and `shift` (§6.1). The hint says to use `shift` |
+| `misplaced_duration` | A duration in months or years stands where a value is expected: anywhere but as the unit of `bucket` (§6.1). The hint says that months and years are units of `bucket`, and to write a length of time in days |
+| `invalid_unit` | The second argument of `bucket` is not a unit it takes (§6.2): it is no duration, its amount is 0, it is more than one day, week, month or year, or it is longer than a whole number of milliseconds can say |
 | `invalid_collection_name` | The source is not a collection name an application can use (data model §7) |
 | `not_record_preserving` | Records were asked for, and the query has a stage other than `where`, `sort` and `limit` |
 | `query_too_long` | The text is longer than the limit `textBytes` |
@@ -561,7 +625,8 @@ then its expression. In a `summarize` the aggregates come before the group colum
 A message for a misspelled stage, option, function or unit suggests the nearest one
 ("Did you mean 'bucket'?"), and a word of another query language suggests DamQL's own
 (`select`: `project`). So does a form of another language: a list in parentheses
-(`type in (1, 2, 3)`), `sort by a`, and `count(*)`.
+(`type in (1, 2, 3)`), `sort by a`, and `count(*)`. A function that DamQL left out names
+what to write in its place: `coalesce`, `integerDivide` and `shift`.
 
 A lake that is handed a query with an error does not run it: it fails with `invalid_query`, or
 with `limit_exceeded` for the last three codes. §8.2 says what else a lake checks before it
@@ -636,16 +701,16 @@ These rules say what the rows of a query are, on whichever lake it runs.
 8. **A duration keeps its unit**, and what it means depends on where it stands.
    - In arithmetic, `s`, `m`, `h`, `d` and `w` are an exact number of milliseconds (`1d` is
      86 400 000), an `Int`. `mo` and `y` have no fixed length and are refused there.
-   - As the unit of `bucket` and `shift`, `s`, `m` and `h` are fixed lengths, and `d`, `w`, `mo`
-     and `y` are units of the calendar in the query's time zone: a day is a local day (23 or 25
-     hours long when the clocks change), and a week starts on Monday. This argument is written
-     as a duration; a number or a parameter there is refused.
+   - As the unit of `bucket`, `s`, `m` and `h` are fixed lengths, and `d`, `w`, `mo` and `y`
+     are units of the calendar in the query's time zone: a day is a local day (23 or 25 hours
+     long when the clocks change), and a week starts on Monday. This argument is written as a
+     duration; a number or a parameter there is refused (§6.2).
    - `Time - Time` is an `Int` of milliseconds, and `Time ± Int` is a `Time`. So
      `(now() - _createdAt) / 1d` is an age in days.
 9. **The time zone** of a query is UTC unless the query sets one. It decides what a local time
-   is (`@2026-11-22` is midnight of that day there; with no zone set, the same as
-   `@2026-11-22T00:00:00Z`), and where the days, weeks, months and years of `bucket`, `shift`
-   and the date functions begin.
+   is (`@2026-11-22` is the start of that day there; with no zone set, the same as
+   `@2026-11-22T00:00:00Z`), where the days, weeks, months and years of `bucket` begin, and
+   what `year`, `month`, `day`, `weekday` and `hour` give. §8.7 has the rules.
 10. **`now()`** is one moment for the whole run of a query: every row sees the same.
 11. **The order of rows.** `from` gives the rows of a collection in the order in which the lake
     first stored their records: by `_ingestedAt`, the earliest first, and records with the same
@@ -671,7 +736,16 @@ called *record-preserving*. Any other stage gives rows that are no longer record
 | `distinct …` | gives one row for each different combination of the values of its columns, with exactly those columns, at the place of the first row that had the combination. Two values are the same here when `==` holds for them, and of two that are the same the first one met is reported |
 | `sort k, …` | puts the rows in the order of its first key; rows that are equal in it in the order of the next key, and so on (rule 5). Rows that are equal in every key keep the order they came in |
 | `limit n offset m` | drops the first `m` rows and lets the next `n` through |
-| `summarize` | is not run by this version (§8.2) |
+| `summarize a, … by g, …` | puts the rows into groups, and gives one row for each group: the group columns `g, …` with the values the group has in them, and then one column for each aggregate `a, …` with what it gives for the rows of the group (§6.3) |
+
+- **The groups of a `summarize`.** Two rows are in one group when `==` holds between their
+  values of every group column, a missing one counting as null (rule 5). The groups come in the
+  order in which the first row of each came in. Of the values that are the same, `1` and `1.0`,
+  the one of that first row is given, and a missing one is given as null. So every row of a
+  `summarize` has all its columns.
+- **A `summarize` without `by`** takes all rows as one group and gives exactly one row, also
+  when no row comes in: `count()` is then `0`, `sum(x)` is `0`, and every other aggregate is
+  null. With `by` and no row coming in, it gives no row.
 
 - **A column that is missing.** When the expression of a column of `extend` or `project` is
   missing, the row has no such column afterwards. Missing is not a value; null is one, and
@@ -704,7 +778,7 @@ then makes four checks of its own:
 |---|---|
 | `missing_source` | A query without a source is handed to a lake. The hint says to start it with `from`, or to hand it to a collection |
 | `wrong_source` | A query that names one collection is handed to another |
-| `not_supported_yet` | The query uses a part of the language that this version does not run: the stage `summarize`; the functions `bucket`, `shift`, `year`, `month`, `day`, `weekday` and `hour`; a time without `Z` or an offset; the option `timeZone` |
+| `unknown_time_zone` | The query sets a time zone that this lake does not know (§8.7). The hint names the nearest one it knows |
 | `always_true` | A condition that is handed to `deleteWhere` is true without looking at a record (§8.6) |
 
 A query with an error is not run, and no record is read. The call fails with `invalid_query`,
@@ -724,7 +798,7 @@ A query without a stage gives every record of its collection.
 
 | Part | Is |
 |---|---|
-| `columns` | the names of the columns, in order. After a `project` or a `distinct`: the names that stage gives, then those a later `extend` adds, whether or not a row has a value for each. For rows that are still records: the four names of a record, then every other name that a row has, in the order in which the rows first have them |
+| `columns` | the names of the columns, in order. After a `project`, a `distinct` or a `summarize`: the names that stage gives (of a `summarize` the group columns, then the aggregates), then those a later `extend` adds, whether or not a row has a value for each. For rows that are still records: the four names of a record, then every other name that a row has, in the order in which the rows first have them |
 | `rows` | the rows, in the order of the query: each an object with the columns it has |
 | `statistics` | `rowsScanned`, how many rows the lake read from the collection; `rowsReturned`, how many rows the result has; and `kindMismatches`, the comparisons that could not be made (below) |
 | `warnings` | diagnostics of severity `warning`. A result with a warning is the whole and right answer to the query as it was written; the warning says that the query may not be what was meant |
@@ -746,8 +820,16 @@ numbers, two texts or two times.
   many rows, and its hint says what probably was meant.
 - A comparison is named as the query prints it without its values (§9) and, when the query came
   from text, by its place in the text.
-- A result carries at most **100** warnings: those of the first hundred such comparisons, in
-  the order of the query. The statistics have every comparison.
+- The statistics have every comparison.
+
+**Sums that were too large.** A `sum` whose total no `Int` can hold, or that is not finite, is
+null for its group (§6.3). For each such `sum` or `avg` of a query the result carries one
+warning with the code `sum_too_large`. It names the column and says in how many groups the
+value is null for this reason, and its hint says how to get an approximate total:
+`sum(toFloat(x))`.
+
+A result carries at most **100** warnings: the first hundred, comparisons before sums, each
+kind in the order of the query.
 
 A query that hands over a time as a text gets no rows, and is told why:
 
@@ -766,7 +848,7 @@ one: time(…).
 |---|---|---|---|
 | `rowsScanned` | the rows a query reads from its collection | 10 000 000 | 1 000 000 000 000 |
 | `rowsReturned` | the rows of a result, and the records of a `find` | 10 000 | 1 000 000 |
-| `memoryBytes` | the data a query holds at one time: the rows that a `sort` or a `distinct` keeps, the keys that a `sort` works out for its rows, and the rows of the result | 64 MiB | 1 GiB |
+| `memoryBytes` | the data a query holds at one time: the rows that a `sort` or a `distinct` keeps, the keys that a `sort` works out for its rows, the groups of a `summarize` with what their aggregates hold, and the rows of the result | 64 MiB | 1 GiB |
 | `runTime` | how long a query runs | 30 seconds | 1 hour |
 
 - A query that goes beyond a limit ends with `limit_exceeded`. The message names the limit and
@@ -784,6 +866,14 @@ one: time(…).
   and counts nothing more. Nor does a key that is the same for every row, which is held once.
   Every other key, one that is worked out for the row (`sort concat(first, last)`), counts as
   the bytes of its JSON for as long as the sort holds the row.
+- **What a `distinct` and a `summarize` remember.** A `distinct` holds the values of every row
+  it gives, to tell the next from them. A `summarize` holds its groups. Each such row, and each
+  group, counts as the bytes of the JSON of its values and 64 bytes more: many small things
+  take room too. An aggregate of a group counts 32 bytes, and what it holds besides: `min`,
+  `max`, `first`, `last`, `argMax` and `argMin` the JSON of the value they hold at the moment,
+  and `countDistinct` every different value it has met, each with 64 bytes more. So a
+  `summarize` over a column with a different value in every row ends with `limit_exceeded`
+  where it would otherwise fill the memory of its device.
 - **A text that a query makes** is held to `memoryBytes` too, in bytes of UTF-8. `concat` is the
   one function that can make a text longer without end, and stage after stage could double one;
   a text of more bytes than the limit ends the query before it is made. `upper` and `lower` can
@@ -802,7 +892,10 @@ one: time(…).
   - the steps that `like` takes to fit a text to a pattern;
   - the items of a list that `in` or `has` looks through;
   - a comparison of two values, by the length of the shorter of two texts: of `==`, `!=`, `<`,
-    `<=`, `>` and `>=`, of `in` and `has`, of a `sort` and of a `distinct`;
+    `<=`, `>` and `>=`, of `in` and `has`, of a `sort`, of a `distinct`, and of `min`, `max`,
+    `argMax` and `argMin`;
+  - the values that a `summarize` groups by and that `countDistinct` counts, by the length of a
+    text;
   - the columns that an `extend` sets.
 
   So a query ends a moment after its time is up, not at that instant, whatever it is made of
@@ -829,7 +922,7 @@ one: time(…).
 | Kind of step | Does |
 |---|---|
 | `read` | reads the rows of the collection: in the order of arrival, or from the last arrival back |
-| `where`, `extend`, `project`, `distinct`, `sort`, `limit` | what the stage of that name does (§8.1) |
+| `where`, `extend`, `project`, `distinct`, `summarize`, `sort`, `limit` | what the stage of that name does (§8.1) |
 | `top` | a `sort` and the `limit` after it as one step, which keeps only the rows it will give |
 
 The note of a `read` step says in which direction it read, and which names the lake gave its
@@ -904,11 +997,61 @@ how many it deleted. The condition is one expression, as it stands after `where`
   `true` and `x and true` as `x`, and looks whether `true` is left. It does not find every
   condition that happens to hold for all records: `_id == _id` is not refused.
 
+### 8.7 The time zone
+
+A query has one time zone. It is UTC unless the query sets another: `set timeZone =
+"Europe/Warsaw"` as the first line of a text, `timeZone = "Europe/Warsaw"` in Kotlin.
+
+- **A time is a moment, and has no zone.** `happenedAt > @2026-11-22T10:00:00Z` means the same
+  in every query. The time zone decides only three things: what moment a local time is, where
+  the days, weeks, months and years of `bucket` begin, and what `year`, `month`, `day`,
+  `weekday` and `hour` give.
+- **Which names there are.** `UTC`, and every name that the zone database of the device lists
+  on which the lake runs: the names of the IANA database, `Europe/Warsaw`, `America/New_York`.
+  A name is written exactly as it is listed, capitals included. An offset such as `+02:00` is
+  no time zone of a query: it knows of no summer time. Any other text is refused before the
+  query runs, with `unknown_time_zone` (§8.2) and the nearest name the lake knows.
+- **A local time** (`@2026-11-22T10:00:00`) is the moment at which a clock in the time zone
+  shows that date and time of day. A date alone (`@2026-11-22`) is the first moment of that day
+  there.
+- **On a day the clocks change** a local time can name no moment, or two:
+  - A time that the clock skips is moved forward by what was skipped. In `Europe/Warsaw` the
+    clock goes from 02:00 straight to 03:00 on 2026-03-29, so `@2026-03-29T02:30:00` is the
+    moment at which the clock there shows 03:30.
+  - A time that the clock shows twice is the earlier of the two. In `Europe/Warsaw` the clock
+    goes from 03:00 back to 02:00 on 2026-10-25, so `@2026-10-25T02:30:00` is the first 02:30
+    of that night.
+  - A day whose midnight is skipped starts with its first moment: the window of `bucket(t, 1d)`
+    and a date alone both start there.
+
+  No query fails because of a date.
+- **The rules of a time zone come from the device.** When summer time starts in a zone is in
+  the zone database of the system the lake runs on, and governments change it. Two devices can
+  therefore disagree about a date that lies after the older of their two databases was made,
+  and one can know a name that the other does not. For dates in the past they agree.
+- A local time whose moment lies outside the years 0000 to 9999 is null, as every time that no
+  value can hold (§6.1).
+
+A week of runs, as people in Warsaw count their weeks:
+
+```text
+set timeZone = "Europe/Warsaw"
+from workouts
+| where activity == "run" and _createdAt >= @2026-10-01
+| summarize runs = count(), kilometers = sum(distanceKilometers) by week = bucket(_createdAt, 1w)
+| sort week asc
+```
+
+The week of Monday 2026-10-19 comes back as `2026-10-18T22:00:00.000Z`, which is midnight in
+Warsaw while summer time lasts, and the week after as `2026-10-25T23:00:00.000Z`: between the
+two the clocks went back, so the week of the 19th is an hour longer than seven days.
+
 ## 9. In Kotlin
 
 | For | Use |
 |---|---|
 | Building a query | `query("workouts") { where { … }; sortByDesc(createdAt); limit(12) }` |
+| Setting its time zone | `query("workouts") { timeZone = "Europe/Warsaw"; … }` |
 | Reading text | `DamQL.parse(text)`: the query, when the text could be read, and the diagnostics |
 | Reading one condition, for a search box | `DamQL.parseFilter(text)` |
 | Printing | `query.toDamql()`: the text and its parameters. `toDamql(inlineLiterals = true)` writes the literals in place |
@@ -990,6 +1133,12 @@ println(lake.explain("from workouts | sort _ingestedAt desc | limit 5").text)
 
 - Regular expressions. A crafted pattern can make a backtracking matcher take exponential time.
 - Joins between collections, window functions, percentiles.
+- Moving a time by months or years of the calendar: the same day next month, a year later. A
+  length of time is added and subtracted: `_createdAt + 7d`, `now() - 30d`. An application
+  that needs a date of the calendar works it out from what a query gives.
+- Windows of `bucket` of several days, weeks, months or years: a fortnight, a quarter.
+- A decimal number that is exact in a sum. A `Float` is a binary fraction (§6.3).
+- A time zone given as an offset.
 - An object written as a literal, and a list made from expressions. Both come in as a parameter.
 - A step on the result of a call or on a parameter (`f(x).name`, `:p[0]`).
 - `limit` and `offset` from a parameter.
