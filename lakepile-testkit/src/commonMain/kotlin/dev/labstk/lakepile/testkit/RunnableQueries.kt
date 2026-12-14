@@ -1,5 +1,6 @@
 package dev.labstk.lakepile.testkit
 
+import dev.labstk.lakepile.Aggregate
 import dev.labstk.lakepile.Expr
 import dev.labstk.lakepile.Named
 import dev.labstk.lakepile.NullsPosition
@@ -173,14 +174,34 @@ private fun Random.nextColumns(count: Int): List<Named> =
         Named("c$it", if (nextBoolean()) nextRead() else nextRunnableExpr(1))
     }
 
+private val AGGREGATES_OF_ONE = listOf("count", "sum", "avg", "min", "max", "countDistinct", "first", "last")
+
+/** An aggregate named [name], over a value that a row has. */
+public fun Random.nextRunnableAggregate(name: String): Aggregate =
+    when (nextInt(10)) {
+        0 -> Aggregate(name, "count", emptyList())
+        1 -> Aggregate(name, if (nextBoolean()) "argMax" else "argMin", listOf(nextRead(), nextRead()))
+        else -> Aggregate(name, oneOf(AGGREGATES_OF_ONE), listOf(nextRead()))
+    }
+
+/** A value that a `summarize` groups by: mostly a field with few different values. */
+public fun Random.nextRunnableGroup(): Expr = if (nextInt(4) == 0) nextRead() else field(oneOf(listOf("n", "s", "b", "t")))
+
+private fun Random.nextRunnableSummarize(): Stage =
+    Stage.Summarize(
+        List(1 + nextInt(3)) { nextRunnableAggregate("a$it") },
+        List(nextInt(3)) { Named("g$it", nextRunnableGroup()) },
+    )
+
 private fun Random.nextRunnableStage(): Stage =
-    when (nextInt(12)) {
+    when (nextInt(13)) {
         0, 1, 2 -> Stage.Where(nextRunnableCondition())
         3 -> Stage.Extend(nextColumns(1 + nextInt(2)))
         4 -> Stage.Project(nextColumns(1 + nextInt(3)) + Named("_id", field("_id")))
         5 -> Stage.Distinct(nextColumns(1 + nextInt(2)))
         6, 7 -> Stage.Sort(List(1 + nextInt(2)) { nextRunnableSortKey() })
         8 -> Stage.Sort(listOf(SortKey(field("_ingestedAt"), if (nextBoolean()) SortDirection.Ascending else SortDirection.Descending)))
+        9 -> nextRunnableSummarize()
         else -> nextRunnableLimit()
     }
 

@@ -53,7 +53,7 @@ A case with `rows` or a `failure` runs its query on a lake that holds one datase
 | `failure` | An object: `code`, the code of the failure (`invalid_query` or `limit_exceeded`), and `diagnostics`, the codes of the diagnostics it carries, in order |
 | `warnings` | Optional, with `rows`: the warnings the result carries, in order. Each is an object with a `code` and, where the case pins them, a `message` and a `hint`. A case without this member says nothing about warnings |
 | `rowsScannedAtMost` | Optional, with `rows`: the most rows the lake may read from the collection to answer, as `explain` counts them |
-| `steps` | Optional, with `rows`: the kinds of the steps `explain` gives, in lower case: `read`, `where`, `extend`, `project`, `distinct`, `sort`, `top`, `limit` |
+| `steps` | Optional, with `rows`: the kinds of the steps `explain` gives, in lower case: `read`, `where`, `extend`, `project`, `distinct`, `summarize`, `sort`, `top`, `limit` |
 
 - **The order of the rows is part of the answer.** A query that does not sort gives its rows in
   the order in which the lake first stored their records (specification §8, rule 11).

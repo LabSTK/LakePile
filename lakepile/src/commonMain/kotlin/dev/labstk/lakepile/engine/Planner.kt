@@ -2,6 +2,7 @@
 
 package dev.labstk.lakepile.engine
 
+import dev.labstk.lakepile.Aggregate
 import dev.labstk.lakepile.ExplainStep
 import dev.labstk.lakepile.Expr
 import dev.labstk.lakepile.InternalLakePileApi
@@ -35,6 +36,8 @@ internal class Plan(
     val columns: List<String>?,
     /** Every comparison of the query, with what the run counts about it. */
     val comparisons: List<Comparison>,
+    /** Every aggregate of the query, with what the run counts about it. */
+    val aggregates: List<AggregatePlan>,
 )
 
 /** A stage of a query together with its place in the query, which what is reported about it names. */
@@ -74,6 +77,7 @@ internal fun plan(
     }
 
     val steps = ArrayList<Step>()
+    val aggregates = ArrayList<AggregatePlan>()
     var index = 0
     while (index < stages.size) {
         val placed = stages[index]
@@ -87,25 +91,41 @@ internal fun plan(
         }
         steps +=
             when (stage) {
-                is Stage.Where -> WhereStep(compiler.compile(stage.condition, placed.index, 0), damqlOf(stage), partsOf(stage))
+                is Stage.Where -> {
+                    WhereStep(compiler.compile(stage.condition, placed.index, 0), damqlOf(stage), partsOf(stage))
+                }
 
-                is Stage.Extend -> ExtendStep(columns(stage.columns, placed.index, compiler), damqlOf(stage), partsOf(stage))
+                is Stage.Extend -> {
+                    ExtendStep(columns(stage.columns, placed.index, compiler), damqlOf(stage), partsOf(stage))
+                }
 
-                is Stage.Project -> ProjectStep(columns(stage.columns, placed.index, compiler), damqlOf(stage), partsOf(stage))
+                is Stage.Project -> {
+                    ProjectStep(columns(stage.columns, placed.index, compiler), damqlOf(stage), partsOf(stage))
+                }
 
-                is Stage.Distinct -> DistinctStep(columns(stage.columns, placed.index, compiler), damqlOf(stage), partsOf(stage))
+                is Stage.Distinct -> {
+                    DistinctStep(columns(stage.columns, placed.index, compiler), damqlOf(stage), partsOf(stage))
+                }
 
-                is Stage.Sort -> SortStep(sortKeys(stage, placed.index, compiler), damqlOf(stage), partsOf(stage))
+                is Stage.Sort -> {
+                    SortStep(sortKeys(stage, placed.index, compiler), damqlOf(stage), partsOf(stage))
+                }
 
-                is Stage.Limit -> LimitStep(stage.count, stage.offset, damqlOf(stage))
+                is Stage.Limit -> {
+                    LimitStep(stage.count, stage.offset, damqlOf(stage))
+                }
 
-                // The checks of this version refuse a query with a summarize before it is planned.
-                is Stage.Summarize -> error("summarize is not run by this version")
+                is Stage.Summarize -> {
+                    val planned = stage.aggregates.mapIndexed { slot, aggregate -> aggregatePlan(aggregate, placed.index, slot, compiler) }
+                    aggregates += planned
+                    val groups = columns(stage.by, placed.index, compiler, firstSlot = stage.aggregates.size)
+                    SummarizeStep(groups, planned, damqlOf(stage), partsOf(stage))
+                }
             }
         index++
     }
     val read = ReadStep(damqlOf(Query(collection, emptyList())), readNote(scan.order, hinted))
-    return Plan(collection, scan, read, steps, columnsOf(query), compiler.comparisons)
+    return Plan(collection, scan, read, steps, columnsOf(query), compiler.comparisons, aggregates)
 }
 
 /**
@@ -120,7 +140,8 @@ private fun partsOf(stage: Stage): Long {
             is Stage.Project -> stage.columns.sumOf { partsOf(it.expr) }
             is Stage.Distinct -> stage.columns.sumOf { partsOf(it.expr) }
             is Stage.Sort -> stage.keys.sumOf { partsOf(it.expr) }
-            is Stage.Limit, is Stage.Summarize -> 1L
+            is Stage.Summarize -> stage.by.sumOf { partsOf(it.expr) } + stage.aggregates.sumOf { 1L + it.arguments.sumOf(::partsOf) }
+            is Stage.Limit -> 1L
         }
     return maxOf(parts, 1L)
 }
@@ -144,15 +165,31 @@ private fun readNote(
     }
 }
 
+/** The columns of a stage, ready to run. They stand in the slots of the stage from [firstSlot] on. */
 private fun columns(
     columns: List<Named>,
     stage: Int,
     compiler: ExprCompiler,
+    firstSlot: Int = 0,
 ): List<Pair<String, Compiled>> =
     columns.mapIndexed { slot, column ->
         // The checks refuse a column that has no name and none that can be made.
-        checkNotNull(columnName(column)) to compiler.compile(column.expr, stage, slot)
+        checkNotNull(columnName(column)) to compiler.compile(column.expr, stage, firstSlot + slot)
     }
+
+private fun aggregatePlan(
+    aggregate: Aggregate,
+    stage: Int,
+    slot: Int,
+    compiler: ExprCompiler,
+): AggregatePlan =
+    AggregatePlan(
+        columnName(aggregate),
+        aggregate.function,
+        aggregate.arguments.mapIndexed { index, argument -> compiler.compile(argument, stage, slot, index) },
+        stage,
+        slot,
+    )
 
 private fun sortKeys(
     stage: Stage.Sort,
@@ -170,14 +207,29 @@ private fun sortKeys(
 
 /**
  * The names of the columns of the rows that [query] gives, when it names them: those of its last
- * `project` or `distinct`, and what an `extend` after it adds.
+ * `project`, `distinct` or `summarize`, and what an `extend` after it adds.
  */
 private fun columnsOf(query: Query): List<String>? {
-    val naming = query.stages.indexOfLast { it is Stage.Project || it is Stage.Distinct }
+    val naming = query.stages.indexOfLast { it is Stage.Project || it is Stage.Distinct || it is Stage.Summarize }
     if (naming < 0) return null
-    val named = query.stages[naming]
     val names = LinkedHashSet<String>()
-    for (column in if (named is Stage.Project) named.columns else (named as Stage.Distinct).columns) columnName(column)?.let { names += it }
+    when (val named = query.stages[naming]) {
+        is Stage.Project -> {
+            named.columns.forEach { column -> columnName(column)?.let { names += it } }
+        }
+
+        is Stage.Distinct -> {
+            named.columns.forEach { column -> columnName(column)?.let { names += it } }
+        }
+
+        // The group columns first, then the aggregates.
+        is Stage.Summarize -> {
+            named.by.forEach { column -> columnName(column)?.let { names += it } }
+            named.aggregates.forEach { names += columnName(it) }
+        }
+
+        else -> {}
+    }
     for (later in query.stages.subList(naming + 1, query.stages.size)) {
         if (later is Stage.Extend) later.columns.forEach { column -> column.name?.let { names += it } }
     }
@@ -485,7 +537,8 @@ internal class DistinctStep(
                 // Telling a row from the ones before it reads its values.
                 values.forEach(budget::read)
                 if (!met.add(values.map(::normalized))) continue
-                budget.hold(values.sumOf { jsonBytes(it) })
+                // What a distinct remembers of a row: its values, and the room that many small things take.
+                budget.hold(values.sumOf { jsonBytes(it) } + BYTES_OF_AN_ENTRY)
                 val distinct = LinkedHashMap<String, PileValue>()
                 columns.forEachIndexed { index, (name, _) -> distinct[name] = values[index] }
                 yield(ColumnRow(distinct))
@@ -499,7 +552,7 @@ private const val TWO_TO_THE_63_AS_FRACTION = 9.223372036854775808E18
  * [value] in the one form that all values at the same place of the order share, so that two of
  * them are equal and hash alike: a fractional number that is whole becomes the whole number.
  */
-private fun normalized(value: PileValue): PileValue =
+internal fun normalized(value: PileValue): PileValue =
     when (value) {
         is PileValue.Float -> {
             val number = value.value
@@ -519,6 +572,88 @@ private fun normalized(value: PileValue): PileValue =
             value
         }
     }
+
+/** An aggregate of a `summarize`, ready to run, with what a run counts about it. */
+internal class AggregatePlan(
+    /** The name of its column. */
+    val name: String,
+    val function: String,
+    val arguments: List<Compiled>,
+    /** Where it stands in its query: its stage, and its slot there. */
+    val stage: Int,
+    val slot: Int,
+) {
+    /** In how many groups it gave null because the total was one no value can hold, by the kind of number. */
+    val groupsTooLarge = LinkedHashMap<TooLarge, Long>()
+}
+
+/** One group of a `summarize`: the values the group has in the group columns, and an accumulator for each aggregate. */
+private class Group(
+    val values: List<PileValue>,
+    val accumulators: Array<Accumulator>,
+    /** What the group counts for against the limit on memory, apart from what its accumulators hold. */
+    val bytes: Long,
+)
+
+internal class SummarizeStep(
+    private val groupColumns: List<Pair<String, Compiled>>,
+    private val aggregates: List<AggregatePlan>,
+    damql: String,
+    workOfARow: Long,
+) : Step(ExplainStep.Kind.Summarize, damql, workOfARow) {
+    override fun carriedOut(
+        input: Sequence<Row>,
+        budget: RunBudget,
+    ): Sequence<Row> =
+        sequence {
+            // In the order in which the first row of each group came in.
+            val groups = LinkedHashMap<List<PileValue>, Group>()
+            for (row in input) {
+                // Missing and null are one, reported as null.
+                val values = groupColumns.map { (_, expr) -> expr.value(row) ?: PileValue.Null }
+                // Telling the group of a row from the ones before it reads its values.
+                values.forEach(budget::read)
+                val key = values.map(::normalized)
+                val group = groups[key] ?: newGroup(values, budget).also { groups[key] = it }
+                for ((index, aggregate) in aggregates.withIndex()) {
+                    val arguments = aggregate.arguments
+                    group.accumulators[index].add(arguments.getOrNull(0)?.value(row), arguments.getOrNull(1)?.value(row))
+                }
+            }
+            // Without a group column all rows are one group, also when there is none.
+            if (groupColumns.isEmpty() && groups.isEmpty()) groups[emptyList()] = newGroup(emptyList(), budget)
+            val each = groups.values.iterator()
+            while (each.hasNext()) {
+                val group = each.next()
+                val columns = LinkedHashMap<String, PileValue>()
+                groupColumns.forEachIndexed { index, (name, _) -> columns[name] = group.values[index] }
+                var held = group.bytes
+                for ((index, aggregate) in aggregates.withIndex()) {
+                    val accumulator = group.accumulators[index]
+                    columns[aggregate.name] = accumulator.result()
+                    accumulator.tooLarge?.let { aggregate.groupsTooLarge[it] = (aggregate.groupsTooLarge[it] ?: 0) + 1 }
+                    held += accumulator.heldBytes
+                }
+                // Whoever takes the row holds it from here on, and nobody holds the group.
+                each.remove()
+                budget.release(held)
+                yield(ColumnRow(columns))
+            }
+        }
+
+    private fun newGroup(
+        values: List<PileValue>,
+        budget: RunBudget,
+    ): Group {
+        val bytes = values.sumOf { jsonBytes(it) } + BYTES_OF_AN_ENTRY + aggregates.size * BYTES_OF_AN_AGGREGATE
+        budget.hold(bytes)
+        return Group(
+            values,
+            Array(aggregates.size) { accumulatorOf(aggregates[it].function, aggregates[it].arguments.size, budget) },
+            bytes,
+        )
+    }
+}
 
 /** A row with the values of the keys it is sorted by, and the place it came in at. */
 private class Keyed(

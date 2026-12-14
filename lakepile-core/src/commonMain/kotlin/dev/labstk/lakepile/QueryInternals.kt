@@ -8,6 +8,10 @@ import kotlin.time.Instant
 @InternalLakePileApi
 public fun columnName(column: Named): String? = column.name ?: derivedName(column.expr)
 
+/** The name of the column of an aggregate: the one it was given, or the one that is made from its function and arguments. */
+@InternalLakePileApi
+public fun columnName(aggregate: Aggregate): String = derivedName(aggregate)
+
 /** The size of [value] as the data model counts the size of a record: the bytes of its compact JSON as UTF-8. */
 @InternalLakePileApi
 public fun jsonBytes(value: PileValue): Long {

@@ -1264,15 +1264,15 @@
       ]
     },
     {
-      "name": "summarize-is-not-run-yet",
+      "name": "summarize-without-by-gives-one-row",
       "data": "kinds",
       "damql": "from things | summarize count()",
-      "failure": {
-        "code": "invalid_query",
-        "diagnostics": [
-          "not_supported_yet"
-        ]
-      }
+      "rows": [
+        {
+          "count": 12
+        }
+      ],
+      "steps": ["read", "summarize"]
     },
     {
       "name": "the-calendar-is-not-run-yet",

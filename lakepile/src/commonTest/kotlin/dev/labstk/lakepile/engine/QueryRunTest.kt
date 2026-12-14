@@ -480,7 +480,7 @@ class QueryRunTest {
             assertEquals("Give every parameter of the query a value when it runs.", unbound.hint)
             assertEquals(listOf("unknown_parameter", "unknown_parameter"), unbound.diagnostics.map { it.code })
 
-            val notYet = assertFailsWith<LakePileException.InvalidQuery> { lake.query("from events | summarize count() by type") }
+            val notYet = assertFailsWith<LakePileException.InvalidQuery> { lake.query("from events | where year(n) == 2026") }
             assertEquals("not_supported_yet", notYet.diagnostics.single().code)
             assertEquals(
                 "not_supported_yet",

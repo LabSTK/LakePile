@@ -266,10 +266,6 @@ internal class QueryChecker(
             }
 
             is Stage.Summarize -> {
-                if (run != null) {
-                    add("not_supported_yet", "summarize is not supported yet", NOT_SUPPORTED_YET_HINT, QueryAnchor.StageAt(this.stage))
-                    return
-                }
                 val seen = HashSet<String>()
                 for ((index, aggregate) in stage.aggregates.withIndex()) {
                     if (isFull()) return

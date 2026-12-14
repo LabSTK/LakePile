@@ -21,6 +21,7 @@ import dev.labstk.lakepile.QueryToRun
 import dev.labstk.lakepile.Stage
 import dev.labstk.lakepile.compareByCodePoint
 import dev.labstk.lakepile.failureOf
+import dev.labstk.lakepile.printable
 import dev.labstk.lakepile.utf8Bytes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -248,11 +249,39 @@ internal class QueryRun(
             },
         )
 
+    /** The warnings of the run: the first hundred, comparisons before sums, each kind in the order of the query. */
+    private fun warnings(): List<Diagnostic> = (comparisonsNeverTrue() + sumsTooLarge()).take(MAX_WARNINGS).toList()
+
+    /**
+     * A warning for each `sum` and `avg` that was null in a group because its total is one no
+     * value can hold: a whole number outside 64 bits, or a fractional number that is not finite.
+     */
+    private fun sumsTooLarge(): Sequence<Diagnostic> =
+        plan.aggregates.asSequence().mapNotNull { aggregate ->
+            if (aggregate.groupsTooLarge.isEmpty()) return@mapNotNull null
+            val whole = TooLarge.WholeNumber in aggregate.groupsTooLarge
+            val groups = aggregate.groupsTooLarge.values.sum()
+            checked.diagnostic(
+                "sum_too_large",
+                "The column '${printable(aggregate.name)}' is too large for a ${if (whole) "whole" else "fractional"} number in " +
+                    "${if (groups == 1L) "1 group" else "$groups groups"}, and is null there",
+                if (whole) {
+                    "A whole number has 64 bits. For an approximate total, add fractional numbers: sum(toFloat(x))."
+                } else {
+                    "A fractional number goes up to about 1.8e308."
+                },
+                Diagnostic.Severity.Warning,
+                aggregate.stage,
+                aggregate.slot,
+                emptyList(),
+            )
+        }
+
     /**
      * A warning for each comparison that was true for no row and false, in some, for the kinds of
-     * its sides alone: for the first hundred of them. The statistics have them all.
+     * its sides alone. The statistics have them all.
      */
-    private fun warnings(): List<Diagnostic> =
+    private fun comparisonsNeverTrue(): Sequence<Diagnostic> =
         plan.comparisons
             .asSequence()
             .mapNotNull { comparison ->
@@ -268,8 +297,7 @@ internal class QueryRun(
                     comparison.slot,
                     comparison.path,
                 )
-            }.take(MAX_WARNINGS)
-            .toList()
+            }
 }
 
 /** The four names of a record, then every other name a row has, in the order in which the rows first have them. */

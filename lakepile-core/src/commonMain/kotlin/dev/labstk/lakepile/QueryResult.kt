@@ -126,6 +126,9 @@ public class ExplainStep(
         /** Keeps one row for each different combination of values. */
         Distinct,
 
+        /** Puts the rows into groups and gives one row for each group. */
+        Summarize,
+
         /** Puts all rows in order. */
         Sort,
 

@@ -131,6 +131,7 @@ public final class dev/labstk/lakepile/ExplainStep$Kind : java/lang/Enum {
 	public static final field Project Ldev/labstk/lakepile/ExplainStep$Kind;
 	public static final field Read Ldev/labstk/lakepile/ExplainStep$Kind;
 	public static final field Sort Ldev/labstk/lakepile/ExplainStep$Kind;
+	public static final field Summarize Ldev/labstk/lakepile/ExplainStep$Kind;
 	public static final field Top Ldev/labstk/lakepile/ExplainStep$Kind;
 	public static final field Where Ldev/labstk/lakepile/ExplainStep$Kind;
 	public static fun getEntries ()Lkotlin/enums/EnumEntries;
@@ -905,6 +906,7 @@ public final class dev/labstk/lakepile/QueryExplanation {
 }
 
 public final class dev/labstk/lakepile/QueryInternalsKt {
+	public static final fun columnName (Ldev/labstk/lakepile/Aggregate;)Ljava/lang/String;
 	public static final fun columnName (Ldev/labstk/lakepile/Named;)Ljava/lang/String;
 	public static final fun jsonBytes (Ldev/labstk/lakepile/PileValue;)J
 	public static final fun readTime (Ljava/lang/String;)Ldev/labstk/lakepile/PileValue$Time;

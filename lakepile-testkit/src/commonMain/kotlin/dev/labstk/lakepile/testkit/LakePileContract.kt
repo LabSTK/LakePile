@@ -1098,7 +1098,7 @@ public abstract class LakePileContract {
             assertEquals(
                 "not_supported_yet",
                 assertFailsWith<LakePileException.InvalidQuery> {
-                    lake.query("from workouts | summarize count()")
+                    lake.query("from workouts | where year(_createdAt) == 2026")
                 }.diagnostics.single().code,
             )
             assertEquals(

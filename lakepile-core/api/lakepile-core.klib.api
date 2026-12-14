@@ -690,6 +690,7 @@ final class dev.labstk.lakepile/ExplainStep { // dev.labstk.lakepile/ExplainStep
         enum entry Project // dev.labstk.lakepile/ExplainStep.Kind.Project|null[0]
         enum entry Read // dev.labstk.lakepile/ExplainStep.Kind.Read|null[0]
         enum entry Sort // dev.labstk.lakepile/ExplainStep.Kind.Sort|null[0]
+        enum entry Summarize // dev.labstk.lakepile/ExplainStep.Kind.Summarize|null[0]
         enum entry Top // dev.labstk.lakepile/ExplainStep.Kind.Top|null[0]
         enum entry Where // dev.labstk.lakepile/ExplainStep.Kind.Where|null[0]
 
@@ -1340,6 +1341,7 @@ final fun dev.labstk.lakepile.damql/readConditionToRun(kotlin/String, dev.labstk
 final fun dev.labstk.lakepile.damql/readQueryToRun(kotlin/String, dev.labstk.lakepile/QueryParams, dev.labstk.lakepile/QueryLimits, kotlin/Boolean, dev.labstk.lakepile/RunChecks): dev.labstk.lakepile/QueryToRun // dev.labstk.lakepile.damql/readQueryToRun|readQueryToRun(kotlin.String;dev.labstk.lakepile.QueryParams;dev.labstk.lakepile.QueryLimits;kotlin.Boolean;dev.labstk.lakepile.RunChecks){}[0]
 final fun dev.labstk.lakepile/checkConditionToRun(dev.labstk.lakepile/Expr, dev.labstk.lakepile/QueryParams, dev.labstk.lakepile/QueryLimits): dev.labstk.lakepile/QueryToRun // dev.labstk.lakepile/checkConditionToRun|checkConditionToRun(dev.labstk.lakepile.Expr;dev.labstk.lakepile.QueryParams;dev.labstk.lakepile.QueryLimits){}[0]
 final fun dev.labstk.lakepile/checkQueryToRun(dev.labstk.lakepile/Query, dev.labstk.lakepile/QueryParams, dev.labstk.lakepile/QueryLimits, kotlin/Boolean, dev.labstk.lakepile/RunChecks): dev.labstk.lakepile/QueryToRun // dev.labstk.lakepile/checkQueryToRun|checkQueryToRun(dev.labstk.lakepile.Query;dev.labstk.lakepile.QueryParams;dev.labstk.lakepile.QueryLimits;kotlin.Boolean;dev.labstk.lakepile.RunChecks){}[0]
+final fun dev.labstk.lakepile/columnName(dev.labstk.lakepile/Aggregate): kotlin/String // dev.labstk.lakepile/columnName|columnName(dev.labstk.lakepile.Aggregate){}[0]
 final fun dev.labstk.lakepile/columnName(dev.labstk.lakepile/Named): kotlin/String? // dev.labstk.lakepile/columnName|columnName(dev.labstk.lakepile.Named){}[0]
 final fun dev.labstk.lakepile/compareByCodePoint(kotlin/String, kotlin/String): kotlin/Int // dev.labstk.lakepile/compareByCodePoint|compareByCodePoint(kotlin.String;kotlin.String){}[0]
 final fun dev.labstk.lakepile/failureOf(kotlin.collections/List<dev.labstk.lakepile/Diagnostic>): dev.labstk.lakepile/LakePileException // dev.labstk.lakepile/failureOf|failureOf(kotlin.collections.List<dev.labstk.lakepile.Diagnostic>){}[0]

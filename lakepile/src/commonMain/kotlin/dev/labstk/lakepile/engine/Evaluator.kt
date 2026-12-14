@@ -105,6 +105,14 @@ internal class ExprCompiler(
         slot: Int = 0,
     ): Compiled = compile(expr, stage, slot, ArrayList())
 
+    /** Compiles the argument number [argument] of the aggregate in [slot] of [stage]. */
+    fun compile(
+        expr: Expr,
+        stage: Int,
+        slot: Int,
+        argument: Int,
+    ): Compiled = compile(expr, stage, slot, arrayListOf(argument))
+
     private fun compile(
         expr: Expr,
         stage: Int,

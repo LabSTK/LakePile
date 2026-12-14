@@ -152,7 +152,6 @@ class QueryToRunTest {
     fun whatThisVersionDoesNotRunIsRefusedAndTheLanguageStillHasIt() {
         val notRunYet =
             listOf(
-                "from e | summarize count()",
                 "from e | extend x = bucket(a, 1h)",
                 "from e | where year(a) == 2026",
                 "from e | where month(a) == 1",
@@ -170,19 +169,17 @@ class QueryToRunTest {
             assertEquals(emptyList(), DamQL.parse(text).diagnostics, text)
         }
         assertEquals(
-            "summarize is not supported yet in the summarize stage, at line 1, column 10.",
+            "The function 'bucket' is not supported yet in the extend stage, at line 1, column 21.",
             onlyFault(forALake(notRunYet[0])).message,
         )
-        assertEquals(
-            "The function 'bucket' is not supported yet in the extend stage, at line 1, column 21.",
-            onlyFault(forALake(notRunYet[1])).message,
-        )
+        // A summarize runs.
+        assertEquals(emptyList(), forALake("from e | summarize count() by a").diagnostics)
         assertEquals(
             "Write the time with Z or an offset: @2026-11-22T00:00:00Z. This version runs where, extend, project, sort, limit and " +
                 "distinct. Grouping, the functions of the calendar and time zones come with the next one.",
-            onlyFault(forALake(notRunYet[7])).hint,
+            onlyFault(forALake(notRunYet[6])).hint,
         )
-        assertEquals("The time zone of a query is not supported yet.", onlyFault(forALake(notRunYet[9])).message)
+        assertEquals("The time zone of a query is not supported yet.", onlyFault(forALake(notRunYet[8])).message)
         // A time with Z or an offset is a value like any other.
         assertEquals(emptyList(), forALake("from e | where a > @2026-11-22T10:00:00Z").diagnostics)
     }

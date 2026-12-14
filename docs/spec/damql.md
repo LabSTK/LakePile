@@ -559,7 +559,7 @@ works its arguments out for every row of the group, in the order the rows come i
   warning `sum_too_large` (§8.3): a sum is never made approximate without a word. `avg` has no
   such limit: its answer is a `Float`.
 - **A sum with a fractional number in it is a `Float`, and approximate.** The whole numbers are
-  added exactly and made the nearest `Float`, the fractional ones are added to one another in
+  added exactly and made a `Float`, the fractional ones are added to one another in
   the order of the rows, and the two totals are added. A `Float` holds some fifteen digits, so
   such a sum can differ from the sum on paper in its last digits, and by the order of the rows
   there. `0.1` is not exactly a tenth before anything is added. An application that needs
