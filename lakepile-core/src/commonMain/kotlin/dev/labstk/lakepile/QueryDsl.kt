@@ -265,17 +265,15 @@ public open class ExprScope internal constructor() {
     /** `time(x)`: a text or a number of milliseconds as a time. */
     public fun time(value: Any?): Expr = call("time", value)
 
-    /** `bucket(time, unit)`: the start of the [unit] the time lies in: `bucket(createdAt, 1.weeks)`. */
+    /**
+     * `bucket(time, unit)`: the start of the window of time that the time lies in:
+     * `bucket(createdAt, 1.weeks)`. Seconds, minutes and hours can be several (`15.minutes`); a
+     * day, a week, a month and a year come one at a time, in the query's time zone.
+     */
     public fun bucket(
         time: Any?,
         unit: Expr.Duration,
     ): Expr = call("bucket", time, unit)
-
-    /** `shift(time, by)`: the time moved by a duration: `shift(field("last"), 1.years)`. */
-    public fun shift(
-        time: Any?,
-        by: Expr.Duration,
-    ): Expr = call("shift", time, by)
 
     /** `year(time)`: the year of a time, in the query's time zone. */
     public fun year(time: Any?): Expr = call("year", time)

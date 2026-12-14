@@ -1239,7 +1239,6 @@ open class dev.labstk.lakepile/ExprScope { // dev.labstk.lakepile/ExprScope|null
     final fun param(kotlin/String): dev.labstk.lakepile/Expr.Param // dev.labstk.lakepile/ExprScope.param|param(kotlin.String){}[0]
     final fun round(kotlin/Any?): dev.labstk.lakepile/Expr // dev.labstk.lakepile/ExprScope.round|round(kotlin.Any?){}[0]
     final fun round(kotlin/Any?, kotlin/Any?): dev.labstk.lakepile/Expr // dev.labstk.lakepile/ExprScope.round|round(kotlin.Any?;kotlin.Any?){}[0]
-    final fun shift(kotlin/Any?, dev.labstk.lakepile/Expr.Duration): dev.labstk.lakepile/Expr // dev.labstk.lakepile/ExprScope.shift|shift(kotlin.Any?;dev.labstk.lakepile.Expr.Duration){}[0]
     final fun substr(kotlin/Any?, kotlin/Any?): dev.labstk.lakepile/Expr // dev.labstk.lakepile/ExprScope.substr|substr(kotlin.Any?;kotlin.Any?){}[0]
     final fun substr(kotlin/Any?, kotlin/Any?, kotlin/Any?): dev.labstk.lakepile/Expr // dev.labstk.lakepile/ExprScope.substr|substr(kotlin.Any?;kotlin.Any?;kotlin.Any?){}[0]
     final fun time(kotlin/Any?): dev.labstk.lakepile/Expr // dev.labstk.lakepile/ExprScope.time|time(kotlin.Any?){}[0]

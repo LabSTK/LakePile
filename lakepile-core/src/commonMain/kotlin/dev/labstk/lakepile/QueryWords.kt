@@ -136,7 +136,6 @@ internal object QueryFunctions {
             function("weekday", 1),
             function("hour", 1),
             function("bucket", 2),
-            function("shift", 2),
             function("has", 2),
             function("typeOf", 1),
             aggregate("count", 0..1),

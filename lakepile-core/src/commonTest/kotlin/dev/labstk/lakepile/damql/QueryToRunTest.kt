@@ -16,6 +16,7 @@ import dev.labstk.lakepile.Stage
 import dev.labstk.lakepile.checkConditionToRun
 import dev.labstk.lakepile.checkQueryToRun
 import dev.labstk.lakepile.failureOf
+import dev.labstk.lakepile.query
 import dev.labstk.lakepile.queryParamsOf
 import kotlin.test.Test
 import kotlin.test.assertEquals
@@ -47,12 +48,15 @@ class QueryToRunTest {
     }
 
     @Test
-    fun aDurationInMonthsOrYearsIsNoNumberAndTheHintNamesShift() {
+    fun aDurationInMonthsOrYearsIsNoNumberAndTheHintNamesBucketAndDays() {
         val fault = DamQL.parse("from e | where a > 1mo").diagnostics.single()
 
         assertEquals("misplaced_duration", fault.code)
         assertEquals("A duration in months or years is no number in the where stage, at line 1, column 20.", fault.message)
-        assertEquals("Months and years have no fixed length. To move a time by them, use shift: shift(_createdAt, 1mo).", fault.hint)
+        assertEquals(
+            "Months and years have no fixed length. They are units of bucket: bucket(_createdAt, 1mo). Write a length of time in days: 30d.",
+            fault.hint,
+        )
         assertEquals(19, fault.start)
         assertEquals(22, fault.end)
         assertEquals(
@@ -82,14 +86,14 @@ class QueryToRunTest {
     }
 
     @Test
-    fun aDurationOfAnyUnitMayStandAsTheUnitOfBucketAndShiftAndAFixedOneAnywhere() {
-        assertEquals(emptyList(), DamQL.parse("from e | where shift(a, 1mo) > bucket(b, 1y)").diagnostics)
+    fun aDurationOfAnyUnitMayStandAsTheUnitOfBucketAndAFixedOneAnywhere() {
+        assertEquals(emptyList(), DamQL.parse("from e | where bucket(a, 1mo) > bucket(b, 1y)").diagnostics)
         assertEquals(emptyList(), DamQL.parse("from e | where a > 90s and a > 15m and a > 12h and a > 7d and a > 2w").diagnostics)
         // Only the second argument is the unit.
         assertEquals(
             "misplaced_duration",
             DamQL
-                .parse("from e | where shift(1mo, 1d) == a")
+                .parse("from e | where bucket(1mo, 1d) == a")
                 .diagnostics
                 .single()
                 .code,
@@ -150,7 +154,6 @@ class QueryToRunTest {
             listOf(
                 "from e | summarize count()",
                 "from e | extend x = bucket(a, 1h)",
-                "from e | extend x = shift(a, 1mo)",
                 "from e | where year(a) == 2026",
                 "from e | where month(a) == 1",
                 "from e | where day(a) == 1",
@@ -177,11 +180,65 @@ class QueryToRunTest {
         assertEquals(
             "Write the time with Z or an offset: @2026-11-22T00:00:00Z. This version runs where, extend, project, sort, limit and " +
                 "distinct. Grouping, the functions of the calendar and time zones come with the next one.",
-            onlyFault(forALake(notRunYet[8])).hint,
+            onlyFault(forALake(notRunYet[7])).hint,
         )
-        assertEquals("The time zone of a query is not supported yet.", onlyFault(forALake(notRunYet[10])).message)
+        assertEquals("The time zone of a query is not supported yet.", onlyFault(forALake(notRunYet[9])).message)
         // A time with Z or an offset is a value like any other.
         assertEquals(emptyList(), forALake("from e | where a > @2026-11-22T10:00:00Z").diagnostics)
+    }
+
+    @Test
+    fun theUnitOfBucketIsADurationThatItTakes() {
+        val unit = "invalid_unit"
+        val notADuration = DamQL.parse("from e | extend x = bucket(a, 3600000)").diagnostics.single()
+        assertEquals(unit, notADuration.code)
+        assertEquals("The unit of bucket is not a duration in the extend stage, at line 1, column 31.", notADuration.message)
+        assertEquals(
+            "Write the length of the windows as a duration: bucket(_createdAt, 1d). It cannot come from a number, a field or a parameter.",
+            notADuration.hint,
+        )
+        assertEquals(30, notADuration.start)
+        assertEquals(37, notADuration.end)
+        // A parameter there is refused for what it is, whether or not it was given.
+        assertEquals(listOf(unit), DamQL.parse("from e | extend x = bucket(a, :unit)").diagnostics.map { it.code })
+        assertEquals(listOf(unit), DamQL.parseFilter("bucket(a, width) == b").diagnostics.map { it.code })
+        assertEquals(listOf(unit), DamQL.parseFilter("bucket(a, 1h + 1h) == b").diagnostics.map { it.code })
+
+        val zero = DamQL.parseFilter("bucket(a, 0h) == b").diagnostics.single()
+        assertEquals(unit, zero.code)
+        assertEquals("The unit of bucket is zero, at line 1, column 11.", zero.message)
+        assertEquals("A window has a length: bucket(_createdAt, 1h).", zero.hint)
+
+        val several = DamQL.parseFilter("bucket(a, 2w) == b").diagnostics.single()
+        assertEquals(unit, several.code)
+        assertEquals("bucket takes one day, week, month or year at a time, at line 1, column 11.", several.message)
+        assertEquals("Write 1d, 1w, 1mo or 1y. Seconds, minutes and hours can be several: bucket(_createdAt, 6h).", several.hint)
+        for (text in listOf("bucket(a, 7d) == b", "bucket(a, 3mo) == b", "bucket(a, 2y) == b", "bucket(a, 0d) == b")) {
+            assertEquals(listOf(unit), DamQL.parseFilter(text).diagnostics.map { it.code }, text)
+        }
+
+        val tooLong = DamQL.parseFilter("bucket(a, 9223372036854775807h) == b").diagnostics.single()
+        assertEquals(unit, tooLong.code)
+        assertEquals("The unit of bucket is longer than a whole number of milliseconds can say, at line 1, column 11.", tooLong.message)
+
+        val taken = listOf("1s", "90s", "15m", "6h", "2562047788015h", "1d", "1w", "1mo", "1y")
+        for (each in taken) assertEquals(emptyList(), DamQL.parseFilter("bucket(a, $each) == b").diagnostics, each)
+        // The same holds for a query that was built in Kotlin.
+        val built = query("e") { where { bucket(field("a"), 2.weeks) eq field("b") } }
+        assertEquals(listOf(unit), built.validate().map { it.code })
+    }
+
+    @Test
+    fun shiftIsNoFunctionAndItsDiagnosticSaysWhatToWrite() {
+        val fault = DamQL.parse("from e | extend due = shift(last, 1d)").diagnostics.single()
+
+        assertEquals("unknown_function", fault.code)
+        assertEquals("Unknown function 'shift' in the extend stage, at line 1, column 23.", fault.message)
+        assertEquals(
+            "DamQL has no shift. Add or subtract a length of time: _createdAt + 7d. " +
+                "Moving a date by months or years is left to the application.",
+            fault.hint,
+        )
     }
 
     @Test

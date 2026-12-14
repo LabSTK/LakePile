@@ -401,14 +401,66 @@
           "start": 41,
           "end": 44,
           "message": "A duration in months or years is no number in the where stage, at line 1, column 42.",
-          "hint": "Months and years have no fixed length. To move a time by them, use shift: shift(_createdAt, 1mo)."
+          "hint": "Months and years have no fixed length. They are units of bucket: bucket(_createdAt, 1mo). Write a length of time in days: 30d."
         }
       ]
     },
     {
-      "name": "a-duration-in-years-is-the-unit-of-shift-and-nothing-else",
-      "damql": "from events | extend due = shift(last, 1y), late = 1y",
-      "diagnostics": [{"code": "misplaced_duration", "start": 51, "end": 53}]
+      "name": "a-duration-in-years-is-the-unit-of-bucket-and-nothing-else",
+      "damql": "from events | extend year = bucket(last, 1y), late = 1y",
+      "diagnostics": [{"code": "misplaced_duration", "start": 53, "end": 55}]
+    },
+    {
+      "name": "the-unit-of-bucket-is-written-as-a-duration",
+      "damql": "from events | summarize count() by window = bucket(happenedAt, :width)",
+      "diagnostics": [
+        {
+          "code": "invalid_unit",
+          "start": 63,
+          "end": 69,
+          "message": "The unit of bucket is not a duration in the summarize stage, at line 1, column 64.",
+          "hint": "Write the length of the windows as a duration: bucket(_createdAt, 1d). It cannot come from a number, a field or a parameter."
+        }
+      ]
+    },
+    {
+      "name": "a-bucket-of-two-weeks-is-refused",
+      "damql": "from events | summarize count() by fortnight = bucket(happenedAt, 2w)",
+      "diagnostics": [
+        {
+          "code": "invalid_unit",
+          "start": 66,
+          "end": 68,
+          "message": "bucket takes one day, week, month or year at a time in the summarize stage, at line 1, column 67.",
+          "hint": "Write 1d, 1w, 1mo or 1y. Seconds, minutes and hours can be several: bucket(_createdAt, 6h)."
+        }
+      ]
+    },
+    {
+      "name": "a-bucket-of-no-length-is-refused",
+      "damql": "from events | extend window = bucket(happenedAt, 0m)",
+      "diagnostics": [
+        {
+          "code": "invalid_unit",
+          "start": 49,
+          "end": 51,
+          "message": "The unit of bucket is zero in the extend stage, at line 1, column 50.",
+          "hint": "A window has a length: bucket(_createdAt, 1h)."
+        }
+      ]
+    },
+    {
+      "name": "shift-is-not-in-the-language",
+      "damql": "from events | extend due = shift(last, 1d)",
+      "diagnostics": [
+        {
+          "code": "unknown_function",
+          "start": 27,
+          "end": 32,
+          "message": "Unknown function 'shift' in the extend stage, at line 1, column 28.",
+          "hint": "DamQL has no shift. Add or subtract a length of time: _createdAt + 7d. Moving a date by months or years is left to the application."
+        }
+      ]
     }
   ]
 }

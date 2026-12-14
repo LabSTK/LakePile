@@ -288,7 +288,6 @@ public class dev/labstk/lakepile/ExprScope {
 	public final fun rem (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun round (Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun round (Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
-	public final fun shift (Ljava/lang/Object;Ldev/labstk/lakepile/Expr$Duration;)Ldev/labstk/lakepile/Expr;
 	public final fun startsWith (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun startsWithCaseSensitive (Ldev/labstk/lakepile/Expr;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;
 	public final fun substr (Ljava/lang/Object;Ljava/lang/Object;)Ldev/labstk/lakepile/Expr;

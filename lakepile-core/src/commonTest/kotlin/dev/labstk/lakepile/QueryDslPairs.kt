@@ -150,8 +150,8 @@ internal object QueryDslPairs {
             condition("a > 12h") { field("a") gt 12.hours },
             condition("a > 7d") { field("a") gt 7.days },
             condition("a > 2w") { field("a") gt 2.weeks },
-            condition("a > shift(b, 1mo)") { field("a") gt shift(field("b"), 1.months) },
-            condition("a > shift(b, 2y)") { field("a") gt shift(field("b"), 2.years) },
+            condition("a > bucket(b, 1mo)") { field("a") gt bucket(field("b"), 1.months) },
+            condition("a > bucket(b, 1y)") { field("a") gt bucket(field("b"), 1.years) },
             condition("exists(a)") { exists(field("a")) },
             condition("if(a, 1, 2) == 1") { ifElse(field("a"), 1, 2) eq 1 },
             condition("lower(a) == upper(b)") { lower(field("a")) eq upper(field("b")) },
@@ -165,7 +165,7 @@ internal object QueryDslPairs {
             condition("toInt(a) == toFloat(b)") { toInt(field("a")) eq toFloat(field("b")) },
             condition("now() - _createdAt > 1d") { (now() - createdAt) gt 1.days },
             condition("time(a) < now()") { time(field("a")) lt now() },
-            condition("bucket(a, 1w) == shift(b, 1y)") { bucket(field("a"), 1.weeks) eq shift(field("b"), 1.years) },
+            condition("bucket(a, 1w) == bucket(b, 6h)") { bucket(field("a"), 1.weeks) eq bucket(field("b"), 6.hours) },
             condition("year(a) == 2026 and month(a) == 11 and day(a) == 22") {
                 (year(field("a")) eq 2026) and (month(field("a")) eq 11) and (day(field("a")) eq 22)
             },

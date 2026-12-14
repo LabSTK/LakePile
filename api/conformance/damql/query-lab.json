@@ -47,9 +47,9 @@
       "canonical": "from events\n| summarize last = max(happenedAt)\n| extend days = (now() - last) / 1d"
     },
     {
-      "name": "next-due-date",
-      "damql": "from events | where type == \"car_service\" | summarize last = max(happenedAt) | extend due = shift(last, 1y), overdue = now() > shift(last, 1y)",
-      "canonical": "from events\n| where type == \"car_service\"\n| summarize last = max(happenedAt)\n| extend due = shift(last, 1y), overdue = now() > shift(last, 1y)"
+      "name": "the-last-service",
+      "damql": "from events | where type == \"car_service\" | summarize last = max(happenedAt), services = count() | extend overdue = now() - last > 365d",
+      "canonical": "from events\n| where type == \"car_service\"\n| summarize last = max(happenedAt), services = count()\n| extend overdue = now() - last > 365d"
     },
     {
       "name": "row-with-the-maximum",

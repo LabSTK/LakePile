@@ -24,13 +24,21 @@ private val FUNCTIONS_OF_OTHER_LANGUAGES =
     mapOf(
         "coalesce" to "DamQL has no coalesce. Write if(a != null, a, b) for the first of two values that is not null.",
         "integerdivide" to "DamQL has no integerDivide. Write floor(a / b) to divide and drop what is left over.",
+        "shift" to
+            "DamQL has no shift. Add or subtract a length of time: _createdAt + 7d. " +
+            "Moving a date by months or years is left to the application.",
     )
 
-/** The functions whose second argument is a unit: a duration of any unit may stand there. */
-private val FUNCTIONS_WITH_A_UNIT = setOf("bucket", "shift")
+/** The function whose second argument is a unit: the length of its windows, written as a duration. */
+private const val FUNCTION_WITH_A_UNIT = "bucket"
 
 /** The functions that need the calendar and the time zone of a query. */
-private val FUNCTIONS_OF_THE_CALENDAR = setOf("bucket", "shift", "year", "month", "day", "weekday", "hour")
+private val FUNCTIONS_OF_THE_CALENDAR = setOf("bucket", "year", "month", "day", "weekday", "hour")
+
+/** The milliseconds of a second, a minute and an hour: the units that `bucket` takes several of. */
+private const val MILLISECONDS_OF_A_SECOND = 1_000L
+private const val MILLISECONDS_OF_A_MINUTE = 60_000L
+private const val MILLISECONDS_OF_AN_HOUR = 3_600_000L
 
 /**
  * Where in a query a finding points. A query that was read from text turns it into a position
@@ -378,7 +386,9 @@ internal class QueryChecker(
 
             is Expr.Call -> {
                 if (QueryOperators.argumentCounts(expr.name) == null) function(expr.name, expr.arguments.size)
-                walkArguments(expr.arguments, unitAt = if (expr.name in FUNCTIONS_WITH_A_UNIT) 1 else -1)
+                val hasAUnit = expr.name == FUNCTION_WITH_A_UNIT && expr.arguments.size == 2
+                if (hasAUnit) unit(expr.arguments[1])
+                walkArguments(expr.arguments, unitAt = if (hasAUnit) 1 else -1)
             }
 
             is Expr.Duration -> {
@@ -386,7 +396,8 @@ internal class QueryChecker(
                     add(
                         "misplaced_duration",
                         "A duration in months or years is no number",
-                        "Months and years have no fixed length. To move a time by them, use shift: shift(_createdAt, 1mo).",
+                        "Months and years have no fixed length. They are units of bucket: bucket(_createdAt, 1mo). " +
+                            "Write a length of time in days: 30d.",
                         node(),
                     )
                 }
@@ -408,9 +419,55 @@ internal class QueryChecker(
     }
 
     /**
+     * The unit of `bucket` (docs/spec/damql.md §6.2): a duration, of any amount from 1 in
+     * seconds, minutes and hours, and of the amount 1 in days, weeks, months and years.
+     */
+    private fun unit(unit: Expr) {
+        path.add(1)
+        val fault =
+            when {
+                unit !is Expr.Duration -> {
+                    "The unit of bucket is not a duration" to
+                        "Write the length of the windows as a duration: bucket(_createdAt, 1d). " +
+                        "It cannot come from a number, a field or a parameter."
+                }
+
+                unit.amount == 0L -> {
+                    "The unit of bucket is zero" to "A window has a length: bucket(_createdAt, 1h)."
+                }
+
+                else -> {
+                    val milliseconds =
+                        when (unit.unit) {
+                            Expr.Duration.Unit.Seconds -> MILLISECONDS_OF_A_SECOND
+                            Expr.Duration.Unit.Minutes -> MILLISECONDS_OF_A_MINUTE
+                            Expr.Duration.Unit.Hours -> MILLISECONDS_OF_AN_HOUR
+                            else -> null
+                        }
+                    when {
+                        milliseconds == null && unit.amount != 1L -> {
+                            "bucket takes one day, week, month or year at a time" to
+                                "Write 1d, 1w, 1mo or 1y. Seconds, minutes and hours can be several: bucket(_createdAt, 6h)."
+                        }
+
+                        milliseconds != null && unit.amount > Long.MAX_VALUE / milliseconds -> {
+                            "The unit of bucket is longer than a whole number of milliseconds can say" to
+                                "Write a shorter window: bucket(_createdAt, 1h)."
+                        }
+
+                        else -> {
+                            null
+                        }
+                    }
+                }
+            }
+        if (fault != null) add("invalid_unit", fault.first, fault.second, node())
+        path.removeAt(path.lastIndex)
+    }
+
+    /**
      * Walks [arguments] in order, and none of them once the findings are full. [unitAt] is the
-     * argument that is the unit of `bucket` or `shift`, where a duration of any unit may stand;
-     * -1 for none.
+     * argument that is the unit of `bucket`, which [unit] has looked at; -1 for none.
      */
     private fun walkArguments(
         arguments: List<Expr>,
@@ -418,7 +475,7 @@ internal class QueryChecker(
     ) {
         for ((index, argument) in arguments.withIndex()) {
             if (isFull()) return
-            if (index == unitAt && argument is Expr.Duration) continue
+            if (index == unitAt) continue
             path.add(index)
             walk(argument)
             path.removeAt(path.lastIndex)

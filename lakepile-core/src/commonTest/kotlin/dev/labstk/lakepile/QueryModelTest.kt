@@ -302,7 +302,6 @@ class QueryModelTest {
                 "weekday",
                 "hour",
                 "bucket",
-                "shift",
                 "has",
                 "typeOf",
             )
