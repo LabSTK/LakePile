@@ -325,6 +325,10 @@ private fun whatToDoAbout(
             "A time and a text are $never. Give the value as a time, or turn the text into one: time(…)."
         }
 
+        "time" in kinds && ("int" in kinds || "float" in kinds) -> {
+            "A time and a number are $never. A time is written with @ in front: @2026-11-22, or made from milliseconds: time(…)."
+        }
+
         "text" in kinds && ("int" in kinds || "float" in kinds) -> {
             "A number and a text are $never. Give the value as a number, or turn the text into one: toInt(…) or toFloat(…)."
         }

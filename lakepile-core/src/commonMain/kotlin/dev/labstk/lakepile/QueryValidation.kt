@@ -15,11 +15,15 @@ internal const val MAX_NAMES_COMPARED = 100
 private const val MISPLACED_AGGREGATE_HINT =
     "An aggregate is written directly after summarize: summarize total = count(). Use its column in the stages that follow."
 
+private const val PERCENTILES_HINT = "DamQL has no percentiles and no median. It has count, sum, avg, min, max and countDistinct."
+
 /** Functions that other query languages have and DamQL does not, by their names in lower case, each with what to write. */
 private val FUNCTIONS_OF_OTHER_LANGUAGES =
     mapOf(
         "coalesce" to "DamQL has no coalesce. Write if(a != null, a, b) for the first of two values that is not null.",
         "integerdivide" to "DamQL has no integerDivide. Write floor(a / b) to divide and drop what is left over.",
+        "median" to PERCENTILES_HINT,
+        "percentile" to PERCENTILES_HINT,
         "shift" to
             "DamQL has no shift. Add or subtract a length of time: _createdAt + 7d. " +
             "Moving a date by months or years is left to the application.",

@@ -625,8 +625,9 @@ then its expression. In a `summarize` the aggregates come before the group colum
 A message for a misspelled stage, option, function or unit suggests the nearest one
 ("Did you mean 'bucket'?"), and a word of another query language suggests DamQL's own
 (`select`: `project`). So does a form of another language: a list in parentheses
-(`type in (1, 2, 3)`), `sort by a`, and `count(*)`. A function that DamQL left out names
-what to write in its place: `coalesce`, `integerDivide` and `shift`.
+(`type in (1, 2, 3)`), `sort by a`, `summarize … group by a`, and `count(*)`. A function that
+DamQL left out says so, and what to write in its place where there is something: `coalesce`,
+`integerDivide`, `shift`, `median` and `percentile`.
 
 A lake that is handed a query with an error does not run it: it fails with `invalid_query`, or
 with `limit_exceeded` for the last three codes. §8.2 says what else a lake checks before it
@@ -817,7 +818,9 @@ numbers, two texts or two times.
   values that it gives.
 - When such a comparison was true for no row of the run, the result carries a warning with the
   code `kind_mismatch`. It names the comparison, the two kinds it met most often and in how
-  many rows, and its hint says what probably was meant.
+  many rows, and its hint says what probably was meant: for a time and a text, to hand the
+  value over as a time; for a time and a number, that a time is written with `@` in front
+  (`_createdAt >= 2026-10-25` compares with the number 1991).
 - A comparison is named as the query prints it without its values (§9) and, when the query came
   from text, by its place in the text.
 - The statistics have every comparison.

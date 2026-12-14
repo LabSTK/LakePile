@@ -412,6 +412,13 @@ class DamqlParserTest {
         assertEquals("Expected ')'.", fault("where a in ((1, 2))").hint)
         assertEquals("Expected ')'.", fault("where a in (1 2)").hint)
 
+        val withoutGroup = "summarize names its groups after by alone, without group: summarize count() by type."
+        assertEquals(withoutGroup, fault("summarize count() group by type").hint)
+        assertEquals(withoutGroup, fault("from e | summarize n = count(), sum(a) GROUP BY type | limit 1").hint)
+        assertEquals("group", marked("summarize count() group by type", fault("summarize count() group by type")))
+        // A column that is called group is a column like any other.
+        assertEquals("summarize count() by group", canonical("summarize count() by group"))
+
         val withoutBy = "sort takes its keys directly, without by: sort happenedAt desc."
         assertEquals(withoutBy, fault("sort by a").hint)
         assertEquals(withoutBy, fault("sort BY a.b desc, c").hint)

@@ -5,6 +5,7 @@ import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.QueryParams
 import dev.labstk.lakepile.damql.DamQL
 import dev.labstk.lakepile.pileObject
+import kotlinx.coroutines.test.TestResult
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertNotNull
@@ -258,6 +259,24 @@ class CalendarTest {
             "bucket(absent, 15m)" gives null
             // A text that is a time is turned into one by time(…), as everywhere.
             "year(time(\"2026-11-22T10:00:00Z\"))" gives 2026
+        }
+
+    @Test
+    fun aDateThatIsWrittenWithoutItsMarkIsANumberAndTheWarningSaysHowATimeIsWritten(): TestResult =
+        queryTest { under ->
+            under.store(*FIVE_EVENTS)
+
+            // 2026 - 10 - 25 is the number 1991.
+            val result = under.lake.query("from events | where _createdAt >= 2026-10-25 | summarize count()")
+
+            assertEquals(listOf(pileObject { "count" to 0 }), result.rows)
+            val warning = result.warnings.single()
+            assertEquals("kind_mismatch", warning.code)
+            assertEquals(
+                "A time and a number are never in order. A time is written with @ in front: @2026-11-22, " +
+                    "or made from milliseconds: time(…).",
+                warning.hint,
+            )
         }
 
     @Test

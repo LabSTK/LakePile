@@ -156,6 +156,7 @@ private const val ALL_STAGES_HINT = "The stages are where, extend, project, summ
 private const val COLLECTION_IN_BACKTICKS_HINT = "A collection name that is no plain word is written in backticks: from `my-events`."
 private const val LIST_IN_BRACKETS_HINT = "A list is written in brackets: type in [1, 2, 3]."
 private const val SORT_WITHOUT_BY_HINT = "sort takes its keys directly, without by: sort happenedAt desc."
+private const val SUMMARIZE_WITHOUT_GROUP_HINT = "summarize names its groups after by alone, without group: summarize count() by type."
 private const val NO_STAR_HINT = "count() counts the rows. There is no '*' that stands for every column."
 private const val LIMIT_PARAMETER_HINT = "The count and the offset of limit are written as numbers. Neither can be a parameter."
 
@@ -627,6 +628,8 @@ internal class Parser(
                 else -> break
             }
         }
+        // `group by`, as other languages write it.
+        if (isWord(current, "group") && isWord(peek(), "by")) return unexpected(SUMMARIZE_WITHOUT_GROUP_HINT)
         var by: List<Named> = emptyList()
         if (isWord(current, "by")) {
             advance()

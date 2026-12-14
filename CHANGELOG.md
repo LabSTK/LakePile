@@ -38,6 +38,8 @@ has a new page, `docs/guide/ask-a-question.md`.
   the query's time zone. A time that the clock skips is moved forward by what was skipped, and
   one that the clock shows twice is the earlier of the two. No query fails because of a date.
 - `ExplainStep.Kind.Summarize`, and a `summarize` step in an explanation.
+- Hints for three likely mistakes: `summarize … group by`, a `median` or a `percentile`, and a
+  time compared with a number (`_createdAt >= 2026-10-25`, a date without its `@`).
 - The limit on memory counts the groups of a `summarize` and what their aggregates hold.
 
 ### Changed

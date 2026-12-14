@@ -261,6 +261,16 @@ class QueryToRunTest {
     }
 
     @Test
+    fun aPercentileIsNoFunctionAndItsDiagnosticSaysSo() {
+        val hint = "DamQL has no percentiles and no median. It has count, sum, avg, min, max and countDistinct."
+        for (name in listOf("median", "percentile", "Percentile")) {
+            val fault = DamQL.parse("from e | summarize $name(a)").diagnostics.single()
+            assertEquals("unknown_function", fault.code, name)
+            assertEquals(hint, fault.hint, name)
+        }
+    }
+
+    @Test
     fun aParameterThatWasNotGivenIsAFaultOfAQueryThatIsToRun() {
         val fault = onlyFault(forALake("from e | where a == :activity"))
 
