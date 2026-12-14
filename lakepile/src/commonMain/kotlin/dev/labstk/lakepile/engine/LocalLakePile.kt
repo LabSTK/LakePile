@@ -133,25 +133,32 @@ internal class LocalLakePile(
     override suspend fun query(
         damql: String,
         params: QueryParams,
-    ): QueryResult = running(null, params, { readQueryToRun(damql, params, queryLimits, recordsOnly = false, RunChecks()) }) { it.result() }
+    ): QueryResult =
+        running(null, params, {
+            readQueryToRun(damql, params, queryLimits, recordsOnly = false, checksOfALake(null))
+        }) { it.result() }
 
     override suspend fun query(
         query: Query,
         params: QueryParams,
     ): QueryResult =
-        running(null, params, { checkQueryToRun(query, params, queryLimits, recordsOnly = false, RunChecks()) }) { it.result() }
+        running(null, params, { checkQueryToRun(query, params, queryLimits, recordsOnly = false, checksOfALake(null)) }) { it.result() }
 
     override suspend fun explain(
         damql: String,
         params: QueryParams,
     ): QueryExplanation =
-        running(null, params, { readQueryToRun(damql, params, queryLimits, recordsOnly = false, RunChecks()) }) { it.explanation() }
+        running(null, params, { readQueryToRun(damql, params, queryLimits, recordsOnly = false, checksOfALake(null)) }) { it.explanation() }
 
     override suspend fun explain(
         query: Query,
         params: QueryParams,
     ): QueryExplanation =
-        running(null, params, { checkQueryToRun(query, params, queryLimits, recordsOnly = false, RunChecks()) }) { it.explanation() }
+        running(
+            null,
+            params,
+            { checkQueryToRun(query, params, queryLimits, recordsOnly = false, checksOfALake(null)) },
+        ) { it.explanation() }
 
     /**
      * Checks a query and runs it on the lake as it is now. A text is read here, once, on the
@@ -529,7 +536,7 @@ internal class LocalLakePile(
             query: Query,
             params: QueryParams,
         ): List<PileRecord> =
-            running(name, params, { checkQueryToRun(query, params, queryLimits, recordsOnly = true, RunChecks(name)) }) {
+            running(name, params, { checkQueryToRun(query, params, queryLimits, recordsOnly = true, checksOfALake(name)) }) {
                 it.records(::recordOf)
             }
 
@@ -537,7 +544,7 @@ internal class LocalLakePile(
             damql: String,
             params: QueryParams,
         ): List<PileRecord> =
-            running(name, params, { readQueryToRun(damql, params, queryLimits, recordsOnly = true, RunChecks(name)) }) {
+            running(name, params, { readQueryToRun(damql, params, queryLimits, recordsOnly = true, checksOfALake(name)) }) {
                 it.records(::recordOf)
             }
 
@@ -636,3 +643,7 @@ internal class LocalLakePile(
         const val SYSTEM_PREFIX = "_"
     }
 }
+
+/** What this lake checks about a query before it runs it: its source, and that its time zone is one the device knows. */
+@OptIn(InternalLakePileApi::class)
+private fun checksOfALake(collection: String?): RunChecks = RunChecks(collection) { Calendar.names }

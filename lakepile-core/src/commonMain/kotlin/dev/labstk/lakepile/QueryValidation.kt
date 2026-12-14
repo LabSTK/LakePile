@@ -15,10 +15,6 @@ internal const val MAX_NAMES_COMPARED = 100
 private const val MISPLACED_AGGREGATE_HINT =
     "An aggregate is written directly after summarize: summarize total = count(). Use its column in the stages that follow."
 
-private const val NOT_SUPPORTED_YET_HINT =
-    "This version runs where, extend, project, sort, limit and distinct. " +
-        "Grouping, the functions of the calendar and time zones come with the next one."
-
 /** Functions that other query languages have and DamQL does not, by their names in lower case, each with what to write. */
 private val FUNCTIONS_OF_OTHER_LANGUAGES =
     mapOf(
@@ -32,8 +28,11 @@ private val FUNCTIONS_OF_OTHER_LANGUAGES =
 /** The function whose second argument is a unit: the length of its windows, written as a duration. */
 private const val FUNCTION_WITH_A_UNIT = "bucket"
 
-/** The functions that need the calendar and the time zone of a query. */
-private val FUNCTIONS_OF_THE_CALENDAR = setOf("bucket", "year", "month", "day", "weekday", "hour")
+/** The time zone that every lake knows. */
+private const val UTC = "UTC"
+
+/** How a text starts that gives a time zone as an offset: `+02:00`, `UTC+2`, `GMT-5`. */
+private val STARTS_OF_AN_OFFSET = listOf("+", "-", "UTC+", "UTC-", "GMT+", "GMT-")
 
 /** The milliseconds of a second, a minute and an hour: the units that `bucket` takes several of. */
 private const val MILLISECONDS_OF_A_SECOND = 1_000L
@@ -51,6 +50,9 @@ private const val MILLISECONDS_OF_AN_HOUR = 3_600_000L
  */
 internal sealed interface QueryAnchor {
     data object Source : QueryAnchor
+
+    /** The time zone that the `set` line of a query gives. */
+    data object TimeZone : QueryAnchor
 
     data class StageAt(
         val stage: Int,
@@ -235,14 +237,28 @@ internal class QueryChecker(
                 inStage = false,
             )
         }
-        if (query.timeZone != null) {
-            add(
-                "not_supported_yet",
-                "The time zone of a query is not supported yet",
-                NOT_SUPPORTED_YET_HINT,
-                anchor = null,
-                inStage = false,
-            )
+        val timeZone = query.timeZone
+        val known = run.timeZoneNames
+        if (timeZone != null && timeZone != UTC && known != null) {
+            val names = known()
+            if (timeZone !in names) {
+                val nearest = nearest(timeZone, listOf(UTC)) ?: nearest(timeZone, names)
+                val hint =
+                    when {
+                        nearest != null -> {
+                            "Did you mean '$nearest'?"
+                        }
+
+                        STARTS_OF_AN_OFFSET.any { timeZone.startsWith(it) } -> {
+                            "An offset is no time zone of a query: it knows of no summer time. Name the zone: Europe/Warsaw."
+                        }
+
+                        else -> {
+                            "A time zone is UTC or a name of the time zone database, written exactly: Europe/Warsaw."
+                        }
+                    }
+                add("unknown_time_zone", "Unknown time zone '${printable(timeZone)}'", hint, QueryAnchor.TimeZone, inStage = false)
+            }
         }
     }
 
@@ -399,17 +415,6 @@ internal class QueryChecker(
                 }
             }
 
-            is Expr.LocalTime -> {
-                if (run != null) {
-                    add(
-                        "not_supported_yet",
-                        "A time without a time zone is not supported yet",
-                        "Write the time with Z or an offset: @2026-11-22T00:00:00Z. $NOT_SUPPORTED_YET_HINT",
-                        node(),
-                    )
-                }
-            }
-
             else -> {}
         }
     }
@@ -494,15 +499,6 @@ internal class QueryChecker(
 
             argumentCount !in signature.arguments -> {
                 wrongArgumentCount(signature, argumentCount)
-            }
-
-            run != null && name in FUNCTIONS_OF_THE_CALENDAR -> {
-                add(
-                    "not_supported_yet",
-                    "The function '$name' is not supported yet",
-                    NOT_SUPPORTED_YET_HINT,
-                    node(),
-                )
             }
         }
     }
@@ -592,6 +588,11 @@ internal fun validateQuery(
 public class RunChecks(
     /** The collection the query was handed to, or `null` when it was handed to the lake. */
     public val collection: String? = null,
+    /**
+     * The time zones the lake knows besides `UTC`, in the order in which a near name is looked
+     * for; or `null` when the time zone of a query is not checked.
+     */
+    public val timeZoneNames: (() -> Collection<String>)? = null,
 )
 
 /**

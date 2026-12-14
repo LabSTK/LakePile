@@ -480,14 +480,28 @@ class QueryRunTest {
             assertEquals("Give every parameter of the query a value when it runs.", unbound.hint)
             assertEquals(listOf("unknown_parameter", "unknown_parameter"), unbound.diagnostics.map { it.code })
 
-            val notYet = assertFailsWith<LakePileException.InvalidQuery> { lake.query("from events | where year(n) == 2026") }
-            assertEquals("not_supported_yet", notYet.diagnostics.single().code)
+            val noZone = assertFailsWith<LakePileException.InvalidQuery> { lake.query("set timeZone = \"Europe/Warsaa\" from events") }
+            assertEquals("unknown_time_zone", noZone.diagnostics.single().code)
+            assertEquals("Unknown time zone 'Europe/Warsaa', at line 1, column 16.", noZone.message)
+            assertEquals("Did you mean 'Europe/Warsaw'?", noZone.hint)
+            for (refused in listOf("+02:00", "UTC+2", "europe/warsaw", "")) {
+                assertEquals(
+                    "unknown_time_zone",
+                    assertFailsWith<LakePileException.InvalidQuery> {
+                        lake.explain(query("events") { timeZone = refused })
+                    }.diagnostics.single().code,
+                    refused,
+                )
+            }
             assertEquals(
-                "not_supported_yet",
+                "invalid_unit",
                 assertFailsWith<LakePileException.InvalidQuery> {
-                    lake.explain("from events | where a > @2026-01-01")
+                    lake.explain("from events | extend week = bucket(_createdAt, 2w)")
                 }.diagnostics.single().code,
             )
+            // A zone that the lake knows, with nothing in the query that needs it, changes no row.
+            assertEquals(5, lake.query("set timeZone = \"Europe/Warsaw\" from events").rows.size)
+            assertEquals(5, lake.collection("events").find("set timeZone = \"America/New_York\" where n != -1").size)
 
             val noQuery = assertFailsWith<LakePileException.InvalidQuery> { lake.query("from events | wher n") }
             assertEquals("unknown_stage", noQuery.diagnostics.single().code)

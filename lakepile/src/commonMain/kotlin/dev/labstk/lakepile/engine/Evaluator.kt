@@ -84,14 +84,16 @@ internal class Comparison(
 }
 
 /**
- * Makes expressions ready to run with the parameters of one run and its one moment [now].
- * What they do when they are worked out is counted as work of [budget], whose limit on what a
- * run holds also bounds a text that an expression makes. Without one, the default limits hold.
+ * Makes expressions ready to run with the parameters of one run, its one moment [now] and the
+ * [calendar] of its time zone. What they do when they are worked out is counted as work of
+ * [budget], whose limit on what a run holds also bounds a text that an expression makes.
+ * Without one, the default limits hold.
  */
 internal class ExprCompiler(
     private val params: QueryParams,
     now: Instant,
     private val budget: RunBudget = RunBudget(QueryLimits.Default, TimeSource.Monotonic, null),
+    private val calendar: Calendar = Calendar.Utc,
 ) {
     /** Every `==`, `<`, `<=`, `>` and `>=` that was compiled, in the order it was met. */
     val comparisons = ArrayList<Comparison>()
@@ -137,9 +139,9 @@ internal class ExprCompiler(
                 Constant(millisecondsOf(expr))
             }
 
-            // A time without a zone is refused by the checks of this version.
+            // A time without a zone is a moment in the time zone of the query.
             is Expr.LocalTime -> {
-                Constant(PileValue.Null)
+                Constant(calendar.timeOf(expr))
             }
 
             is Expr.Call -> {
@@ -220,12 +222,43 @@ internal class ExprCompiler(
                     Strict({ concat(it, budget.limits.memoryBytes) }, arguments, budget, readsTexts = true)
                 }
 
+                // The unit of bucket is no value: it is read from the query as it is written. The checks refuse anything else there.
+                "bucket" -> {
+                    val unit = expr.arguments[1] as? Expr.Duration
+                    Strict({ if (unit == null) PileValue.Null else calendar.bucket(it[0], unit) }, arguments, budget, readsTexts = false)
+                }
+
+                "year" -> {
+                    datePart(DatePart.Year, arguments)
+                }
+
+                "month" -> {
+                    datePart(DatePart.Month, arguments)
+                }
+
+                "day" -> {
+                    datePart(DatePart.Day, arguments)
+                }
+
+                "weekday" -> {
+                    datePart(DatePart.Weekday, arguments)
+                }
+
+                "hour" -> {
+                    datePart(DatePart.Hour, arguments)
+                }
+
                 else -> {
                     Strict(strictFunction(expr.name, arguments.size, budget), arguments, budget, expr.name in READ_THEIR_TEXTS)
                 }
             }
         return if (everyArgumentIsConstant && !node.constant) Constant(node.value(NO_ROW)) else node
     }
+
+    private fun datePart(
+        part: DatePart,
+        arguments: List<Compiled>,
+    ): Compiled = Strict({ calendar.part(it[0], part) }, arguments, budget, readsTexts = false)
 }
 
 /** A row with no column, for working out what reads none. */

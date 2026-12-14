@@ -11,6 +11,8 @@ kotlin {
             api(project(":lakepile-core"))
             // `CoroutineDispatcher` is in the options of a lake.
             api(libs.kotlinx.coroutines.core)
+            // The calendar and the time zones of a query. No type of it is in a public declaration.
+            implementation(libs.kotlinx.datetime)
         }
         commonTest.dependencies {
             implementation(project(":lakepile-testkit"))

@@ -1,10 +1,11 @@
-# Versions checked on 2026-12-03. Re-check them at the start of each phase.
+# Versions checked on 2026-12-03, and kotlinx-datetime on 2026-12-14. Re-check them at the start of each phase.
 # After any change here run `./gradlew updateVerificationMetadata` (see AGENTS.md).
 
 [versions]
 kotlin = "2.4.21"
 kotlinx-coroutines = "1.11.0"
 kotlinx-serialization = "1.13.0"
+kotlinx-datetime = "0.8.0"
 android-gradle-plugin = "9.5.3"
 android-compileSdk = "36"
 android-minSdk = "26"
@@ -24,6 +25,8 @@ bouncycastle-pgp = { module = "org.bouncycastle:bcpg-jdk18on", version.ref = "bo
 
 kotlinx-coroutines-core = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-serialization-json = { module = "org.jetbrains.kotlinx:kotlinx-serialization-json", version.ref = "kotlinx-serialization" }
+# The calendar and the rules of the time zones. Used in lakepile (engine) only, and in no public declaration.
+kotlinx-datetime = { module = "org.jetbrains.kotlinx:kotlinx-datetime", version.ref = "kotlinx-datetime" }
 
 kotlinx-coroutines-test = { module = "org.jetbrains.kotlinx:kotlinx-coroutines-test", version.ref = "kotlinx-coroutines" }
 jazzer-junit = { module = "com.code-intelligence:jazzer-junit", version.ref = "jazzer" }

@@ -59,12 +59,14 @@ internal fun plan(
     rewrites: Boolean,
     budget: RunBudget,
 ): Plan {
-    val compiler = ExprCompiler(params, now, budget)
+    // The checks of a lake refuse a time zone it does not know before anything is planned.
+    val calendar = checkNotNull(Calendar.of(query.timeZone)) { "a query with a time zone that is not known is not planned" }
+    val compiler = ExprCompiler(params, now, budget, calendar)
     var stages = query.stages.mapIndexed { index, stage -> Placed(index, stage) }
     var scan = ScanSpec(order = ScanOrder.Arrival)
     var hinted = emptyList<String>()
     if (rewrites) {
-        val hints = Hints(params, now, budget)
+        val hints = Hints(params, now, budget, calendar)
         for (placed in stages) hints.take((placed.stage as? Stage.Where ?: break).condition)
         scan = scan.copy(ids = hints.ids, createdRange = hints.created, ingestedRange = hints.ingested, fieldRanges = hints.fields)
         hinted = hints.names.toList()
@@ -277,6 +279,7 @@ private class Hints(
     params: QueryParams,
     now: Instant,
     budget: RunBudget,
+    calendar: Calendar,
 ) {
     var ids: Set<String>? = null
     var created: TimeRange? = null
@@ -290,7 +293,7 @@ private class Hints(
      * Works out what is the same for every row. Apart from the compiler of the run, so that no
      * comparison is reported twice. The work is done a second time here, and counted as such.
      */
-    private val constants = ExprCompiler(params, now, budget)
+    private val constants = ExprCompiler(params, now, budget, calendar)
 
     fun take(condition: Expr) {
         if (condition !is Expr.Call) return

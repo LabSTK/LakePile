@@ -148,9 +148,9 @@ class DeleteWhereAndDescribeTest {
                 }.diagnostics.single().code,
             )
             assertEquals(
-                "not_supported_yet",
+                "invalid_unit",
                 assertFailsWith<LakePileException.InvalidQuery> {
-                    events.deleteWhere("year(_createdAt) == 2026")
+                    events.deleteWhere("bucket(_createdAt, 2w) == _createdAt")
                 }.diagnostics.single().code,
             )
             assertEquals(

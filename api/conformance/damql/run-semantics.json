@@ -1275,18 +1275,6 @@
       "steps": ["read", "summarize"]
     },
     {
-      "name": "the-calendar-is-not-run-yet",
-      "data": "kinds",
-      "damql": "from things | where year(v) == 2025 and v > @2025-01-01",
-      "failure": {
-        "code": "invalid_query",
-        "diagnostics": [
-          "not_supported_yet",
-          "not_supported_yet"
-        ]
-      }
-    },
-    {
       "name": "a-parameter-that-was-not-given",
       "data": "kinds",
       "damql": "from things | where v == :p",

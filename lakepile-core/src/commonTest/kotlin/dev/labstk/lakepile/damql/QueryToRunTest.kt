@@ -34,7 +34,10 @@ class QueryToRunTest {
     private fun forALake(
         text: String,
         params: QueryParams = QueryParams.Empty,
-    ): QueryToRun = readQueryToRun(text, params, QueryLimits.Default, recordsOnly = false, RunChecks())
+    ): QueryToRun = readQueryToRun(text, params, QueryLimits.Default, recordsOnly = false, lake())
+
+    /** The checks of a lake that knows three time zones, in the order of their names. */
+    private fun lake(): RunChecks = RunChecks(null) { listOf("America/New_York", "Europe/Warsaw", "Europe/Zurich") }
 
     private fun forACollection(
         text: String,
@@ -149,39 +152,58 @@ class QueryToRunTest {
     }
 
     @Test
-    fun whatThisVersionDoesNotRunIsRefusedAndTheLanguageStillHasIt() {
-        val notRunYet =
+    fun aLakeRunsEveryPartOfTheLanguage() {
+        val everyPart =
             listOf(
+                "from e | summarize count() by a",
                 "from e | extend x = bucket(a, 1h)",
-                "from e | where year(a) == 2026",
-                "from e | where month(a) == 1",
-                "from e | where day(a) == 1",
-                "from e | where weekday(a) == 1",
-                "from e | where hour(a) == 1",
+                "from e | where year(a) == 2026 and month(a) == 1 and day(a) == 1 and weekday(a) == 1 and hour(a) == 1",
                 "from e | where a > @2026-11-22",
                 "from e | where a > @2026-11-22T10:00:00",
+                "set timeZone = \"UTC\" from e",
                 "set timeZone = \"Europe/Warsaw\" from e",
             )
-        for (text in notRunYet) {
-            val fault = onlyFault(forALake(text))
-            assertEquals("not_supported_yet", fault.code, text)
-            assertTrue(fault.hint!!.contains("This version runs where, extend, project, sort, limit and distinct."), text)
-            assertEquals(emptyList(), DamQL.parse(text).diagnostics, text)
+        for (text in everyPart) assertEquals(emptyList(), forALake(text).diagnostics, text)
+    }
+
+    @Test
+    fun aTimeZoneThatTheLakeDoesNotKnowIsRefusedWithTheNearestName() {
+        val fault = onlyFault(forALake("set timeZone = \"Europe/Warsaa\" from e"))
+
+        assertEquals("unknown_time_zone", fault.code)
+        assertEquals("Unknown time zone 'Europe/Warsaa', at line 1, column 16.", fault.message)
+        assertEquals("Did you mean 'Europe/Warsaw'?", fault.hint)
+        assertEquals(15, fault.start)
+        assertEquals(30, fault.end)
+        // A name is written exactly as it is listed.
+        assertEquals("Did you mean 'Europe/Warsaw'?", onlyFault(forALake("set timeZone = \"europe/warsaw\" from e")).hint)
+        assertEquals("Did you mean 'UTC'?", onlyFault(forALake("set timeZone = \"utc\" from e")).hint)
+        // An offset is no time zone of a query.
+        for (offset in listOf("+02:00", "-05:00", "UTC+2", "GMT-5", "UTC+02:00")) {
+            val refused = onlyFault(forALake("set timeZone = \"$offset\" from e"))
+            assertEquals("unknown_time_zone", refused.code, offset)
+            assertEquals(
+                "An offset is no time zone of a query: it knows of no summer time. Name the zone: Europe/Warsaw.",
+                refused.hint,
+                offset,
+            )
         }
+        val far = "A time zone is UTC or a name of the time zone database, written exactly: Europe/Warsaw."
+        assertEquals(far, onlyFault(forALake("set timeZone = \"Mars/Olympus\" from e")).hint)
+        assertEquals(far, onlyFault(forALake("set timeZone = \"\" from e")).hint)
+        // A name that is far too long is not compared with the names the lake knows, and is cut in the message.
+        val long = onlyFault(forALake("set timeZone = \"${"Europe/Warsaw".repeat(40)}\" from e"))
+        assertEquals(far, long.hint)
+        assertEquals("Unknown time zone 'Europe/WarsawEurope/WarsawEurope/WarsawE…', at line 1, column 16.", long.message)
+        // A query that was built in Kotlin gets the same check, without a place in a text.
+        val built = checkQueryToRun(Query("e", emptyList(), "Europe/Warsaa"), QueryParams.Empty, QueryLimits.Default, false, lake())
+        assertEquals("Unknown time zone 'Europe/Warsaa'.", built.diagnostics.single().message)
+        // Reading a text alone does not know which zones a lake has.
+        assertEquals(emptyList(), DamQL.parse("set timeZone = \"Europe/Warsaa\" from e").diagnostics)
         assertEquals(
-            "The function 'bucket' is not supported yet in the extend stage, at line 1, column 21.",
-            onlyFault(forALake(notRunYet[0])).message,
+            emptyList(),
+            readQueryToRun("set timeZone = \"Nowhere\" from e", QueryParams.Empty, QueryLimits.Default, false, RunChecks()).diagnostics,
         )
-        // A summarize runs.
-        assertEquals(emptyList(), forALake("from e | summarize count() by a").diagnostics)
-        assertEquals(
-            "Write the time with Z or an offset: @2026-11-22T00:00:00Z. This version runs where, extend, project, sort, limit and " +
-                "distinct. Grouping, the functions of the calendar and time zones come with the next one.",
-            onlyFault(forALake(notRunYet[6])).hint,
-        )
-        assertEquals("The time zone of a query is not supported yet.", onlyFault(forALake(notRunYet[8])).message)
-        // A time with Z or an offset is a value like any other.
-        assertEquals(emptyList(), forALake("from e | where a > @2026-11-22T10:00:00Z").diagnostics)
     }
 
     @Test
@@ -278,9 +300,9 @@ class QueryToRunTest {
 
     @Test
     fun aConditionIsCheckedAsTheQueryWithThatOneWhereStage() {
-        val read = readConditionToRun("a > 1mo and year(b) == 1", QueryParams.Empty, QueryLimits.Default)
+        val read = readConditionToRun("a > 1mo and year(b) == :year", QueryParams.Empty, QueryLimits.Default)
 
-        assertEquals(listOf("misplaced_duration", "not_supported_yet"), read.diagnostics.map { it.code })
+        assertEquals(listOf("misplaced_duration", "unknown_parameter"), read.diagnostics.map { it.code })
         assertEquals("A duration in months or years is no number, at line 1, column 5.", read.diagnostics[0].message)
         assertIs<Stage.Where>(read.query!!.stages.single())
         assertNull(read.query.from)
@@ -346,7 +368,7 @@ class QueryToRunTest {
 
     @Test
     fun theFailureOfAQueryHasTheWordsOfItsFirstFaultAndCarriesThemAll() {
-        val faults = forALake("where a == :p and year(b) == 1").diagnostics
+        val faults = forALake("where a == :p and bucket(b, 2w) == 1").diagnostics
         assertEquals(3, faults.size)
 
         val failure = failureOf(faults)

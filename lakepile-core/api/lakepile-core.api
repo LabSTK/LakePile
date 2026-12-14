@@ -1043,9 +1043,10 @@ public final class dev/labstk/lakepile/ReplicaId$Companion {
 
 public final class dev/labstk/lakepile/RunChecks {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;)V
-	public synthetic fun <init> (Ljava/lang/String;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCollection ()Ljava/lang/String;
+	public final fun getTimeZoneNames ()Lkotlin/jvm/functions/Function0;
 }
 
 public final class dev/labstk/lakepile/SortDirection : java/lang/Enum {

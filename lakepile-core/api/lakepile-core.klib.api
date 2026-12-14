@@ -1118,10 +1118,12 @@ final class dev.labstk.lakepile/ReplicaId : kotlin/Comparable<dev.labstk.lakepil
 }
 
 final class dev.labstk.lakepile/RunChecks { // dev.labstk.lakepile/RunChecks|null[0]
-    constructor <init>(kotlin/String? = ...) // dev.labstk.lakepile/RunChecks.<init>|<init>(kotlin.String?){}[0]
+    constructor <init>(kotlin/String? = ..., kotlin/Function0<kotlin.collections/Collection<kotlin/String>>? = ...) // dev.labstk.lakepile/RunChecks.<init>|<init>(kotlin.String?;kotlin.Function0<kotlin.collections.Collection<kotlin.String>>?){}[0]
 
     final val collection // dev.labstk.lakepile/RunChecks.collection|{}collection[0]
         final fun <get-collection>(): kotlin/String? // dev.labstk.lakepile/RunChecks.collection.<get-collection>|<get-collection>(){}[0]
+    final val timeZoneNames // dev.labstk.lakepile/RunChecks.timeZoneNames|{}timeZoneNames[0]
+        final fun <get-timeZoneNames>(): kotlin/Function0<kotlin.collections/Collection<kotlin/String>>? // dev.labstk.lakepile/RunChecks.timeZoneNames.<get-timeZoneNames>|<get-timeZoneNames>(){}[0]
 }
 
 final class dev.labstk.lakepile/SortKey { // dev.labstk.lakepile/SortKey|null[0]

@@ -55,6 +55,7 @@ internal class StageSpans(
 internal class QuerySpans(
     private val source: Span?,
     private val stages: List<StageSpans>,
+    private val timeZone: Span? = null,
 ) {
     fun of(anchor: QueryAnchor?): Span? =
         when (anchor) {
@@ -64,6 +65,10 @@ internal class QuerySpans(
 
             QueryAnchor.Source -> {
                 source
+            }
+
+            QueryAnchor.TimeZone -> {
+                timeZone
             }
 
             is QueryAnchor.StageAt -> {
@@ -420,7 +425,7 @@ internal class Parser(
             stage(stages, spans, isFirstWord = false) ?: return null
         }
         if (fault != null) return null
-        return ParsedQuery(Query(from, stages, timeZone), QuerySpans(source, spans))
+        return ParsedQuery(Query(from, stages, timeZone), QuerySpans(source, spans, timeZoneSpan))
     }
 
     /** One condition on its own, with nothing after it. */
@@ -432,6 +437,9 @@ internal class Parser(
         if (fault != null) return null
         return ParsedCondition(parsed.expr, parsed.spans)
     }
+
+    /** Where the text of the time zone stands, when the query sets one. */
+    private var timeZoneSpan: Span? = null
 
     /** `set timeZone = "…"`. Gives the time zone. */
     private fun setting(): String? {
@@ -467,6 +475,7 @@ internal class Parser(
         advance()
         if (current.kind != TokenKind.Text) return unexpected("Write the time zone as a text: set timeZone = \"Europe/Warsaw\".")
         val timeZone = current.text
+        timeZoneSpan = Span(current.start, current.end)
         advance()
         return timeZone
     }

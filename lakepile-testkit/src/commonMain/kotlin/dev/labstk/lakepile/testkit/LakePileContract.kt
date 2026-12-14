@@ -1096,9 +1096,9 @@ public abstract class LakePileContract {
                 }.diagnostics.single().code,
             )
             assertEquals(
-                "not_supported_yet",
+                "unknown_time_zone",
                 assertFailsWith<LakePileException.InvalidQuery> {
-                    lake.query("from workouts | where year(_createdAt) == 2026")
+                    lake.query("set timeZone = \"Nowhere/Land\" from workouts")
                 }.diagnostics.single().code,
             )
             assertEquals(
