@@ -1,0 +1,1225 @@
+{
+  "about": "Queries on the records of data/clock-changes.json that need the calendar: windows of time with bucket, the parts of a date, and times without a zone, in UTC, Europe/Warsaw and America/New_York, on the days of 2026 on which the clocks changed there. A case with 'timeZone' runs in that time zone.",
+  "cases": [
+    {
+      "name": "days-in-utc",
+      "data": "clock-changes",
+      "damql": "from moments | summarize moments = count(), minutes = sum(minutes) by day = bucket(at, 1d) | sort day",
+      "rows": [
+        {
+          "day": {
+            "@time": "2025-12-31T00:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 11
+        },
+        {
+          "day": {
+            "@time": "2026-01-31T00:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 12
+        },
+        {
+          "day": {
+            "@time": "2026-03-08T00:00:00.000Z"
+          },
+          "moments": 3,
+          "minutes": 42
+        },
+        {
+          "day": {
+            "@time": "2026-03-09T00:00:00.000Z"
+          },
+          "moments": 2,
+          "minutes": 33
+        },
+        {
+          "day": {
+            "@time": "2026-03-28T00:00:00.000Z"
+          },
+          "moments": 2,
+          "minutes": 37
+        },
+        {
+          "day": {
+            "@time": "2026-03-29T00:00:00.000Z"
+          },
+          "moments": 4,
+          "minutes": 86
+        },
+        {
+          "day": {
+            "@time": "2026-06-15T00:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 24
+        },
+        {
+          "day": {
+            "@time": "2026-10-24T00:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 25
+        },
+        {
+          "day": {
+            "@time": "2026-10-25T00:00:00.000Z"
+          },
+          "moments": 4,
+          "minutes": 110
+        },
+        {
+          "day": {
+            "@time": "2026-11-01T00:00:00.000Z"
+          },
+          "moments": 3,
+          "minutes": 93
+        },
+        {
+          "day": {
+            "@time": "2026-11-02T00:00:00.000Z"
+          },
+          "moments": 2,
+          "minutes": 67
+        }
+      ]
+    },
+    {
+      "name": "weeks-start-on-monday-in-utc",
+      "data": "clock-changes",
+      "damql": "from moments | summarize moments = count() by week = bucket(at, 1w) | sort week",
+      "rows": [
+        {
+          "week": {
+            "@time": "2025-12-29T00:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "week": {
+            "@time": "2026-01-26T00:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "week": {
+            "@time": "2026-03-02T00:00:00.000Z"
+          },
+          "moments": 3
+        },
+        {
+          "week": {
+            "@time": "2026-03-09T00:00:00.000Z"
+          },
+          "moments": 2
+        },
+        {
+          "week": {
+            "@time": "2026-03-23T00:00:00.000Z"
+          },
+          "moments": 6
+        },
+        {
+          "week": {
+            "@time": "2026-06-15T00:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "week": {
+            "@time": "2026-10-19T00:00:00.000Z"
+          },
+          "moments": 5
+        },
+        {
+          "week": {
+            "@time": "2026-10-26T00:00:00.000Z"
+          },
+          "moments": 3
+        },
+        {
+          "week": {
+            "@time": "2026-11-02T00:00:00.000Z"
+          },
+          "moments": 2
+        }
+      ]
+    },
+    {
+      "name": "months-in-utc",
+      "data": "clock-changes",
+      "damql": "from moments | summarize moments = count(), first = min(_id) by month = bucket(at, 1mo) | sort month",
+      "rows": [
+        {
+          "month": {
+            "@time": "2025-12-01T00:00:00.000Z"
+          },
+          "moments": 1,
+          "first": "m01"
+        },
+        {
+          "month": {
+            "@time": "2026-01-01T00:00:00.000Z"
+          },
+          "moments": 1,
+          "first": "m02"
+        },
+        {
+          "month": {
+            "@time": "2026-03-01T00:00:00.000Z"
+          },
+          "moments": 11,
+          "first": "m03"
+        },
+        {
+          "month": {
+            "@time": "2026-06-01T00:00:00.000Z"
+          },
+          "moments": 1,
+          "first": "m14"
+        },
+        {
+          "month": {
+            "@time": "2026-10-01T00:00:00.000Z"
+          },
+          "moments": 5,
+          "first": "m15"
+        },
+        {
+          "month": {
+            "@time": "2026-11-01T00:00:00.000Z"
+          },
+          "moments": 5,
+          "first": "m20"
+        }
+      ]
+    },
+    {
+      "name": "years-in-utc",
+      "data": "clock-changes",
+      "damql": "from moments | summarize moments = count() by year = bucket(at, 1y) | sort year",
+      "rows": [
+        {
+          "year": {
+            "@time": "2025-01-01T00:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "year": {
+            "@time": "2026-01-01T00:00:00.000Z"
+          },
+          "moments": 23
+        }
+      ]
+    },
+    {
+      "name": "days-in-warsaw",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | summarize moments = count(), minutes = sum(minutes) by day = bucket(at, 1d) | sort day",
+      "rows": [
+        {
+          "day": {
+            "@time": "2025-12-31T23:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 11
+        },
+        {
+          "day": {
+            "@time": "2026-01-31T23:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 12
+        },
+        {
+          "day": {
+            "@time": "2026-03-07T23:00:00.000Z"
+          },
+          "moments": 3,
+          "minutes": 42
+        },
+        {
+          "day": {
+            "@time": "2026-03-08T23:00:00.000Z"
+          },
+          "moments": 2,
+          "minutes": 33
+        },
+        {
+          "day": {
+            "@time": "2026-03-27T23:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 18
+        },
+        {
+          "day": {
+            "@time": "2026-03-28T23:00:00.000Z"
+          },
+          "moments": 4,
+          "minutes": 82
+        },
+        {
+          "day": {
+            "@time": "2026-03-29T22:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 23
+        },
+        {
+          "day": {
+            "@time": "2026-06-14T22:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 24
+        },
+        {
+          "day": {
+            "@time": "2026-10-23T22:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 25
+        },
+        {
+          "day": {
+            "@time": "2026-10-24T22:00:00.000Z"
+          },
+          "moments": 3,
+          "minutes": 81
+        },
+        {
+          "day": {
+            "@time": "2026-10-25T23:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 29
+        },
+        {
+          "day": {
+            "@time": "2026-10-31T23:00:00.000Z"
+          },
+          "moments": 3,
+          "minutes": 93
+        },
+        {
+          "day": {
+            "@time": "2026-11-01T23:00:00.000Z"
+          },
+          "moments": 2,
+          "minutes": 67
+        }
+      ]
+    },
+    {
+      "name": "weeks-start-on-monday-in-warsaw",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | summarize moments = count() by week = bucket(at, 1w) | sort week",
+      "rows": [
+        {
+          "week": {
+            "@time": "2025-12-28T23:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "week": {
+            "@time": "2026-01-25T23:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "week": {
+            "@time": "2026-03-01T23:00:00.000Z"
+          },
+          "moments": 3
+        },
+        {
+          "week": {
+            "@time": "2026-03-08T23:00:00.000Z"
+          },
+          "moments": 2
+        },
+        {
+          "week": {
+            "@time": "2026-03-22T23:00:00.000Z"
+          },
+          "moments": 5
+        },
+        {
+          "week": {
+            "@time": "2026-03-29T22:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "week": {
+            "@time": "2026-06-14T22:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "week": {
+            "@time": "2026-10-18T22:00:00.000Z"
+          },
+          "moments": 4
+        },
+        {
+          "week": {
+            "@time": "2026-10-25T23:00:00.000Z"
+          },
+          "moments": 4
+        },
+        {
+          "week": {
+            "@time": "2026-11-01T23:00:00.000Z"
+          },
+          "moments": 2
+        }
+      ]
+    },
+    {
+      "name": "months-in-warsaw",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | summarize moments = count(), first = min(_id) by month = bucket(at, 1mo) | sort month",
+      "rows": [
+        {
+          "month": {
+            "@time": "2025-12-31T23:00:00.000Z"
+          },
+          "moments": 1,
+          "first": "m01"
+        },
+        {
+          "month": {
+            "@time": "2026-01-31T23:00:00.000Z"
+          },
+          "moments": 1,
+          "first": "m02"
+        },
+        {
+          "month": {
+            "@time": "2026-02-28T23:00:00.000Z"
+          },
+          "moments": 11,
+          "first": "m03"
+        },
+        {
+          "month": {
+            "@time": "2026-05-31T22:00:00.000Z"
+          },
+          "moments": 1,
+          "first": "m14"
+        },
+        {
+          "month": {
+            "@time": "2026-09-30T22:00:00.000Z"
+          },
+          "moments": 5,
+          "first": "m15"
+        },
+        {
+          "month": {
+            "@time": "2026-10-31T23:00:00.000Z"
+          },
+          "moments": 5,
+          "first": "m20"
+        }
+      ]
+    },
+    {
+      "name": "years-in-warsaw",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | summarize moments = count() by year = bucket(at, 1y) | sort year",
+      "rows": [
+        {
+          "year": {
+            "@time": "2025-12-31T23:00:00.000Z"
+          },
+          "moments": 24
+        }
+      ]
+    },
+    {
+      "name": "days-in-new-york",
+      "data": "clock-changes",
+      "timeZone": "America/New_York",
+      "damql": "from moments | summarize moments = count(), minutes = sum(minutes) by day = bucket(at, 1d) | sort day",
+      "rows": [
+        {
+          "day": {
+            "@time": "2025-12-31T05:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 11
+        },
+        {
+          "day": {
+            "@time": "2026-01-31T05:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 12
+        },
+        {
+          "day": {
+            "@time": "2026-03-07T05:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 13
+        },
+        {
+          "day": {
+            "@time": "2026-03-08T05:00:00.000Z"
+          },
+          "moments": 3,
+          "minutes": 45
+        },
+        {
+          "day": {
+            "@time": "2026-03-09T04:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 17
+        },
+        {
+          "day": {
+            "@time": "2026-03-28T04:00:00.000Z"
+          },
+          "moments": 4,
+          "minutes": 78
+        },
+        {
+          "day": {
+            "@time": "2026-03-29T04:00:00.000Z"
+          },
+          "moments": 2,
+          "minutes": 45
+        },
+        {
+          "day": {
+            "@time": "2026-06-15T04:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 24
+        },
+        {
+          "day": {
+            "@time": "2026-10-24T04:00:00.000Z"
+          },
+          "moments": 3,
+          "minutes": 78
+        },
+        {
+          "day": {
+            "@time": "2026-10-25T04:00:00.000Z"
+          },
+          "moments": 2,
+          "minutes": 57
+        },
+        {
+          "day": {
+            "@time": "2026-10-31T04:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 30
+        },
+        {
+          "day": {
+            "@time": "2026-11-01T04:00:00.000Z"
+          },
+          "moments": 3,
+          "minutes": 96
+        },
+        {
+          "day": {
+            "@time": "2026-11-02T05:00:00.000Z"
+          },
+          "moments": 1,
+          "minutes": 34
+        }
+      ]
+    },
+    {
+      "name": "weeks-start-on-monday-in-new-york",
+      "data": "clock-changes",
+      "timeZone": "America/New_York",
+      "damql": "from moments | summarize moments = count() by week = bucket(at, 1w) | sort week",
+      "rows": [
+        {
+          "week": {
+            "@time": "2025-12-29T05:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "week": {
+            "@time": "2026-01-26T05:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "week": {
+            "@time": "2026-03-02T05:00:00.000Z"
+          },
+          "moments": 4
+        },
+        {
+          "week": {
+            "@time": "2026-03-09T04:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "week": {
+            "@time": "2026-03-23T04:00:00.000Z"
+          },
+          "moments": 6
+        },
+        {
+          "week": {
+            "@time": "2026-06-15T04:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "week": {
+            "@time": "2026-10-19T04:00:00.000Z"
+          },
+          "moments": 5
+        },
+        {
+          "week": {
+            "@time": "2026-10-26T04:00:00.000Z"
+          },
+          "moments": 4
+        },
+        {
+          "week": {
+            "@time": "2026-11-02T05:00:00.000Z"
+          },
+          "moments": 1
+        }
+      ]
+    },
+    {
+      "name": "months-in-new-york",
+      "data": "clock-changes",
+      "timeZone": "America/New_York",
+      "damql": "from moments | summarize moments = count(), first = min(_id) by month = bucket(at, 1mo) | sort month",
+      "rows": [
+        {
+          "month": {
+            "@time": "2025-12-01T05:00:00.000Z"
+          },
+          "moments": 1,
+          "first": "m01"
+        },
+        {
+          "month": {
+            "@time": "2026-01-01T05:00:00.000Z"
+          },
+          "moments": 1,
+          "first": "m02"
+        },
+        {
+          "month": {
+            "@time": "2026-03-01T05:00:00.000Z"
+          },
+          "moments": 11,
+          "first": "m03"
+        },
+        {
+          "month": {
+            "@time": "2026-06-01T04:00:00.000Z"
+          },
+          "moments": 1,
+          "first": "m14"
+        },
+        {
+          "month": {
+            "@time": "2026-10-01T04:00:00.000Z"
+          },
+          "moments": 6,
+          "first": "m15"
+        },
+        {
+          "month": {
+            "@time": "2026-11-01T04:00:00.000Z"
+          },
+          "moments": 4,
+          "first": "m21"
+        }
+      ]
+    },
+    {
+      "name": "years-in-new-york",
+      "data": "clock-changes",
+      "timeZone": "America/New_York",
+      "damql": "from moments | summarize moments = count() by year = bucket(at, 1y) | sort year",
+      "rows": [
+        {
+          "year": {
+            "@time": "2025-01-01T05:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "year": {
+            "@time": "2026-01-01T05:00:00.000Z"
+          },
+          "moments": 23
+        }
+      ]
+    },
+    {
+      "name": "the-parts-of-a-date-when-the-clocks-go-back-in-warsaw",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | where at >= @2026-10-24T00:00:00Z and at < @2026-10-27T00:00:00Z | project _id, year = year(at), month = month(at), day = day(at), weekday = weekday(at), hour = hour(at)",
+      "rows": [
+        {
+          "_id": "m15",
+          "year": 2026,
+          "month": 10,
+          "day": 24,
+          "weekday": 6,
+          "hour": 23
+        },
+        {
+          "_id": "m16",
+          "year": 2026,
+          "month": 10,
+          "day": 25,
+          "weekday": 7,
+          "hour": 2
+        },
+        {
+          "_id": "m17",
+          "year": 2026,
+          "month": 10,
+          "day": 25,
+          "weekday": 7,
+          "hour": 2
+        },
+        {
+          "_id": "m18",
+          "year": 2026,
+          "month": 10,
+          "day": 25,
+          "weekday": 7,
+          "hour": 23
+        },
+        {
+          "_id": "m19",
+          "year": 2026,
+          "month": 10,
+          "day": 26,
+          "weekday": 1,
+          "hour": 0
+        }
+      ]
+    },
+    {
+      "name": "the-parts-of-a-date-when-the-clocks-go-forward-in-new-york",
+      "data": "clock-changes",
+      "timeZone": "America/New_York",
+      "damql": "from moments | where at >= @2026-03-08T00:00:00Z and at < @2026-03-10T00:00:00Z | project _id, year = year(at), month = month(at), day = day(at), weekday = weekday(at), hour = hour(at)",
+      "rows": [
+        {
+          "_id": "m03",
+          "year": 2026,
+          "month": 3,
+          "day": 7,
+          "weekday": 6,
+          "hour": 23
+        },
+        {
+          "_id": "m04",
+          "year": 2026,
+          "month": 3,
+          "day": 8,
+          "weekday": 7,
+          "hour": 1
+        },
+        {
+          "_id": "m05",
+          "year": 2026,
+          "month": 3,
+          "day": 8,
+          "weekday": 7,
+          "hour": 3
+        },
+        {
+          "_id": "m06",
+          "year": 2026,
+          "month": 3,
+          "day": 8,
+          "weekday": 7,
+          "hour": 23
+        },
+        {
+          "_id": "m07",
+          "year": 2026,
+          "month": 3,
+          "day": 9,
+          "weekday": 1,
+          "hour": 0
+        }
+      ]
+    },
+    {
+      "name": "the-parts-of-a-date-in-utc",
+      "data": "clock-changes",
+      "damql": "from moments | where at < @2026-02-01T00:00:00Z | project _id, year = year(at), month = month(at), day = day(at), weekday = weekday(at), hour = hour(at)",
+      "rows": [
+        {
+          "_id": "m01",
+          "year": 2025,
+          "month": 12,
+          "day": 31,
+          "weekday": 3,
+          "hour": 23
+        },
+        {
+          "_id": "m02",
+          "year": 2026,
+          "month": 1,
+          "day": 31,
+          "weekday": 6,
+          "hour": 23
+        }
+      ]
+    },
+    {
+      "name": "the-turn-of-the-year-is-an-hour-earlier-in-warsaw",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | where at < @2026-02-01T00:00:00Z | project _id, year = year(at), month = month(at), day = day(at), weekday = weekday(at), hour = hour(at)",
+      "rows": [
+        {
+          "_id": "m01",
+          "year": 2026,
+          "month": 1,
+          "day": 1,
+          "weekday": 4,
+          "hour": 0
+        },
+        {
+          "_id": "m02",
+          "year": 2026,
+          "month": 2,
+          "day": 1,
+          "weekday": 7,
+          "hour": 0
+        }
+      ]
+    },
+    {
+      "name": "a-date-without-a-zone-is-the-start-of-that-day-in-utc",
+      "data": "clock-changes",
+      "damql": "from moments | where at >= @2026-10-25 and at < @2026-10-26 | project _id",
+      "rows": [
+        {
+          "_id": "m16"
+        },
+        {
+          "_id": "m17"
+        },
+        {
+          "_id": "m18"
+        },
+        {
+          "_id": "m19"
+        }
+      ]
+    },
+    {
+      "name": "a-date-without-a-zone-is-the-start-of-that-day-in-warsaw",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | where at >= @2026-10-25 and at < @2026-10-26 | project _id",
+      "rows": [
+        {
+          "_id": "m16"
+        },
+        {
+          "_id": "m17"
+        },
+        {
+          "_id": "m18"
+        }
+      ]
+    },
+    {
+      "name": "a-day-of-23-hours-in-warsaw",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | where at >= @2026-03-29 and at < @2026-03-30 | project _id",
+      "rows": [
+        {
+          "_id": "m09"
+        },
+        {
+          "_id": "m10"
+        },
+        {
+          "_id": "m11"
+        },
+        {
+          "_id": "m12"
+        }
+      ]
+    },
+    {
+      "name": "a-day-of-23-hours-in-new-york",
+      "data": "clock-changes",
+      "timeZone": "America/New_York",
+      "damql": "from moments | where at >= @2026-03-08 and at < @2026-03-09 | project _id",
+      "rows": [
+        {
+          "_id": "m04"
+        },
+        {
+          "_id": "m05"
+        },
+        {
+          "_id": "m06"
+        }
+      ]
+    },
+    {
+      "name": "a-day-of-25-hours-in-new-york",
+      "data": "clock-changes",
+      "timeZone": "America/New_York",
+      "damql": "from moments | where at >= @2026-11-01 and at < @2026-11-02 | project _id",
+      "rows": [
+        {
+          "_id": "m21"
+        },
+        {
+          "_id": "m22"
+        },
+        {
+          "_id": "m23"
+        }
+      ]
+    },
+    {
+      "name": "a-time-the-clock-skips-is-moved-forward",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | where at >= @2026-03-29T02:30:00 and at < @2026-03-30T12:00:00 | project _id",
+      "rows": [
+        {
+          "_id": "m12"
+        },
+        {
+          "_id": "m13"
+        }
+      ]
+    },
+    {
+      "name": "a-time-the-clock-skips-is-the-same-moment-as-the-time-an-hour-later",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | where at >= @2026-03-29T02:00:00 and at < @2026-03-29T03:00:01 | project _id",
+      "rows": [
+        {
+          "_id": "m11"
+        }
+      ]
+    },
+    {
+      "name": "a-time-the-clock-shows-twice-is-the-earlier-one",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | where at >= @2026-10-25T02:30:00 and at < @2026-10-25T03:00:00 | project _id",
+      "rows": [
+        {
+          "_id": "m16"
+        },
+        {
+          "_id": "m17"
+        }
+      ]
+    },
+    {
+      "name": "a-time-the-clock-shows-twice-in-new-york",
+      "data": "clock-changes",
+      "timeZone": "America/New_York",
+      "damql": "from moments | where at >= @2026-11-01T01:30:00 and at < @2026-11-01T02:00:00 | project _id",
+      "rows": [
+        {
+          "_id": "m21"
+        },
+        {
+          "_id": "m22"
+        }
+      ]
+    },
+    {
+      "name": "a-time-with-an-offset-is-the-same-moment-in-every-zone",
+      "data": "clock-changes",
+      "timeZone": "America/New_York",
+      "damql": "from moments | where at == @2026-10-25T02:30:00+02:00 or at == @2026-11-01T01:30:00-05:00 | project _id",
+      "rows": [
+        {
+          "_id": "m16"
+        },
+        {
+          "_id": "m22"
+        }
+      ]
+    },
+    {
+      "name": "windows-of-six-hours-are-counted-from-1970-in-utc",
+      "data": "clock-changes",
+      "damql": "from moments | where at >= @2026-10-24T00:00:00Z and at < @2026-10-27T00:00:00Z | summarize moments = count() by window = bucket(at, 6h) | sort window",
+      "rows": [
+        {
+          "window": {
+            "@time": "2026-10-24T18:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "window": {
+            "@time": "2026-10-25T00:00:00.000Z"
+          },
+          "moments": 2
+        },
+        {
+          "window": {
+            "@time": "2026-10-25T18:00:00.000Z"
+          },
+          "moments": 2
+        }
+      ]
+    },
+    {
+      "name": "windows-of-six-hours-are-the-same-in-warsaw",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | where at >= @2026-10-24T00:00:00Z and at < @2026-10-27T00:00:00Z | summarize moments = count() by window = bucket(at, 6h) | sort window",
+      "rows": [
+        {
+          "window": {
+            "@time": "2026-10-24T18:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "window": {
+            "@time": "2026-10-25T00:00:00.000Z"
+          },
+          "moments": 2
+        },
+        {
+          "window": {
+            "@time": "2026-10-25T18:00:00.000Z"
+          },
+          "moments": 2
+        }
+      ]
+    },
+    {
+      "name": "windows-of-six-hours-are-the-same-in-kolkata",
+      "data": "clock-changes",
+      "timeZone": "Asia/Kolkata",
+      "damql": "from moments | where at >= @2026-10-24T00:00:00Z and at < @2026-10-27T00:00:00Z | summarize moments = count() by window = bucket(at, 6h) | sort window",
+      "rows": [
+        {
+          "window": {
+            "@time": "2026-10-24T18:00:00.000Z"
+          },
+          "moments": 1
+        },
+        {
+          "window": {
+            "@time": "2026-10-25T00:00:00.000Z"
+          },
+          "moments": 2
+        },
+        {
+          "window": {
+            "@time": "2026-10-25T18:00:00.000Z"
+          },
+          "moments": 2
+        }
+      ]
+    },
+    {
+      "name": "windows-of-a-quarter-of-an-hour",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | where at >= @2026-03-29T00:00:00Z and at < @2026-03-29T02:00:00Z | project _id, window = bucket(at, 15m)",
+      "rows": [
+        {
+          "_id": "m10",
+          "window": {
+            "@time": "2026-03-29T00:45:00.000Z"
+          }
+        },
+        {
+          "_id": "m11",
+          "window": {
+            "@time": "2026-03-29T01:00:00.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "name": "windows-of-ninety-seconds",
+      "data": "clock-changes",
+      "damql": "from moments | where at >= @2026-03-29T00:00:00Z and at < @2026-03-29T02:00:00Z | project _id, window = bucket(at, 90s)",
+      "rows": [
+        {
+          "_id": "m10",
+          "window": {
+            "@time": "2026-03-29T00:58:30.000Z"
+          }
+        },
+        {
+          "_id": "m11",
+          "window": {
+            "@time": "2026-03-29T01:00:00.000Z"
+          }
+        }
+      ]
+    },
+    {
+      "name": "the-time-zone-in-the-text-of-the-query",
+      "data": "clock-changes",
+      "damql": "set timeZone = \"America/New_York\"\nfrom moments | where at >= @2026-11-01 and at < @2026-11-02 | summarize moments = count() by day = bucket(at, 1d)",
+      "rows": [
+        {
+          "day": {
+            "@time": "2026-11-01T04:00:00.000Z"
+          },
+          "moments": 3
+        }
+      ]
+    },
+    {
+      "name": "utc-is-a-time-zone-by-name",
+      "data": "clock-changes",
+      "timeZone": "UTC",
+      "damql": "from moments | where at >= @2026-10-25 and at < @2026-10-26 | project _id",
+      "rows": [
+        {
+          "_id": "m16"
+        },
+        {
+          "_id": "m17"
+        },
+        {
+          "_id": "m18"
+        },
+        {
+          "_id": "m19"
+        }
+      ]
+    },
+    {
+      "name": "the-time-a-record-was-made-is-bucketed-like-any-time",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | summarize moments = count() by day = bucket(_createdAt, 1d), hour = hour(_createdAt)",
+      "rows": [
+        {
+          "day": {
+            "@time": "2025-06-01T22:00:00.000Z"
+          },
+          "hour": 2,
+          "moments": 24
+        }
+      ]
+    },
+    {
+      "name": "a-condition-on-a-time-without-a-zone-still-reaches-storage",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | where at >= @2026-10-25 and _createdAt >= @2025-06-02 | summarize moments = count() by week = bucket(at, 1w) | sort week desc | limit 1",
+      "rows": [
+        {
+          "week": {
+            "@time": "2026-11-01T23:00:00.000Z"
+          },
+          "moments": 2
+        }
+      ],
+      "steps": [
+        "read",
+        "where",
+        "summarize",
+        "top"
+      ]
+    },
+    {
+      "name": "what-is-no-time-has-no-window-and-no-part",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from moments | where _id == \"m01\" | project window = bucket(note, 1d), fixed = bucket(minutes, 1h), year = year(note), hour = hour(absent)",
+      "rows": [
+        {
+          "window": null,
+          "fixed": null,
+          "year": null,
+          "hour": null
+        }
+      ]
+    },
+    {
+      "name": "a-misspelled-time-zone-is-refused",
+      "data": "clock-changes",
+      "timeZone": "Europe/Warsaa",
+      "damql": "from moments | limit 1",
+      "failure": {
+        "code": "invalid_query",
+        "diagnostics": [
+          "unknown_time_zone"
+        ]
+      }
+    },
+    {
+      "name": "an-offset-is-no-time-zone",
+      "data": "clock-changes",
+      "timeZone": "+02:00",
+      "damql": "from moments | limit 1",
+      "failure": {
+        "code": "invalid_query",
+        "diagnostics": [
+          "unknown_time_zone"
+        ]
+      }
+    },
+    {
+      "name": "a-time-zone-in-another-letter-case-is-refused",
+      "data": "clock-changes",
+      "timeZone": "europe/warsaw",
+      "damql": "from moments | limit 1",
+      "failure": {
+        "code": "invalid_query",
+        "diagnostics": [
+          "unknown_time_zone"
+        ]
+      }
+    },
+    {
+      "name": "a-bucket-of-two-weeks-is-refused-before-a-record-is-read",
+      "data": "clock-changes",
+      "damql": "from moments | summarize count() by fortnight = bucket(at, 2w)",
+      "failure": {
+        "code": "invalid_query",
+        "diagnostics": [
+          "invalid_unit"
+        ]
+      }
+    }
+  ]
+}

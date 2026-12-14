@@ -1,0 +1,1 @@
+from e | summarize sum(a * 9223372036854775807), sum(toFloat(a) * 1e308), avg(a + a), countDistinct(concat(name, name)) | where sum == null

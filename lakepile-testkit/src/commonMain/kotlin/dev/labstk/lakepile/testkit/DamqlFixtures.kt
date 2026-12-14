@@ -69,6 +69,8 @@ public class ExpectedRun(
     public val rowsScannedAtMost: Long?,
     /** The kinds of the steps `explain` gives, in lower case; or `null` when the case does not say. */
     public val steps: List<String>?,
+    /** The time zone the query runs in, or `null` when the case names none: the query then runs as it is written. */
+    public val timeZone: String? = null,
 )
 
 /** A failure a fixture expects: the code of the failure, and the codes of its diagnostics in order. */
@@ -102,7 +104,20 @@ public class ConformanceDataset(
 /** The DamQL conformance fixtures, read from the files of `api/conformance/damql`. */
 public object DamqlFixtures {
     private val caseKeys =
-        setOf("name", "damql", "params", "canonical", "diagnostics", "data", "rows", "failure", "warnings", "rowsScannedAtMost", "steps")
+        setOf(
+            "name",
+            "damql",
+            "params",
+            "canonical",
+            "diagnostics",
+            "data",
+            "timeZone",
+            "rows",
+            "failure",
+            "warnings",
+            "rowsScannedAtMost",
+            "steps",
+        )
     private val warningKeys = setOf("code", "message", "hint")
     private val failureKeys = setOf("code", "diagnostics")
     private val recordKeys = setOf("id", "createdAt", "data")
@@ -232,9 +247,27 @@ public object DamqlFixtures {
                 }
             }
         val data = (case["data"] as? PileValue.Text)?.value
+        val timeZone =
+            when (val given = case["timeZone"]) {
+                null -> null
+                is PileValue.Text -> given.value
+                else -> wrong(where, "has a 'timeZone' that is not a text")
+            }
+        if (timeZone != null) {
+            // The time zone is written into a line in front of the text, so it has to be plain, and the text has no such line.
+            if (timeZone.any { it == '"' || it == '\\' || it.code < 0x20 || it.code > 0x7E }) {
+                wrong(
+                    where,
+                    "has a 'timeZone' that is not plain text",
+                )
+            }
+            val text = (case["damql"] as? PileValue.Text)?.value.orEmpty()
+            if (text.trimStart().startsWith("set", ignoreCase = true)) wrong(where, "names a 'timeZone' and sets one in its text too")
+        }
         val forRowsOnly = listOf("warnings", "rowsScannedAtMost", "steps").filter { case[it] != null }
         if (rows == null && failure == null) {
             if (data != null ||
+                timeZone != null ||
                 forRowsOnly.isNotEmpty()
             ) {
                 wrong(where, "names data or what a run gives, and has neither 'rows' nor a 'failure'")
@@ -262,7 +295,7 @@ public object DamqlFixtures {
                 is PileValue.Int -> given.value
                 else -> wrong(where, "has a 'rowsScannedAtMost' that is not a whole number")
             }
-        return ExpectedRun(data, rows, failure, warnings, atMost, steps)
+        return ExpectedRun(data, rows, failure, warnings, atMost, steps, timeZone)
     }
 
     private fun expectedWarning(
@@ -383,7 +416,7 @@ public abstract class DamqlRunFixtures {
     public fun everyCaseThatRunsAQueryNamesADatasetThatATestRuns() {
         val named = DamqlFixtures.all().mapNotNull { it.run?.data }
         assertTrue(named.size >= 50, "the cases that run a query are missing: there are ${named.size}")
-        assertEquals(setOf("kinds", "life-log-small"), named.toSet())
+        assertEquals(setOf("kinds", "life-log-small", "clock-changes"), named.toSet())
     }
 
     /** Protects what a query means on data of every kind: the cases on `data/kinds.json`. */
@@ -393,6 +426,13 @@ public abstract class DamqlRunFixtures {
     /** Protects the answers on a dataset of some size, and what a lake does to answer sooner: the cases on `data/life-log-small.json`. */
     @Test
     public fun everyQueryOnTheLifeLogGivesItsRows(): TestResult = everyCaseOn("life-log-small")
+
+    /**
+     * Protects what the time zone of a query decides, on the days the clocks change: the cases on
+     * `data/clock-changes.json`.
+     */
+    @Test
+    public fun everyQueryOnTheClockChangesGivesItsRows(): TestResult = everyCaseOn("clock-changes")
 
     private fun everyCaseOn(data: String): TestResult =
         lakeTest(::openLake) { under ->
@@ -416,7 +456,9 @@ public abstract class DamqlRunFixtures {
         run: ExpectedRun,
     ): String? {
         val params = case.params ?: QueryParams.Empty
-        val outcome = runCatching { lake.query(case.damql, params) }
+        // A case that names its time zone apart from the text runs with the line that sets it in front.
+        val damql = run.timeZone?.let { "set timeZone = \"$it\"\n${case.damql}" } ?: case.damql
+        val outcome = runCatching { lake.query(damql, params) }
         val failure = run.failure
         if (failure != null) {
             val thrown =
@@ -450,7 +492,7 @@ public abstract class DamqlRunFixtures {
             if (!same) return "expected the warnings ${wanted.map { listOfNotNull(it.code, it.message, it.hint) }}, got ${result.warnings}"
         }
         if (run.rowsScannedAtMost == null && run.steps == null) return null
-        val explanation = lake.explain(case.damql, params)
+        val explanation = lake.explain(damql, params)
         run.rowsScannedAtMost?.let {
             if (explanation.statistics.rowsScanned >
                 it

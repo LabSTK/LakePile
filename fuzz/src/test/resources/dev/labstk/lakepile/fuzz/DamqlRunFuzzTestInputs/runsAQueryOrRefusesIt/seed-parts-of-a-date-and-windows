@@ -1,0 +1,1 @@
+set timeZone = "America/New_York" from e | project year(a), month(a), day(a), weekday(a), hour(a), bucket(a, 15m), bucket(b, 6h), bucket(_createdAt, 90s), hour(@2026-11-01T01:30:00), year(name)

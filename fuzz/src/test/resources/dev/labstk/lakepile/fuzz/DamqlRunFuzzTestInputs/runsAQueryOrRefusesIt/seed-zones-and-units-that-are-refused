@@ -1,0 +1,1 @@
+set timeZone = "Europe/Warsaa" from e | summarize count() by bucket(_createdAt, 2w), bucket(a, :p), bucket(a, 0h), bucket(a, 9223372036854775807h), shift(a, 1mo)

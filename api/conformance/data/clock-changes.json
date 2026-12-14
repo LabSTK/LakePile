@@ -1,0 +1,273 @@
+{
+  "about": "Twenty-four records around the days of 2026 on which the clocks changed in Europe/Warsaw (29 March, 25 October) and in America/New_York (8 March, 1 November), and around the turn of a month and of a year. 'at' is the moment, 'note' says what a clock showed there, and 'minutes' is a number to add up. Three records have 'ticks': the largest whole number, 1 and -1.",
+  "collection": "moments",
+  "records": [
+    {
+      "id": "m01",
+      "createdAt": "2025-06-02T00:00:00.000Z",
+      "data": {
+        "at": {
+          "@time": "2025-12-31T23:30:00.000Z"
+        },
+        "minutes": 11,
+        "note": "the last half hour of 2025 in UTC, and 2026 in Warsaw",
+        "ticks": 9223372036854775807
+      }
+    },
+    {
+      "id": "m02",
+      "createdAt": "2025-06-02T00:00:01.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-01-31T23:30:00.000Z"
+        },
+        "minutes": 12,
+        "note": "January in UTC and New York, February in Warsaw",
+        "ticks": 1
+      }
+    },
+    {
+      "id": "m03",
+      "createdAt": "2025-06-02T00:00:02.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-03-08T04:45:00.000Z"
+        },
+        "minutes": 13,
+        "note": "New York, Saturday 23:45, before the clocks go forward",
+        "ticks": -1
+      }
+    },
+    {
+      "id": "m04",
+      "createdAt": "2025-06-02T00:00:03.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-03-08T06:30:00.000Z"
+        },
+        "minutes": 14,
+        "note": "New York, Sunday 01:30 winter time"
+      }
+    },
+    {
+      "id": "m05",
+      "createdAt": "2025-06-02T00:00:04.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-03-08T07:30:00.000Z"
+        },
+        "minutes": 15,
+        "note": "New York, Sunday 03:30 summer time: an hour of the clock later, one hour after the last"
+      }
+    },
+    {
+      "id": "m06",
+      "createdAt": "2025-06-02T00:00:05.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-03-09T03:30:00.000Z"
+        },
+        "minutes": 16,
+        "note": "New York, Sunday 23:30, the end of a day of 23 hours"
+      }
+    },
+    {
+      "id": "m07",
+      "createdAt": "2025-06-02T00:00:06.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-03-09T04:10:00.000Z"
+        },
+        "minutes": 17,
+        "note": "New York, Monday 00:10"
+      }
+    },
+    {
+      "id": "m08",
+      "createdAt": "2025-06-02T00:00:07.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-03-28T22:30:00.000Z"
+        },
+        "minutes": 18,
+        "note": "Warsaw, Saturday 23:30, before the clocks go forward"
+      }
+    },
+    {
+      "id": "m09",
+      "createdAt": "2025-06-02T00:00:08.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-03-28T23:30:00.000Z"
+        },
+        "minutes": 19,
+        "note": "Warsaw, Sunday 00:30 winter time"
+      }
+    },
+    {
+      "id": "m10",
+      "createdAt": "2025-06-02T00:00:09.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-03-29T00:59:59.000Z"
+        },
+        "minutes": 20,
+        "note": "Warsaw, Sunday 01:59:59, the last second of winter time"
+      }
+    },
+    {
+      "id": "m11",
+      "createdAt": "2025-06-02T00:00:10.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-03-29T01:00:00.000Z"
+        },
+        "minutes": 21,
+        "note": "Warsaw, Sunday 03:00 summer time, one second later"
+      }
+    },
+    {
+      "id": "m12",
+      "createdAt": "2025-06-02T00:00:11.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-03-29T21:30:00.000Z"
+        },
+        "minutes": 22,
+        "note": "Warsaw, Sunday 23:30, the end of a day of 23 hours"
+      }
+    },
+    {
+      "id": "m13",
+      "createdAt": "2025-06-02T00:00:12.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-03-29T22:15:00.000Z"
+        },
+        "minutes": 23,
+        "note": "Warsaw, Monday 00:15"
+      }
+    },
+    {
+      "id": "m14",
+      "createdAt": "2025-06-02T00:00:13.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-06-15T12:00:00.000Z"
+        },
+        "minutes": 24,
+        "note": "noon in UTC on a day in June"
+      }
+    },
+    {
+      "id": "m15",
+      "createdAt": "2025-06-02T00:00:14.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-10-24T21:59:00.000Z"
+        },
+        "minutes": 25,
+        "note": "Warsaw, Saturday 23:59, before the clocks go back"
+      }
+    },
+    {
+      "id": "m16",
+      "createdAt": "2025-06-02T00:00:15.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-10-25T00:30:00.000Z"
+        },
+        "minutes": 26,
+        "note": "Warsaw, Sunday 02:30 summer time, the first 02:30 of that night"
+      }
+    },
+    {
+      "id": "m17",
+      "createdAt": "2025-06-02T00:00:16.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-10-25T01:30:00.000Z"
+        },
+        "minutes": 27,
+        "note": "Warsaw, Sunday 02:30 winter time, the second 02:30"
+      }
+    },
+    {
+      "id": "m18",
+      "createdAt": "2025-06-02T00:00:17.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-10-25T22:30:00.000Z"
+        },
+        "minutes": 28,
+        "note": "Warsaw, Sunday 23:30, the end of a day of 25 hours"
+      }
+    },
+    {
+      "id": "m19",
+      "createdAt": "2025-06-02T00:00:18.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-10-25T23:05:00.000Z"
+        },
+        "minutes": 29,
+        "note": "Warsaw, Monday 00:05"
+      }
+    },
+    {
+      "id": "m20",
+      "createdAt": "2025-06-02T00:00:19.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-11-01T03:50:00.000Z"
+        },
+        "minutes": 30,
+        "note": "New York, Saturday 23:50, before the clocks go back"
+      }
+    },
+    {
+      "id": "m21",
+      "createdAt": "2025-06-02T00:00:20.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-11-01T05:30:00.000Z"
+        },
+        "minutes": 31,
+        "note": "New York, Sunday 01:30 summer time, the first 01:30"
+      }
+    },
+    {
+      "id": "m22",
+      "createdAt": "2025-06-02T00:00:21.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-11-01T06:30:00.000Z"
+        },
+        "minutes": 32,
+        "note": "New York, Sunday 01:30 winter time, the second 01:30"
+      }
+    },
+    {
+      "id": "m23",
+      "createdAt": "2025-06-02T00:00:22.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-11-02T04:40:00.000Z"
+        },
+        "minutes": 33,
+        "note": "New York, Sunday 23:40, the end of a day of 25 hours"
+      }
+    },
+    {
+      "id": "m24",
+      "createdAt": "2025-06-02T00:00:23.000Z",
+      "data": {
+        "at": {
+          "@time": "2026-11-02T05:20:00.000Z"
+        },
+        "minutes": 34,
+        "note": "New York, Monday 00:20"
+      }
+    }
+  ]
+}

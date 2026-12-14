@@ -1,0 +1,1 @@
+from e | summarize count(), count(a), sum(a), avg(a), min(a), max(a), countDistinct(b), first(a), last(b), argMax(a, name), argMin(b, name) by activity | sort activity desc | limit 3

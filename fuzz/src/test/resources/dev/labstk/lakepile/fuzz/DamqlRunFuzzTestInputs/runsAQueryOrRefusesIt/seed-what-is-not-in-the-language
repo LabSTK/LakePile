@@ -1,0 +1,1 @@
+from e | where a > 1mo | extend x = coalesce(a, b), y = integerDivide(a, 2), z = shift(a, 1y) | summarize sum(count()) by count()

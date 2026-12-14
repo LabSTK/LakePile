@@ -23,6 +23,7 @@ A case is an object:
 | `params` | Optional: the parameters the query is checked with, an object of name and value. A value is written as LakePile writes values in JSON, so a time is `{"@time": "2026-11-22T10:00:00.000Z"}`. Without this member the parameters are not known, and a parameter that the query uses is not looked for |
 | `canonical` | The canonical text of the query: what the query that `damql` reads as is printed as, with its values in place. Reading that text gives the same query again |
 | `diagnostics` | What is wrong with the text: a list, by where each fault starts in the text. Two that start at the same place are in the order the specification gives (§7) |
+| `timeZone` | Optional, for a case that runs its query: the time zone it runs in |
 | `rows` | The rows that running the query gives, in order: a list of objects. With it comes `data` |
 | `failure` | The failure that running the query ends in. With it comes `data` |
 
@@ -49,6 +50,7 @@ A case with `rows` or a `failure` runs its query on a lake that holds one datase
 |---|---|
 | `data` | The dataset the lake holds: the name of a file of `data/`, without `.json` |
 | `params` | The parameters the query runs with. A query that runs has a value for every parameter it uses |
+| `timeZone` | Optional: the time zone the query runs in, as a value apart from its text, such as `Europe/Warsaw`. The text of such a case has no `set` line. Without this member the query runs as it is written: in UTC, or in the zone its own `set` line names |
 | `rows` | The rows the query gives, in order. A value is written as LakePile writes values in JSON: `2` is an `Int` and `2.0` a `Float`, and the two are not the same row |
 | `failure` | An object: `code`, the code of the failure (`invalid_query` or `limit_exceeded`), and `diagnostics`, the codes of the diagnostics it carries, in order |
 | `warnings` | Optional, with `rows`: the warnings the result carries, in order. Each is an object with a `code` and, where the case pins them, a `message` and a `hint`. A case without this member says nothing about warnings |
@@ -59,6 +61,12 @@ A case with `rows` or a `failure` runs its query on a lake that holds one datase
   the order in which the lake first stored their records (specification §8, rule 11).
 - **`_ingestedAt` and `_updatedAt` are each lake's own,** so no case can say what they are. A row
   is compared without these two, unless the case gives them.
+- **How a time zone is handed over.** A program that runs these cases gives the zone as it gives
+  one to what it tests. The Kotlin tests write the line `set timeZone = "…"` in front of the
+  text, so a place in a message of such a case would count from the second line; no such case
+  pins one.
+- **The rows of the cases on `clock-changes` were worked out apart from LakePile,** with the
+  calendar of another language and the rules of the specification (§8.7).
 - **`now()`** is the moment of the run. A case uses it only in a way that holds whenever it is
   run after the year of its data.
 
@@ -81,6 +89,7 @@ the same millisecond.
 |---|---|
 | `kinds` | Twelve records whose field `v` holds one value of every kind, a null, and nothing at all |
 | `life-log-small` | Three hundred records of a life log: fields that are missing here and null there, fields of two kinds, an object inside an object, lists, and a time `happenedAt` that does not always follow the order of arrival |
+| `clock-changes` | Twenty-four records around the days of 2026 on which the clocks changed in `Europe/Warsaw` and in `America/New_York`, and around the turn of a month and of a year; three of them with a number that no sum of whole numbers can exceed |
 
 ### How the Kotlin tests read them
 

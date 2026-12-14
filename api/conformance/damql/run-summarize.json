@@ -1,0 +1,550 @@
+{
+  "about": "Queries with summarize, with the rows they give: every aggregate over values of every kind, over no row and over a field that no row has, which rows are one group and in what order the groups come, and sums that no whole number can hold. A case with 'timeZone' runs in that time zone.",
+  "cases": [
+    {
+      "name": "every-aggregate-over-values-of-every-kind",
+      "data": "kinds",
+      "damql": "from things | summarize count(), count(v), sum(v), avg(v), min(v), max(v), countDistinct(v), first(v), last(v), argMax(v, name), argMin(v, name)",
+      "rows": [
+        {
+          "count": 12,
+          "count_v": 10,
+          "sum_v": 2.5,
+          "avg_v": 0.8333333333333334,
+          "min_v": false,
+          "max_v": {
+            "x": 1
+          },
+          "countDistinct_v": 9,
+          "first_v": true,
+          "last_v": {
+            "x": 1
+          },
+          "argMax_v_name": "an object",
+          "argMin_v_name": "false"
+        }
+      ],
+      "steps": [
+        "read",
+        "summarize"
+      ]
+    },
+    {
+      "name": "every-aggregate-over-no-row",
+      "data": "kinds",
+      "damql": "from things | where name == \"nobody\" | summarize count(), count(v), sum(v), avg(v), min(v), max(v), countDistinct(v), first(v), last(v), argMax(v, name), argMin(v, name)",
+      "rows": [
+        {
+          "count": 0,
+          "count_v": 0,
+          "sum_v": 0,
+          "avg_v": null,
+          "min_v": null,
+          "max_v": null,
+          "countDistinct_v": 0,
+          "first_v": null,
+          "last_v": null,
+          "argMax_v_name": null,
+          "argMin_v_name": null
+        }
+      ]
+    },
+    {
+      "name": "every-aggregate-over-a-field-that-no-row-has",
+      "data": "kinds",
+      "damql": "from things | summarize count(absent), sum(absent), avg(absent), min(absent), max(absent), countDistinct(absent), first(absent), last(absent), argMax(absent, name), argMin(absent, name)",
+      "rows": [
+        {
+          "count_absent": 0,
+          "sum_absent": 0,
+          "avg_absent": null,
+          "min_absent": null,
+          "max_absent": null,
+          "countDistinct_absent": 0,
+          "first_absent": null,
+          "last_absent": null,
+          "argMax_absent_name": null,
+          "argMin_absent_name": null
+        }
+      ]
+    },
+    {
+      "name": "no-row-and-a-group-column-give-no-row",
+      "data": "kinds",
+      "damql": "from things | where name == \"nobody\" | summarize count() by name",
+      "rows": []
+    },
+    {
+      "name": "missing-and-null-are-one-group-and-two-equal-numbers-another",
+      "data": "kinds",
+      "damql": "from things | summarize rows = count(), first = first(name) by v",
+      "rows": [
+        {
+          "v": null,
+          "rows": 2,
+          "first": "null"
+        },
+        {
+          "v": true,
+          "rows": 1,
+          "first": "true"
+        },
+        {
+          "v": false,
+          "rows": 1,
+          "first": "false"
+        },
+        {
+          "v": 2,
+          "rows": 2,
+          "first": "two"
+        },
+        {
+          "v": -1.5,
+          "rows": 1,
+          "first": "minus one and a half"
+        },
+        {
+          "v": {
+            "@time": "2025-03-01T12:00:00.000Z"
+          },
+          "rows": 1,
+          "first": "a time"
+        },
+        {
+          "v": "b",
+          "rows": 1,
+          "first": "text b"
+        },
+        {
+          "v": "B",
+          "rows": 1,
+          "first": "text B"
+        },
+        {
+          "v": [
+            1,
+            "a"
+          ],
+          "rows": 1,
+          "first": "a list"
+        },
+        {
+          "v": {
+            "x": 1
+          },
+          "rows": 1,
+          "first": "an object"
+        }
+      ]
+    },
+    {
+      "name": "groups-come-in-the-order-they-were-first-met",
+      "data": "kinds",
+      "damql": "from things | summarize rows = count() by kind = typeOf(v)",
+      "rows": [
+        {
+          "kind": "null",
+          "rows": 1
+        },
+        {
+          "kind": "bool",
+          "rows": 2
+        },
+        {
+          "kind": "int",
+          "rows": 1
+        },
+        {
+          "kind": "float",
+          "rows": 2
+        },
+        {
+          "kind": "time",
+          "rows": 1
+        },
+        {
+          "kind": "text",
+          "rows": 2
+        },
+        {
+          "kind": "list",
+          "rows": 1
+        },
+        {
+          "kind": "object",
+          "rows": 1
+        },
+        {
+          "kind": "missing",
+          "rows": 1
+        }
+      ]
+    },
+    {
+      "name": "the-sum-of-whole-and-fractional-numbers-is-fractional",
+      "data": "kinds",
+      "damql": "from things | where typeOf(v) == \"int\" or typeOf(v) == \"float\" | summarize sum(v), avg(v), min(v), max(v)",
+      "rows": [
+        {
+          "sum_v": 2.5,
+          "avg_v": 0.8333333333333334,
+          "min_v": -1.5,
+          "max_v": 2
+        }
+      ]
+    },
+    {
+      "name": "the-sum-of-whole-numbers-is-whole-and-their-average-is-not",
+      "data": "kinds",
+      "damql": "from things | where typeOf(v) == \"int\" | summarize sum(v), avg(v)",
+      "rows": [
+        {
+          "sum_v": 2,
+          "avg_v": 2.0
+        }
+      ]
+    },
+    {
+      "name": "an-aggregate-takes-any-expression-and-several-group-columns",
+      "data": "kinds",
+      "damql": "from things | summarize rows = count(), longest = max(len(name)) by isText = typeOf(v) == \"text\", isNumber = typeOf(v) == \"int\" or typeOf(v) == \"float\"",
+      "rows": [
+        {
+          "isText": false,
+          "isNumber": false,
+          "rows": 7,
+          "longest": 9
+        },
+        {
+          "isText": false,
+          "isNumber": true,
+          "rows": 3,
+          "longest": 20
+        },
+        {
+          "isText": true,
+          "isNumber": false,
+          "rows": 2,
+          "longest": 6
+        }
+      ]
+    },
+    {
+      "name": "how-many-of-each-type",
+      "data": "life-log-small",
+      "damql": "from events | summarize events = count() by type",
+      "rows": [
+        {
+          "type": "sleep",
+          "events": 35
+        },
+        {
+          "type": "workout",
+          "events": 114
+        },
+        {
+          "type": "fuel",
+          "events": 32
+        },
+        {
+          "type": "meal",
+          "events": 82
+        },
+        {
+          "type": "note",
+          "events": 37
+        }
+      ],
+      "steps": [
+        "read",
+        "summarize"
+      ]
+    },
+    {
+      "name": "totals-per-activity",
+      "data": "life-log-small",
+      "damql": "from events | where type == \"workout\" | summarize sessions = count(), withDistance = count(distanceKilometers), minutes = sum(durationMinutes), kilometers = sum(distanceKilometers), longest = max(distanceKilometers), averageMinutes = avg(durationMinutes) by activity | sort activity",
+      "rows": [
+        {
+          "activity": "bike",
+          "sessions": 21,
+          "withDistance": 21,
+          "minutes": 1978,
+          "kilometers": 509.50000000000006,
+          "longest": 39.1,
+          "averageMinutes": 94.19047619047619
+        },
+        {
+          "activity": "run",
+          "sessions": 41,
+          "withDistance": 41,
+          "minutes": 4151,
+          "kilometers": 971.3000000000001,
+          "longest": 41.8,
+          "averageMinutes": 101.2439024390244
+        },
+        {
+          "activity": "swim",
+          "sessions": 25,
+          "withDistance": 0,
+          "minutes": 2631,
+          "kilometers": 0,
+          "longest": null,
+          "averageMinutes": 105.24
+        },
+        {
+          "activity": "walk",
+          "sessions": 27,
+          "withDistance": 27,
+          "minutes": 2861,
+          "kilometers": 606.8,
+          "longest": 41.1,
+          "averageMinutes": 105.96296296296296
+        }
+      ],
+      "steps": [
+        "read",
+        "where",
+        "summarize",
+        "sort"
+      ]
+    },
+    {
+      "name": "a-field-of-two-kinds",
+      "data": "life-log-small",
+      "damql": "from events | summarize count(mood), sum(mood), avg(mood), min(mood), max(mood), countDistinct(mood), countDistinct(typeOf(mood))",
+      "rows": [
+        {
+          "count_mood": 108,
+          "sum_mood": 213,
+          "avg_mood": 2.84,
+          "min_mood": 1,
+          "max_mood": "tired",
+          "countDistinct_mood": 8,
+          "countDistinct": 3
+        }
+      ]
+    },
+    {
+      "name": "the-row-of-the-largest-and-the-ends-of-a-group",
+      "data": "life-log-small",
+      "damql": "from events | where type == \"fuel\" | summarize stops = count(), biggestAt = argMax(litres, station.name), smallestAt = argMin(litres, station.name), firstCity = first(station.city), lastOdometer = last(odometer), cities = countDistinct(station.city)",
+      "rows": [
+        {
+          "stops": 32,
+          "biggestAt": "North",
+          "smallestAt": "North",
+          "firstCity": "Gdansk",
+          "lastOdometer": 50767,
+          "cities": 3
+        }
+      ]
+    },
+    {
+      "name": "the-stages-after-a-summarize-see-its-columns",
+      "data": "life-log-small",
+      "damql": "from events | summarize events = count() by type | sort events desc | limit 2 | extend share = round(events / 300, 2)",
+      "rows": [
+        {
+          "type": "workout",
+          "events": 114,
+          "share": 0.38
+        },
+        {
+          "type": "meal",
+          "events": 82,
+          "share": 0.27
+        }
+      ],
+      "steps": [
+        "read",
+        "summarize",
+        "top",
+        "extend"
+      ]
+    },
+    {
+      "name": "a-summarize-of-a-summarize",
+      "data": "life-log-small",
+      "damql": "from events | summarize events = count() by type | summarize types = count(), most = max(events), fewest = min(events), all = sum(events)",
+      "rows": [
+        {
+          "types": 5,
+          "most": 114,
+          "fewest": 32,
+          "all": 300
+        }
+      ]
+    },
+    {
+      "name": "training-volume-per-week-in-warsaw",
+      "data": "life-log-small",
+      "timeZone": "Europe/Warsaw",
+      "damql": "from events | where type == \"workout\" | summarize sessions = count(), minutes = sum(durationMinutes) by week = bucket(happenedAt, 1w) | sort week asc",
+      "rows": [
+        {
+          "week": {
+            "@time": "2025-08-10T22:00:00.000Z"
+          },
+          "sessions": 3,
+          "minutes": 226
+        },
+        {
+          "week": {
+            "@time": "2025-08-17T22:00:00.000Z"
+          },
+          "sessions": 1,
+          "minutes": 157
+        },
+        {
+          "week": {
+            "@time": "2025-08-31T22:00:00.000Z"
+          },
+          "sessions": 6,
+          "minutes": 735
+        },
+        {
+          "week": {
+            "@time": "2025-09-07T22:00:00.000Z"
+          },
+          "sessions": 9,
+          "minutes": 599
+        },
+        {
+          "week": {
+            "@time": "2025-09-14T22:00:00.000Z"
+          },
+          "sessions": 13,
+          "minutes": 1276
+        },
+        {
+          "week": {
+            "@time": "2025-09-21T22:00:00.000Z"
+          },
+          "sessions": 5,
+          "minutes": 436
+        },
+        {
+          "week": {
+            "@time": "2025-09-28T22:00:00.000Z"
+          },
+          "sessions": 14,
+          "minutes": 1667
+        },
+        {
+          "week": {
+            "@time": "2025-10-05T22:00:00.000Z"
+          },
+          "sessions": 8,
+          "minutes": 617
+        },
+        {
+          "week": {
+            "@time": "2025-10-12T22:00:00.000Z"
+          },
+          "sessions": 7,
+          "minutes": 823
+        },
+        {
+          "week": {
+            "@time": "2025-10-19T22:00:00.000Z"
+          },
+          "sessions": 12,
+          "minutes": 1181
+        },
+        {
+          "week": {
+            "@time": "2025-10-26T23:00:00.000Z"
+          },
+          "sessions": 7,
+          "minutes": 686
+        },
+        {
+          "week": {
+            "@time": "2025-11-02T23:00:00.000Z"
+          },
+          "sessions": 8,
+          "minutes": 858
+        },
+        {
+          "week": {
+            "@time": "2025-11-09T23:00:00.000Z"
+          },
+          "sessions": 5,
+          "minutes": 568
+        },
+        {
+          "week": {
+            "@time": "2025-11-16T23:00:00.000Z"
+          },
+          "sessions": 11,
+          "minutes": 1206
+        },
+        {
+          "week": {
+            "@time": "2025-11-23T23:00:00.000Z"
+          },
+          "sessions": 5,
+          "minutes": 586
+        }
+      ]
+    },
+    {
+      "name": "when-the-car-was-last-filled-up",
+      "data": "life-log-small",
+      "damql": "from events | where type == \"fuel\" | summarize last = max(happenedAt), stops = count() | extend longAgo = now() - last > 30d",
+      "rows": [
+        {
+          "last": {
+            "@time": "2025-11-25T03:18:00.000Z"
+          },
+          "stops": 32,
+          "longAgo": true
+        }
+      ]
+    },
+    {
+      "name": "a-sum-of-whole-numbers-is-exact-in-any-order",
+      "data": "clock-changes",
+      "damql": "from moments | summarize ticks = sum(ticks), counted = count(ticks), average = avg(ticks)",
+      "rows": [
+        {
+          "ticks": 9223372036854775807,
+          "counted": 3,
+          "average": 3.0744573456182584e+18
+        }
+      ],
+      "warnings": []
+    },
+    {
+      "name": "a-sum-that-no-whole-number-holds-is-null-with-a-warning",
+      "data": "clock-changes",
+      "damql": "from moments | where ticks > 0 | summarize ticks = sum(ticks), average = avg(ticks)",
+      "rows": [
+        {
+          "ticks": null,
+          "average": 4.611686018427388e+18
+        }
+      ],
+      "warnings": [
+        {
+          "code": "sum_too_large",
+          "message": "The column 'ticks' is too large for a whole number in 1 group, and is null there in the summarize stage, at line 1, column 52.",
+          "hint": "A whole number has 64 bits. For an approximate total, add fractional numbers: sum(toFloat(x))."
+        }
+      ]
+    },
+    {
+      "name": "the-approximate-total-that-the-warning-names",
+      "data": "clock-changes",
+      "damql": "from moments | where ticks > 0 | summarize ticks = sum(toFloat(ticks))",
+      "rows": [
+        {
+          "ticks": 9.223372036854776e+18
+        }
+      ],
+      "warnings": []
+    }
+  ]
+}

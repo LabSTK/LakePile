@@ -1034,6 +1034,108 @@ public abstract class LakePileContract {
         }
 
     @Test
+    public fun aSummarizeGivesItsGroupsAndTotalsAndATimeZoneMovesItsDays(): TestResult =
+        withLake { under ->
+            under.storeWorkouts()
+            val lake = under.lake
+            val text = "from workouts | summarize sessions = count(), minutes = sum(minutes), farthest = max(kilometers) by type"
+
+            val perType = lake.query(text)
+
+            assertEquals(listOf("type", "sessions", "minutes", "farthest"), perType.columns)
+            assertEquals(
+                listOf(
+                    pileObject {
+                        "type" to "run"
+                        "sessions" to 2
+                        "minutes" to 160
+                        "farthest" to 21.1
+                    },
+                    pileObject {
+                        "type" to "swim"
+                        "sessions" to 1
+                        "minutes" to 35
+                        "farthest" to 1.5
+                    },
+                    pileObject {
+                        "type" to "walk"
+                        "sessions" to 1
+                        "minutes" to 60
+                        "farthest" to null
+                    },
+                ),
+                perType.rows,
+            )
+            val built =
+                query("workouts") {
+                    summarize {
+                        "sessions" to count()
+                        "minutes" to sum(field("minutes"))
+                        "farthest" to max(field("kilometers"))
+                        by("type" to field("type"))
+                    }
+                }
+            assertEquals(perType.rows, lake.query(built).rows)
+            assertEquals(perType.rows, lake.query(built.toDamql().text).rows)
+            // Without by there is one row, also over nothing.
+            assertEquals(
+                listOf(
+                    pileObject {
+                        "count" to 0
+                        "sum_minutes" to 0
+                        "avg_minutes" to null
+                    },
+                ),
+                lake.query("from workouts | where type == \"sail\" | summarize count(), sum(minutes), avg(minutes)").rows,
+            )
+            // The clock of the test stands at the first seconds of 2026 in UTC, which is the evening before in New York.
+            val calendar = "summarize sessions = count() by year = year(_createdAt), day = bucket(_createdAt, 1d)"
+            assertEquals(
+                listOf(
+                    pileObject {
+                        "year" to 2026
+                        "day" to Instant.parse("2026-01-01T00:00:00Z")
+                        "sessions" to 4
+                    },
+                ),
+                lake.query("from workouts | $calendar").rows,
+            )
+            val inNewYork =
+                listOf(
+                    pileObject {
+                        "year" to 2025
+                        "day" to Instant.parse("2025-12-31T05:00:00Z")
+                        "sessions" to 4
+                    },
+                )
+            assertEquals(inNewYork, lake.query("set timeZone = \"America/New_York\" from workouts | $calendar").rows)
+            assertEquals(
+                inNewYork,
+                lake
+                    .query(
+                        query("workouts") {
+                            timeZone = "America/New_York"
+                            summarize {
+                                "sessions" to count()
+                                by("year" to year(createdAt), "day" to bucket(createdAt, 1.days))
+                            }
+                        },
+                    ).rows,
+            )
+            assertEquals(
+                listOf(pileObject { "_id" to "id-000001" }),
+                lake
+                    .query(
+                        "set timeZone = \"America/New_York\" from workouts | where _createdAt < @2026-01-01 | limit 1 | project _id",
+                    ).rows,
+            )
+            assertEquals(
+                listOf(ExplainStep.Kind.Read, ExplainStep.Kind.Summarize),
+                lake.explain(text).steps.map { it.kind },
+            )
+        }
+
+    @Test
     public fun findGivesRecordsAndRefusesAQueryThatGivesRowsWithAHintToAskForRows(): TestResult =
         withLake { under ->
             under.storeWorkouts()

@@ -1,0 +1,1 @@
+from e | summarize total = sum(a), biggest = max(b) by kind = typeOf(a), b | summarize count(), sum(total) by kind | extend more = count > 1
