@@ -281,13 +281,13 @@ public open class ExprScope internal constructor() {
     /** `month(time)`: the month of a time, 1 to 12, in the query's time zone. */
     public fun month(time: Any?): Expr = call("month", time)
 
-    /** `day(time)`: the day of the month of a time, in the query's time zone. */
+    /** `day(time)`: the day of the month of a time, 1 to 31, in the query's time zone. */
     public fun day(time: Any?): Expr = call("day", time)
 
-    /** `weekday(time)`: the day of the week of a time, in the query's time zone. */
+    /** `weekday(time)`: the day of the week of a time, 1 for Monday to 7 for Sunday, in the query's time zone. */
     public fun weekday(time: Any?): Expr = call("weekday", time)
 
-    /** `hour(time)`: the hour of a time, in the query's time zone. */
+    /** `hour(time)`: the hour of a time, 0 to 23, in the query's time zone. */
     public fun hour(time: Any?): Expr = call("hour", time)
 
     /** `has(list, value)`: whether the list holds the value. */

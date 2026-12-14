@@ -17,7 +17,11 @@ public class Query(
      */
     public val from: String?,
     stages: List<Stage>,
-    /** The time zone of the query, or `null` for UTC. Default `null`. */
+    /**
+     * The time zone of the query: `"UTC"` or a name of the time zone database, such as
+     * `"Europe/Warsaw"`; or `null` for UTC. Default `null`. Any text can stand here: the lake
+     * that runs the query refuses a zone it does not know.
+     */
     public val timeZone: String? = null,
 ) {
     /** The stages, in order. A copy of what was given, which cannot be changed. */

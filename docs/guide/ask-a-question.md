@@ -24,7 +24,7 @@ val perWeek =
     )
 
 val columns = perWeek.columns // week, sessions, kilometers
-val latest = perWeek.rows.first() // {"week":"2026-10-26T00:00:00.000Z","sessions":1,"kilometers":6.0}
+val latest = perWeek.rows.first() // the week of 2026-10-26T00:00:00Z: 1 session, 6.0 kilometers
 ```
 <!-- /snippet -->
 
@@ -132,8 +132,8 @@ val perWeek =
     )
 
 val weeks = perWeek.rows
-// {"week":"2026-10-18T22:00:00.000Z","sessions":2}   Monday 19 October, 00:00 in Warsaw
-// {"week":"2026-10-25T23:00:00.000Z","sessions":2}   Monday 26 October, 00:00 in Warsaw
+// the week of 2026-10-18T22:00:00Z, 2 sessions: Monday 19 October, 00:00 in Warsaw
+// the week of 2026-10-25T23:00:00Z, 2 sessions: Monday 26 October, 00:00 in Warsaw
 ```
 <!-- /snippet -->
 
@@ -203,8 +203,8 @@ val perDay =
     )
 
 val days = perDay.rows
-// {"day":"2026-10-24T22:00:00.000Z","weekday":7,"workouts":1}   Sunday: it starts at 22:00 UTC
-// {"day":"2026-10-25T23:00:00.000Z","weekday":1,"workouts":1}   Monday: 25 hours later
+// the day of 2026-10-24T22:00:00Z, weekday 7, 1 workout: Sunday, which starts at 22:00 UTC
+// the day of 2026-10-25T23:00:00Z, weekday 1, 1 workout: Monday, 25 hours later
 ```
 <!-- /snippet -->
 

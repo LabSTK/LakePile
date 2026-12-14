@@ -6,6 +6,60 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.9 (2026-12-14)
+
+Aggregation and time: a lake answers questions about many records at once. `summarize` and its
+aggregates run, and so do `bucket`, the parts of a date, a time without a zone, and the time
+zone of a query. A lake now runs every part of the language. The decisions behind this version
+are in `docs/adr/0015-what-aggregation-and-time-settled-beyond-their-design.md`, and the guide
+has a new page, `docs/guide/ask-a-question.md`.
+
+### Added
+
+- **`summarize`** puts rows into groups and gives one row for each: `summarize sessions =
+  count(), minutes = sum(minutes) by week = bucket(_createdAt, 1w)`. Without `by` it gives one
+  row, also over nothing. The groups come in the order in which they were first met, with the
+  group columns first.
+- **The aggregates** `count`, `sum`, `avg`, `min`, `max`, `countDistinct`, `first`, `last`,
+  `argMax` and `argMin`. Each skips null and missing.
+- **A sum of whole numbers is exact, in whatever order the rows come.** A total that 64 bits do
+  not hold is null, and the result carries the warning `sum_too_large`; it is never made
+  approximate without a word. A sum with a fractional number in it is a `Float`.
+- **The time zone of a query:** `set timeZone = "Europe/Warsaw"` in text, `timeZone = "…"` in
+  Kotlin. It is `UTC` or a name of the zone database of the device. A zone that the lake does
+  not know is refused with `unknown_time_zone` and the nearest name. UTC is the default.
+- **`bucket(t, unit)`** gives the start of the window of time that `t` lies in. Days, weeks
+  (from Monday), months and years are those of the calendar in the query's time zone, so a day
+  is 23 or 25 hours long when the clocks change. Seconds, minutes and hours can be several
+  (`15m`, `6h`), counted from 1970-01-01T00:00:00Z.
+- **`year`, `month`, `day`, `weekday` and `hour`**, in the query's time zone. `weekday` is 1 for
+  Monday to 7 for Sunday.
+- **A time without a zone** (`@2026-11-22`, `@2026-11-22T10:00:00`) is that time on a clock in
+  the query's time zone. A time that the clock skips is moved forward by what was skipped, and
+  one that the clock shows twice is the earlier of the two. No query fails because of a date.
+- `ExplainStep.Kind.Summarize`, and a `summarize` step in an explanation.
+- The limit on memory counts the groups of a `summarize` and what their aggregates hold.
+
+### Changed
+
+- **`shift` is no longer in the language** (owner, 2026-12-14). It was in the builders and the
+  function list since 0.1.5 and never ran. A query that uses it is told what to write: a length
+  of time is added and subtracted (`_createdAt + 7d`, `now() - 30d`), and moving a date by months
+  or years is left to the application.
+- **The unit of `bucket` is checked when a query is read** (`invalid_unit`): it is written as a
+  duration, it is not zero, and it is one day, week, month or year at a time. `bucket(t, 2w)`
+  and `bucket(t, :width)`, which 0.1.8 read without a word, are refused.
+- The code `not_supported_yet` is gone: nothing of the language is left that a lake does not run.
+- The hint of `misplaced_duration` names `bucket` and days in place of `shift`.
+- A `distinct` counts 64 bytes for each row it remembers, besides the values, against the limit
+  on memory. It counted the values alone, which for small values is far less than they take.
+- A result carries at most 100 warnings in all: those of comparisons first, then those of sums.
+
+### Dependencies
+
+- `lakepile` uses kotlinx-datetime 0.8.0 for the calendar and the time zones. No type of it is
+  in the public API.
+
 ## 0.1.8 (2026-12-13)
 
 The fixes that the review of 0.1.7 asked for. The limits on running a query hold against a query

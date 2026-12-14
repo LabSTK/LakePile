@@ -772,7 +772,7 @@ private fun holdsAnEqual(
 /** Names a function of values, so that a block after `->` is read as the function it is. */
 private fun function(body: (Array<PileValue>) -> PileValue): (Array<PileValue>) -> PileValue = body
 
-/** What the operator or function [name] does with [count] arguments. A name this version does not run gives null. */
+/** What the operator or function [name] does with [count] arguments. The checks of a query refuse a name that is none. */
 private fun strictFunction(
     name: String,
     count: Int,
