@@ -38,6 +38,26 @@ private const val UTC = "UTC"
 /** How a text starts that gives a time zone as an offset: `+02:00`, `UTC+2`, `GMT-5`. */
 private val STARTS_OF_AN_OFFSET = listOf("+", "-", "UTC+", "UTC-", "GMT+", "GMT-")
 
+/**
+ * The longest text that can be an abbreviation of a time zone. One changed letter makes another
+ * zone of it, hours away: `EST` and `EET`.
+ */
+private const val LONGEST_ABBREVIATION = 4
+
+/** The time zone that [text] was most likely meant to be. A text as short as an abbreviation has to be a name but for its letter case. */
+private fun nearestTimeZone(
+    text: String,
+    names: Collection<String>,
+): String? =
+    if (text.length <= LONGEST_ABBREVIATION) {
+        if (text.equals(UTC, ignoreCase = true)) UTC else names.firstOrNull { it.equals(text, ignoreCase = true) }
+    } else {
+        nearest(text, listOf(UTC)) ?: nearest(text, names)
+    }
+
+/** Whether [text] looks like the abbreviation of a time zone: three or four capital letters. */
+private fun isAbbreviation(text: String): Boolean = text.length in 3..LONGEST_ABBREVIATION && text.all { it in 'A'..'Z' }
+
 /** The milliseconds of a second, a minute and an hour: the units that `bucket` takes several of. */
 private const val MILLISECONDS_OF_A_SECOND = 1_000L
 private const val MILLISECONDS_OF_A_MINUTE = 60_000L
@@ -246,7 +266,7 @@ internal class QueryChecker(
         if (timeZone != null && timeZone != UTC && known != null) {
             val names = known()
             if (timeZone !in names) {
-                val nearest = nearest(timeZone, listOf(UTC)) ?: nearest(timeZone, names)
+                val nearest = nearestTimeZone(timeZone, names)
                 val hint =
                     when {
                         nearest != null -> {
@@ -255,6 +275,11 @@ internal class QueryChecker(
 
                         STARTS_OF_AN_OFFSET.any { timeZone.startsWith(it) } -> {
                             "An offset is no time zone of a query: it knows of no summer time. Name the zone: Europe/Warsaw."
+                        }
+
+                        isAbbreviation(timeZone) -> {
+                            "An abbreviation is no time zone here: several zones can share one, and it says nothing of summer time. " +
+                                "Name the zone: America/New_York."
                         }
 
                         else -> {

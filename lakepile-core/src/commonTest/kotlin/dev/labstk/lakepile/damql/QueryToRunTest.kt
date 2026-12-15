@@ -207,6 +207,35 @@ class QueryToRunTest {
     }
 
     @Test
+    fun anAbbreviationIsNotTakenForAnotherTimeZoneWithANameLikeIt() {
+        val names = listOf("CET", "EET", "MET", "Cuba", "Egypt", "Europe/Warsaw")
+
+        fun hintFor(zone: String): String? {
+            val run = RunChecks(null) { names }
+            return onlyFault(readQueryToRun("set timeZone = \"$zone\" from e", QueryParams.Empty, QueryLimits.Default, false, run)).hint
+        }
+
+        // One letter from CET, EET or MET, and hours away from them.
+        for (abbreviation in listOf("EST", "EDT", "CST", "MST", "CEST", "PST")) {
+            assertEquals(
+                "An abbreviation is no time zone here: several zones can share one, and it says nothing of summer time. " +
+                    "Name the zone: America/New_York.",
+                hintFor(abbreviation),
+                abbreviation,
+            )
+        }
+        // The same letters in another case are the name.
+        assertEquals("Did you mean 'UTC'?", hintFor("utc"))
+        assertEquals("Did you mean 'CET'?", hintFor("cet"))
+        assertEquals("Did you mean 'Cuba'?", hintFor("CUBA"))
+        // A short text that is no abbreviation gets no near name either, and a longer one does.
+        val general = "A time zone is UTC or a name of the time zone database, written exactly: Europe/Warsaw."
+        assertEquals(general, hintFor("UT"))
+        assertEquals(general, hintFor("Cubb"))
+        assertEquals("Did you mean 'Egypt'?", hintFor("Egipt"))
+    }
+
+    @Test
     fun theUnitOfBucketIsADurationThatItTakes() {
         val unit = "invalid_unit"
         val notADuration = DamQL.parse("from e | extend x = bucket(a, 3600000)").diagnostics.single()
