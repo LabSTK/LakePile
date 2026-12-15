@@ -135,6 +135,12 @@ internal class RunBudget(
         }
     }
 
+    /** Counts [row] as held from now on. Measuring it is one pass over its columns, which is work. */
+    fun hold(row: Row) {
+        worked(row.bytes)
+        hold(row.bytes)
+    }
+
     /** Takes back [bytes] that the run no longer holds, or that another part of it holds from now on. */
     fun release(bytes: Long) {
         held -= bytes
@@ -171,7 +177,7 @@ internal class QueryRun(
         val given = ArrayList<PileValue.Object>()
         for (row in rows()) {
             if (given.size >= limits.rowsReturned) throw tooMany("rows")
-            budget.hold(row.bytes)
+            budget.hold(row)
             given += row.toObject()
         }
         return QueryResult(plan.columns ?: columnsOfRecords(given), given, statistics(given.size.toLong()), warnings())
@@ -182,7 +188,7 @@ internal class QueryRun(
         val given = ArrayList<T>()
         for (row in rows()) {
             if (given.size >= limits.rowsReturned) throw tooMany("records")
-            budget.hold(row.bytes)
+            budget.hold(row)
             given += recordOf((row as RecordRow).stored)
         }
         return given

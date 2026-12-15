@@ -296,15 +296,47 @@ class QueryLimitsRunTest {
     @Test
     fun theComparisonsOfASortAreHeldToTheTimeOfTheQuery(): TestResult =
         slowQueryTest { under ->
-            // Two hundred rows, sorted by a text of five thousand characters that is the same in all: each comparison reads it to its end.
-            under.storeMany(200, padding = 5000)
+            // Two hundred rows, sorted by a text of a thousand characters that is the same in all: each comparison reads it to its
+            // end, once for each key. Reading and measuring the rows takes a fifth of that, and fits.
+            under.storeMany(200, padding = 1000)
+            val keys = List(5) { "pad" }.joinToString()
 
-            assertRanTooLong(assertFailsWith { under.lake.query("from events | sort pad | project n") })
-            assertRanTooLong(assertFailsWith { under.lake.query("from events | sort pad | limit 150 | project n") })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | sort $keys | project n") })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | sort $keys | limit 150 | project n") })
             assertEquals(
                 200,
                 under.lake
                     .query("from events | sort n desc | project n")
+                    .rows.size,
+            )
+        }
+
+    @Test
+    fun measuringWhatASortAndAResultHoldIsHeldToTheTimeOfTheQuery(): TestResult =
+        slowQueryTest { under ->
+            // Ten small records in which n counts up, so that every row is better than the one a limit of 1 holds.
+            under.storeMany(10)
+            val long = "x".repeat(100_000)
+
+            // A key that is worked out for a row is measured, though no comparison ever gets to it.
+            assertRanTooLong(
+                assertFailsWith { under.lake.query("from events | sort n desc, if(n >= 0, :p, 1) | limit 1 | project n", "p" to long) },
+            )
+            // A row that a sort takes to hold is measured, and so is a row of the result.
+            assertRanTooLong(
+                assertFailsWith { under.lake.query("from events | project n, p = :p | sort n desc | limit 1 | project n", "p" to long) },
+            )
+            assertRanTooLong(
+                assertFailsWith { under.lake.query("from events | project n, p = :p | sort n desc | limit 10 | project n", "p" to long) },
+            )
+            assertRanTooLong(
+                assertFailsWith { under.lake.query("from events | project n, p = :p | sort n desc | project n", "p" to long) },
+            )
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | project p = :p", "p" to long) })
+            assertEquals(
+                1,
+                under.lake
+                    .query("from events | project p = :p | limit 1", "p" to long)
                     .rows.size,
             )
         }
@@ -348,7 +380,8 @@ class QueryLimitsRunTest {
 
     @Test
     fun aCallThatIsCancelledEndsASummarizeThatTakesLongValuesAtTheNextLook(): TestResult =
-        cancelledAtTheFirstLook("from events | summarize last(pad)")
+        // The text is in no row of the result, so nothing but the aggregate reads it.
+        cancelledAtTheFirstLook("from events | summarize held = last(pad) | project done = 1")
 
     private fun cancelledAtTheFirstLook(
         damql: String,

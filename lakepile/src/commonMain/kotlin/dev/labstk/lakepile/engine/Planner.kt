@@ -664,7 +664,7 @@ private class Keyed(
     val keys: Array<PileValue?>,
     val arrived: Long,
     /** The bytes of the keys that were worked out for the row, as JSON: a step that holds the row holds them too. */
-    private val bytesOfKeys: Long,
+    val bytesOfKeys: Long,
 ) {
     /** What the row and its keys count for against the limit on memory. */
     val bytes: Long get() = row.bytes + bytesOfKeys
@@ -674,6 +674,7 @@ private fun keyed(
     row: Row,
     keys: List<SortKeyPlan>,
     arrived: Long,
+    budget: RunBudget,
 ): Keyed {
     var bytesOfKeys = 0L
     val values =
@@ -682,6 +683,8 @@ private fun keyed(
             if (value != null && keys[index].countsAsHeld) bytesOfKeys += jsonBytes(value)
             value
         }
+    // Measuring the keys is one pass over them, also when the row is not kept.
+    budget.worked(bytesOfKeys)
     return Keyed(row, values, arrived, bytesOfKeys)
 }
 
@@ -728,8 +731,9 @@ internal class SortStep(
         sequence {
             val held = ArrayList<Keyed>()
             for (row in input) {
-                val keyed = keyed(row, keys, held.size.toLong())
-                budget.hold(keyed.bytes)
+                val keyed = keyed(row, keys, held.size.toLong(), budget)
+                budget.hold(keyed.row)
+                budget.hold(keyed.bytesOfKeys)
                 held += keyed
             }
             held.sortWith(orderOf(keys, budget))
@@ -763,14 +767,16 @@ internal class TopStep(
             val heap = ArrayList<Keyed>()
             var arrived = 0L
             for (row in input) {
-                val candidate = keyed(row, keys, arrived++)
+                val candidate = keyed(row, keys, arrived++, budget)
                 if (heap.size < wanted) {
-                    budget.hold(candidate.bytes)
+                    budget.hold(candidate.row)
+                    budget.hold(candidate.bytesOfKeys)
                     heap += candidate
                     siftUp(heap, heap.lastIndex, order)
                 } else if (order.compare(candidate, heap[0]) < 0) {
                     budget.release(heap[0].bytes)
-                    budget.hold(candidate.bytes)
+                    budget.hold(candidate.row)
+                    budget.hold(candidate.bytesOfKeys)
                     heap[0] = candidate
                     siftDown(heap, 0, order)
                 }
