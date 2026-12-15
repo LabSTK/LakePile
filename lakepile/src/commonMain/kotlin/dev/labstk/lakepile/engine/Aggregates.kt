@@ -208,14 +208,32 @@ private class Average : Accumulator() {
 private abstract class Holding(
     protected val budget: RunBudget,
 ) : Accumulator() {
-    /** Counts [value] as held from now on, and [instead] as held no longer. */
+    /**
+     * Counts [value] as held from now on, in place of one that counted [insteadBytes], and gives
+     * what it counts. Working that out is one pass over the value, which is work of the run.
+     */
     protected fun hold(
         value: PileValue?,
-        instead: PileValue?,
-    ) {
-        val change = (value?.let { jsonBytes(it) } ?: 0L) - (instead?.let { jsonBytes(it) } ?: 0L)
-        heldBytes += change
-        if (change > 0) budget.hold(change) else budget.release(-change)
+        insteadBytes: Long,
+    ): Long {
+        if (value == null) {
+            letGo(insteadBytes)
+            return 0L
+        }
+        val bytes = jsonBytes(value)
+        budget.worked(bytes)
+        if (bytes > insteadBytes) {
+            heldBytes += bytes - insteadBytes
+            budget.hold(bytes - insteadBytes)
+        } else {
+            letGo(insteadBytes - bytes)
+        }
+        return bytes
+    }
+
+    private fun letGo(bytes: Long) {
+        heldBytes -= bytes
+        budget.release(bytes)
     }
 }
 
@@ -228,6 +246,7 @@ private class Extreme(
     budget: RunBudget,
 ) : Holding(budget) {
     private var best: PileValue? = null
+    private var bytesOfBest = 0L
 
     override fun add(
         first: PileValue?,
@@ -240,7 +259,7 @@ private class Extreme(
             budget.compared(first, current)
             if (if (largest) order <= 0 else order >= 0) return
         }
-        hold(first, current)
+        bytesOfBest = hold(first, bytesOfBest)
         best = first
     }
 
@@ -257,6 +276,7 @@ private class End(
     budget: RunBudget,
 ) : Holding(budget) {
     private var kept: PileValue? = null
+    private var bytesOfKept = 0L
 
     override fun add(
         first: PileValue?,
@@ -264,7 +284,7 @@ private class End(
     ) {
         if (first == null || first == PileValue.Null) return
         if (!last && kept != null) return
-        hold(first, kept)
+        bytesOfKept = hold(first, bytesOfKept)
         kept = first
     }
 
@@ -285,6 +305,8 @@ private class Chosen(
 ) : Holding(budget) {
     private var bestBy: PileValue? = null
     private var itsValue: PileValue? = null
+    private var bytesOfBestBy = 0L
+    private var bytesOfItsValue = 0L
 
     override fun add(
         first: PileValue?,
@@ -297,8 +319,8 @@ private class Chosen(
             budget.compared(first, current)
             if (if (largest) order <= 0 else order >= 0) return
         }
-        hold(first, current)
-        hold(second, itsValue)
+        bytesOfBestBy = hold(first, bytesOfBestBy)
+        bytesOfItsValue = hold(second, bytesOfItsValue)
         bestBy = first
         itsValue = second
     }
@@ -339,7 +361,7 @@ private class CountDistinct(
 
 /**
  * A new accumulator of the aggregate [function] with [argumentCount] arguments. What it holds is
- * counted against the limit on memory of [budget], and what it compares as work. The checks of a
+ * counted against the limit on memory of [budget], and what it compares and measures as work. The checks of a
  * query refuse a function that is no aggregate before anything is planned.
  */
 internal fun accumulatorOf(

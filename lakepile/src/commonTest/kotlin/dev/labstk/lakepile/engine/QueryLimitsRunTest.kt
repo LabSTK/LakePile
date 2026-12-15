@@ -231,6 +231,29 @@ class QueryLimitsRunTest {
         }
 
     @Test
+    fun anAggregateThatTakesALongValueInEveryRowIsHeldToTheTimeOfTheQuery(): TestResult =
+        slowQueryTest { under ->
+            // To count a value it holds, an aggregate reads it once. In these, every row brings a value to hold.
+            under.storeMany(10, padding = 100_000)
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | summarize last(pad)") })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | summarize argMax(n, pad)") })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | sort n desc | summarize argMin(n, pad)") })
+            // One that keeps the value of the first row reads no other.
+            assertEquals(
+                1,
+                under.lake
+                    .query("from events | summarize first(pad)")
+                    .rows.size,
+            )
+
+            // The records need not be large: the value can be a parameter.
+            under.lake.collection("small").putAll(List(10) { RecordDraft("r$it", pileObject { "n" to it }) })
+            assertRanTooLong(
+                assertFailsWith { under.lake.query("from small | summarize last(:p)", "p" to "x".repeat(100_000)) },
+            )
+        }
+
+    @Test
     fun whatIsWorkedOutBeforeARowIsReadIsHeldToTheTimeOfTheQuery(): TestResult =
         slowQueryTest { under ->
             val long = "x".repeat(200_000)
@@ -309,6 +332,16 @@ class QueryLimitsRunTest {
 
     @Test
     fun aCallThatIsCancelledEndsItsQueryAtTheNextLook(): TestResult =
+        cancelledAtTheFirstLook("from events | where pad like :q", "q" to "*y")
+
+    @Test
+    fun aCallThatIsCancelledEndsASummarizeThatTakesLongValuesAtTheNextLook(): TestResult =
+        cancelledAtTheFirstLook("from events | summarize last(pad)")
+
+    private fun cancelledAtTheFirstLook(
+        damql: String,
+        vararg params: Pair<String, Any?>,
+    ): TestResult =
         queryTest(timeSource = watchedClock) { under ->
             // Ten rows with a long text: the lake looks at its clock, and at its caller, inside the first of them.
             under.storeMany(10, padding = 100_000)
@@ -322,7 +355,7 @@ class QueryLimitsRunTest {
                     val me = checkNotNull(coroutineContext[Job])
                     // The lake looks at its clock when it starts, and then while it works: cancel at the first such look.
                     watchedClock.onRead = { if (watchedClock.reads == readsBefore + 2) me.cancel() }
-                    under.lake.query("from events | where pad like :q", "q" to "*y")
+                    under.lake.query(damql, *params)
                     finished = true
                 }
             call.join()
