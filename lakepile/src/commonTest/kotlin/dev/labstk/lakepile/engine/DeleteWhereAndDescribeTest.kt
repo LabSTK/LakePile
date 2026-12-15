@@ -77,6 +77,21 @@ class DeleteWhereAndDescribeTest {
         }
 
     @Test
+    fun whetherAConditionIsAlwaysTrueIsDecidedInItsTimeZone(): TestResult =
+        queryTest { under ->
+            under.store(*FIVE_EVENTS)
+            val events = under.lake.collection("events")
+            // Midnight in Warsaw is 23:00 of the day before in UTC.
+            val trueInWarsaw = "@2026-01-01 == @2025-12-31T23:00:00Z"
+
+            val failure = assertFailsWith<LakePileException.InvalidQuery> { events.deleteWhere(trueInWarsaw, timeZone = "Europe/Warsaw") }
+
+            assertEquals("always_true", failure.diagnostics.single().code)
+            assertEquals(0, events.deleteWhere(trueInWarsaw))
+            assertEquals(5, events.find().size)
+        }
+
+    @Test
     fun manyRecordsAreDeletedInSeveralStepsAndNoneWhenTheSearchFails(): TestResult =
         queryTest(limits = PileLimits(batchOperations = 2), queryLimits = QueryLimits(rowsScanned = 5)) { under ->
             under.store(*FIVE_EVENTS)

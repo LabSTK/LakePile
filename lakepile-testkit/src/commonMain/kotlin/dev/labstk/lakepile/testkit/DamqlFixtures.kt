@@ -254,13 +254,6 @@ public object DamqlFixtures {
                 else -> wrong(where, "has a 'timeZone' that is not a text")
             }
         if (timeZone != null) {
-            // The time zone is written into a line in front of the text, so it has to be plain, and the text has no such line.
-            if (timeZone.any { it == '"' || it == '\\' || it.code < 0x20 || it.code > 0x7E }) {
-                wrong(
-                    where,
-                    "has a 'timeZone' that is not plain text",
-                )
-            }
             val text = (case["damql"] as? PileValue.Text)?.value.orEmpty()
             if (text.trimStart().startsWith("set", ignoreCase = true)) wrong(where, "names a 'timeZone' and sets one in its text too")
         }
@@ -456,9 +449,7 @@ public abstract class DamqlRunFixtures {
         run: ExpectedRun,
     ): String? {
         val params = case.params ?: QueryParams.Empty
-        // A case that names its time zone apart from the text runs with the line that sets it in front.
-        val damql = run.timeZone?.let { "set timeZone = \"$it\"\n${case.damql}" } ?: case.damql
-        val outcome = runCatching { lake.query(damql, params) }
+        val outcome = runCatching { lake.query(case.damql, params, run.timeZone) }
         val failure = run.failure
         if (failure != null) {
             val thrown =
@@ -492,7 +483,7 @@ public abstract class DamqlRunFixtures {
             if (!same) return "expected the warnings ${wanted.map { listOfNotNull(it.code, it.message, it.hint) }}, got ${result.warnings}"
         }
         if (run.rowsScannedAtMost == null && run.steps == null) return null
-        val explanation = lake.explain(damql, params)
+        val explanation = lake.explain(case.damql, params, run.timeZone)
         run.rowsScannedAtMost?.let {
             if (explanation.statistics.rowsScanned >
                 it

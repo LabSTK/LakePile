@@ -273,6 +273,22 @@ class RunAQueryExample {
         }
 
     @Test
+    fun `records are deleted by a day that begins where their user lives`() =
+        runTest {
+            val lake = LakePile.inMemory()
+            val workouts = lake.collection("workouts")
+            // In Warsaw, an hour ahead of UTC, the second of these was made in the first hour of 2026.
+            workouts.add(pileObject { "activity" to "run" }, createdAt = Instant.parse("2025-12-31T22:30:00Z"))
+            workouts.add(pileObject { "activity" to "walk" }, createdAt = Instant.parse("2025-12-31T23:30:00Z"))
+            // snippet:start delete-before-a-day
+            val deletedOfLastYear = workouts.deleteWhere("_createdAt < @2026-01-01", timeZone = "Europe/Warsaw")
+            // snippet:end delete-before-a-day
+            assertEquals(1, deletedOfLastYear)
+            assertEquals(1, workouts.find("where activity == \"walk\"").size)
+            lake.close()
+        }
+
+    @Test
     fun `records are deleted by a condition and never all of them by a slip`() =
         runTest {
             val lake = lakeWithWorkouts()

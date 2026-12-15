@@ -26,7 +26,8 @@ import kotlin.time.Instant
  *
  * Three more things are held to. What the lake does to answer sooner changes no row: the same
  * text gives the same rows with it and without. An explanation counts the rows the query gives.
- * And a collection that is handed the text gives records or refuses it in the same two ways.
+ * And a collection that is handed the text gives records or refuses it in the same two ways, as
+ * does a query that is handed the text as its time zone.
  *
  * One target per class: in fuzzing mode Jazzer fuzzes one target in each JVM.
  */
@@ -106,5 +107,7 @@ class DamqlRunFuzzTest {
             }
         }
         outcome { lake.collection("e").find(text, given) }
+        // The same text as a time zone that is handed over next to a query: it is a zone the lake knows, or refused.
+        outcome { lake.query("from e | limit 1 | project day = bucket(:since, 1d)", given, text) }
     }
 }

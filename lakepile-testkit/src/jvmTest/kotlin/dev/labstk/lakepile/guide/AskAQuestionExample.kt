@@ -11,6 +11,7 @@ import kotlinx.coroutines.test.runTest
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /**
@@ -235,6 +236,25 @@ class AskAQuestionExample {
                 ),
                 days,
             )
+            lake.close()
+        }
+
+    @Test
+    fun `a time zone that the application has as a value`() =
+        runTest {
+            val lake = lakeWithWorkouts()
+            // snippet:start time-zone-value
+            val zone = "Europe/Warsaw" // in an application: from the device, or from the settings of its user
+
+            val perDay =
+                lake.query(
+                    "from workouts | where activity == :activity | summarize sessions = count() by day = bucket(_createdAt, 1d)",
+                    "activity" to "run",
+                    timeZone = zone,
+                )
+            // snippet:end time-zone-value
+            assertEquals(4, perDay.rows.sumOf { (it["sessions"] as PileValue.Int).value })
+            assertTrue(perDay.rows.any { it["day"] == PileValue.Time(Instant.parse("2026-10-25T23:00:00Z")) })
             lake.close()
         }
 

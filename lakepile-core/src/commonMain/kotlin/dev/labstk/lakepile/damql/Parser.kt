@@ -432,7 +432,11 @@ internal class Parser(
     /** One condition on its own, with nothing after it. */
     fun condition(): ParsedCondition? {
         if (current.kind == TokenKind.End) return unexpected("Expected a condition.")
+        val startsWithSet = isWord(current, "set")
         val parsed = expression() ?: return null
+        if (startsWithSet && isWord(current, "timeZone")) {
+            return unexpected("A condition has no set line. Its time zone is handed over next to it, as timeZone.")
+        }
         if (current.kind == TokenKind.Pipe) return unexpected("One condition is read here, not a query. Expected the end of the text.")
         if (current.kind != TokenKind.End) return afterOperand("Expected the end of the text.")
         if (fault != null) return null

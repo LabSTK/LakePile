@@ -401,24 +401,32 @@ public abstract interface class dev/labstk/lakepile/LakePile : java/lang/AutoClo
 	public abstract fun collections (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun dropCollection (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun explain (Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun explain (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun explain (Ljava/lang/String;[Lkotlin/Pair;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun explain (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun explain (Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun explain$default (Ldev/labstk/lakepile/LakePile;Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun explain$default (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun explain$default (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun info (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun query (Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun query (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun query (Ljava/lang/String;[Lkotlin/Pair;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun query (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun query (Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun query$default (Ldev/labstk/lakepile/LakePile;Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun query$default (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun query$default (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class dev/labstk/lakepile/LakePile$Companion {
 }
 
 public final class dev/labstk/lakepile/LakePile$DefaultImpls {
-	public static fun explain (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;[Lkotlin/Pair;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun explain (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun explain$default (Ldev/labstk/lakepile/LakePile;Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public static fun query (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;[Lkotlin/Pair;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun explain$default (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun explain$default (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static fun query (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun query$default (Ldev/labstk/lakepile/LakePile;Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun query$default (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun query$default (Ldev/labstk/lakepile/LakePile;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public abstract interface class dev/labstk/lakepile/LakePileAdmin {
@@ -561,17 +569,22 @@ public abstract interface class dev/labstk/lakepile/PileCollection {
 	public static synthetic fun add$default (Ldev/labstk/lakepile/PileCollection;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun clear (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun deleteWhere (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun deleteWhere (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun deleteWhere (Ljava/lang/String;[Lkotlin/Pair;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun deleteWhere (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun deleteWhere$default (Ldev/labstk/lakepile/PileCollection;Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public abstract fun deleteWhere (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun deleteWhere (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun deleteWhere (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun deleteWhere (Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun deleteWhere$default (Ldev/labstk/lakepile/PileCollection;Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun deleteWhere$default (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun deleteWhere$default (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun deleteWhere$default (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun describe (Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun find (Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public abstract fun find (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public fun find (Ljava/lang/String;[Lkotlin/Pair;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public abstract fun find (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public fun find (Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public fun find (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun find$default (Ldev/labstk/lakepile/PileCollection;Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun find$default (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun find$default (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 	public abstract fun get (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public abstract fun getName ()Ljava/lang/String;
 	public abstract fun insert (Ldev/labstk/lakepile/RecordDraft;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
@@ -582,12 +595,17 @@ public abstract interface class dev/labstk/lakepile/PileCollection {
 
 public final class dev/labstk/lakepile/PileCollection$DefaultImpls {
 	public static synthetic fun add$default (Ldev/labstk/lakepile/PileCollection;Ldev/labstk/lakepile/PileValue$Object;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public static fun deleteWhere (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;[Lkotlin/Pair;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static fun deleteWhere (Ldev/labstk/lakepile/PileCollection;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
-	public static synthetic fun deleteWhere$default (Ldev/labstk/lakepile/PileCollection;Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
-	public static fun find (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;[Lkotlin/Pair;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun deleteWhere (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static fun deleteWhere (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun deleteWhere$default (Ldev/labstk/lakepile/PileCollection;Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun deleteWhere$default (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun deleteWhere$default (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun deleteWhere$default (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static fun find (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static fun find (Ldev/labstk/lakepile/PileCollection;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
 	public static synthetic fun find$default (Ldev/labstk/lakepile/PileCollection;Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun find$default (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun find$default (Ldev/labstk/lakepile/PileCollection;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
 }
 
 public final class dev/labstk/lakepile/PileLimits {
@@ -1002,7 +1020,8 @@ public final class dev/labstk/lakepile/QueryToRun {
 }
 
 public final class dev/labstk/lakepile/QueryValidationKt {
-	public static final fun checkConditionToRun (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;)Ldev/labstk/lakepile/QueryToRun;
+	public static final fun checkConditionToRun (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;Ldev/labstk/lakepile/RunChecks;)Ldev/labstk/lakepile/QueryToRun;
+	public static synthetic fun checkConditionToRun$default (Ldev/labstk/lakepile/Expr;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;Ldev/labstk/lakepile/RunChecks;ILjava/lang/Object;)Ldev/labstk/lakepile/QueryToRun;
 	public static final fun checkQueryToRun (Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;ZLdev/labstk/lakepile/RunChecks;)Ldev/labstk/lakepile/QueryToRun;
 	public static final fun failureOf (Ljava/util/List;)Ldev/labstk/lakepile/LakePileException;
 }
@@ -1043,9 +1062,10 @@ public final class dev/labstk/lakepile/ReplicaId$Companion {
 
 public final class dev/labstk/lakepile/RunChecks {
 	public fun <init> ()V
-	public fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
-	public synthetic fun <init> (Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
+	public fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;)V
+	public synthetic fun <init> (Ljava/lang/String;Ljava/lang/String;Lkotlin/jvm/functions/Function0;ILkotlin/jvm/internal/DefaultConstructorMarker;)V
 	public final fun getCollection ()Ljava/lang/String;
+	public final fun getTimeZone ()Ljava/lang/String;
 	public final fun getTimeZoneNames ()Lkotlin/jvm/functions/Function0;
 }
 
@@ -1185,7 +1205,8 @@ public final class dev/labstk/lakepile/damql/DamQL {
 }
 
 public final class dev/labstk/lakepile/damql/DamQLKt {
-	public static final fun readConditionToRun (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;)Ldev/labstk/lakepile/QueryToRun;
+	public static final fun readConditionToRun (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;Ldev/labstk/lakepile/RunChecks;)Ldev/labstk/lakepile/QueryToRun;
+	public static synthetic fun readConditionToRun$default (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;Ldev/labstk/lakepile/RunChecks;ILjava/lang/Object;)Ldev/labstk/lakepile/QueryToRun;
 	public static final fun readQueryToRun (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ldev/labstk/lakepile/QueryLimits;ZLdev/labstk/lakepile/RunChecks;)Ldev/labstk/lakepile/QueryToRun;
 }
 

@@ -233,6 +233,7 @@ internal class QueryChecker(
     fun condition(expr: Expr) {
         stage = 0
         stageWord = null
+        if (run != null) timeZone(inText = null, run)
         expression(expr, 0)
     }
 
@@ -261,7 +262,29 @@ internal class QueryChecker(
                 inStage = false,
             )
         }
-        val timeZone = query.timeZone
+        timeZone(query.timeZone, run)
+    }
+
+    /**
+     * What a lake checks about the time zone: [inText] is the one the query sets, and [run] has
+     * the one that was handed over next to it. There is one of them at most, and the lake knows it.
+     */
+    private fun timeZone(
+        inText: String?,
+        run: RunChecks,
+    ) {
+        val handedOver = run.timeZone
+        if (inText != null && handedOver != null && inText != handedOver) {
+            add(
+                "conflicting_time_zone",
+                "The query sets the time zone '${printable(inText)}', and it was handed over with '${printable(handedOver)}'",
+                "Name the time zone once: leave out the set line, or the time zone next to the text.",
+                QueryAnchor.TimeZone,
+                inStage = false,
+            )
+            return
+        }
+        val timeZone = inText ?: handedOver
         val known = run.timeZoneNames
         if (timeZone != null && timeZone != UTC && known != null) {
             val names = known()
@@ -618,6 +641,11 @@ public class RunChecks(
     /** The collection the query was handed to, or `null` when it was handed to the lake. */
     public val collection: String? = null,
     /**
+     * The time zone that was handed over next to the query or the condition, or `null` when none
+     * was. It is the zone of a query that sets none, and has to be the one of a query that does.
+     */
+    public val timeZone: String? = null,
+    /**
      * The time zones the lake knows besides `UTC`, in the order in which a near name is looked
      * for; or `null` when the time zone of a query is not checked.
      */
@@ -655,6 +683,16 @@ public class QueryToRun internal constructor(
     }
 }
 
+/**
+ * [query] with the time zone that was handed over next to it, when there is one and the query
+ * has passed its checks: they refuse a zone that no query could hold.
+ */
+internal fun inItsTimeZone(
+    query: Query,
+    run: RunChecks,
+    findings: List<Finding>,
+): Query = if (run.timeZone == null || findings.isNotEmpty()) query else Query(query.from, query.stages, run.timeZone)
+
 /** Checks a query that was built in Kotlin, as a lake does before it runs one. */
 @InternalLakePileApi
 public fun checkQueryToRun(
@@ -667,7 +705,7 @@ public fun checkQueryToRun(
     val checker = QueryChecker(params.names, limits, run)
     checker.query(query, recordsOnly)
     val describe = { finding: Finding -> Diagnostic(finding.code, finding.message(position = null), finding.hint) }
-    return QueryToRun(query, checker.findings.map(describe), isCondition = false, describe)
+    return QueryToRun(inItsTimeZone(query, run, checker.findings), checker.findings.map(describe), isCondition = false, describe)
 }
 
 /** Checks a condition that was built in Kotlin, as a lake does before it deletes by one. */
@@ -676,19 +714,23 @@ public fun checkConditionToRun(
     condition: Expr,
     params: QueryParams,
     limits: QueryLimits,
+    run: RunChecks = RunChecks(),
 ): QueryToRun {
-    val checker = QueryChecker(params.names, limits, RunChecks())
+    val checker = QueryChecker(params.names, limits, run)
     checker.condition(condition)
     val describe = { finding: Finding -> Diagnostic(finding.code, finding.message(position = null), finding.hint) }
-    return conditionToRun(condition, checker.findings.map(describe), describe)
+    return conditionToRun(condition, run, checker.findings, checker.findings.map(describe), describe)
 }
 
 /** A condition as the query that has it as its one `where` stage. */
 internal fun conditionToRun(
     condition: Expr,
+    run: RunChecks,
+    findings: List<Finding>,
     diagnostics: List<Diagnostic>,
     describe: (Finding) -> Diagnostic,
-): QueryToRun = QueryToRun(Query(null, listOf(Stage.Where(condition))), diagnostics, isCondition = true, describe)
+): QueryToRun =
+    QueryToRun(inItsTimeZone(Query(null, listOf(Stage.Where(condition))), run, findings), diagnostics, isCondition = true, describe)
 
 /** The failure of a query that has an error among its [diagnostics]: its message and hint are those of the first error. */
 @InternalLakePileApi

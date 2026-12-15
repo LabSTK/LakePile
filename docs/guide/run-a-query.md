@@ -337,6 +337,15 @@ val all = workouts.clear() // 3
 ```
 <!-- /snippet -->
 
+A time without a zone in the condition is read in UTC, unless you say whose clock is meant. This
+deletes what was made before the new year began in Warsaw:
+
+<!-- snippet: RunAQueryExample.kt#delete-before-a-day -->
+```kotlin
+val deletedOfLastYear = workouts.deleteWhere("_createdAt < @2026-01-01", timeZone = "Europe/Warsaw")
+```
+<!-- /snippet -->
+
 ## What a collection holds
 
 A lake asks for no schema. `describe` reads the records of a collection and says which fields

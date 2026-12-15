@@ -12,6 +12,7 @@ import dev.labstk.lakepile.PileLimits
 import dev.labstk.lakepile.PileRecord
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.QueryLimits
+import dev.labstk.lakepile.QueryParams
 import dev.labstk.lakepile.QueryResult
 import dev.labstk.lakepile.RecordDraft
 import dev.labstk.lakepile.pileListOf
@@ -1133,6 +1134,79 @@ public abstract class LakePileContract {
                 listOf(ExplainStep.Kind.Read, ExplainStep.Kind.Summarize),
                 lake.explain(text).steps.map { it.kind },
             )
+        }
+
+    @Test
+    public fun aTimeZoneIsHandedOverAsAValueNextToTheTextOfEveryCallThatTakesOne(): TestResult =
+        withLake { under ->
+            under.storeWorkouts()
+            val lake = under.lake
+            val workouts = lake.collection("workouts")
+            val perDay = "from workouts | summarize sessions = count() by day = bucket(_createdAt, 1d)"
+            val first = "where _createdAt < @2026-01-01 | limit 1"
+            val newYork = "America/New_York"
+
+            val inNewYork = lake.query("set timeZone = \"$newYork\" $perDay").rows
+            assertTrue(inNewYork != lake.query(perDay).rows, "the zone makes a difference")
+            assertEquals(inNewYork, lake.query(perDay, timeZone = newYork).rows)
+            assertEquals(inNewYork, lake.query(perDay, QueryParams.Empty, newYork).rows)
+            // The same zone in both places is no fault, and another one is: nobody can say which was meant.
+            assertEquals(inNewYork, lake.query("set timeZone = \"$newYork\" $perDay", timeZone = newYork).rows)
+            val failure =
+                assertFailsWith<LakePileException.InvalidQuery> {
+                    lake.query("set timeZone = \"UTC\" $perDay", timeZone = newYork)
+                }
+            assertEquals("conflicting_time_zone", failure.diagnostics.single().code)
+
+            assertEquals(
+                listOf("set timeZone = \"$newYork\""),
+                lake
+                    .explain(perDay, timeZone = newYork)
+                    .text
+                    .lines()
+                    .take(1),
+            )
+            assertEquals(0, workouts.find(first).size)
+            assertEquals(1, workouts.find(first, timeZone = newYork).size)
+
+            // It is a value: what stands in it is never read as a query.
+            val hostile = "UTC\" from secrets //"
+            for (call in listOf<suspend () -> Any>(
+                { lake.query(perDay, timeZone = hostile) },
+                { lake.explain(perDay, timeZone = hostile) },
+                { workouts.find(first, timeZone = hostile) },
+                { workouts.deleteWhere("_createdAt < @2027-01-01", timeZone = hostile) },
+            )) {
+                val refused = assertFailsWith<LakePileException.InvalidQuery> { call() }
+                assertEquals("unknown_time_zone", refused.diagnostics.single().code)
+            }
+            assertEquals(4, workouts.find().size)
+        }
+
+    @Test
+    public fun deleteWhereReadsATimeWithoutAZoneInTheTimeZoneItIsGivenAndInUtcWithoutOne(): TestResult =
+        withLake { under ->
+            val workouts = under.lake.collection("workouts")
+
+            suspend fun storeNewYearsNight() {
+                // In Warsaw, an hour ahead of UTC, the new year is half an hour old at the second of these.
+                workouts.put(RecordDraft("old", pileObject { }, Instant.parse("2025-12-31T22:30:00Z")))
+                workouts.put(RecordDraft("new", pileObject { }, Instant.parse("2025-12-31T23:30:00Z")))
+            }
+            val beforeTheYear = "_createdAt < @2026-01-01"
+            val calls =
+                listOf<suspend (String?) -> Long>(
+                    { workouts.deleteWhere(beforeTheYear, timeZone = it) },
+                    { workouts.deleteWhere(beforeTheYear, QueryParams.Empty, it) },
+                    { workouts.deleteWhere(timeZone = it) { createdAt lt date(2026, 1, 1) } },
+                )
+            for (call in calls) {
+                storeNewYearsNight()
+                assertEquals(1, call("Europe/Warsaw"))
+                assertEquals(listOf("new"), workouts.find().map { it.id })
+                storeNewYearsNight()
+                assertEquals(2, call(null))
+            }
         }
 
     @Test

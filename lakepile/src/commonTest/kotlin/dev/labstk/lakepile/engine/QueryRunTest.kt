@@ -7,6 +7,7 @@ import dev.labstk.lakepile.PileLimits
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.Query
 import dev.labstk.lakepile.RecordDraft
+import dev.labstk.lakepile.damql.DamQL
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.query
 import dev.labstk.lakepile.queryParamsOf
@@ -516,6 +517,19 @@ class QueryRunTest {
 
             val ownCollection = assertFailsWith<LakePileException.InvalidQuery> { lake.query("from _cache") }
             assertEquals("invalid_collection_name", ownCollection.diagnostics.single().code)
+        }
+
+    @Test
+    fun aTimeZoneOfAQueryBuiltInKotlinIsAValueAlsoInItsPrintedText(): TestResult =
+        queryTest { under ->
+            under.store(*FIVE_EVENTS)
+            // Written into the text of a query, this would end the zone and read another collection.
+            val built = query("events") { timeZone = "UTC\" from secrets //" }
+
+            val refused = assertFailsWith<LakePileException.InvalidQuery> { under.lake.query(built) }
+
+            assertEquals("unknown_time_zone", refused.diagnostics.single().code)
+            assertEquals(built, DamQL.parse(built.toDamql().text).query)
         }
 
     @Test

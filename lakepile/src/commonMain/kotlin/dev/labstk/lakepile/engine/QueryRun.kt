@@ -193,7 +193,9 @@ internal class QueryRun(
      * is true without looking at a record is refused: it would empty the collection.
      */
     fun idsToDelete(): List<String> {
-        val condition = ExprCompiler(params, now, budget).compile((query.stages.single() as Stage.Where).condition)
+        // In the time zone of the condition: a time without a zone is another moment in another zone.
+        val calendar = checkNotNull(Calendar.of(query.timeZone)) { "a condition with a time zone that is not known is not run" }
+        val condition = ExprCompiler(params, now, budget, calendar).compile((query.stages.single() as Stage.Where).condition)
         if (condition.constant && isTrue(condition.value(NO_ROW))) {
             throw failureOf(
                 listOf(

@@ -45,16 +45,28 @@ public interface LakePile : AutoCloseable {
      *
      * A query that does not sort gives its rows in the order in which the lake first stored
      * their records.
+     *
+     * [timeZone] is the time zone the query runs in, such as `"Europe/Warsaw"`: where its days,
+     * weeks, months and years begin, and what a time without a zone in it means. Like a parameter
+     * it is handed over next to the text. Default `null`: the zone that the text sets, and UTC
+     * when it sets none. A zone that the lake does not know fails with `invalid_query`, and so
+     * does one that differs from the zone the text sets.
      */
     public suspend fun query(
         damql: String,
         vararg params: Pair<String, Any?>,
-    ): QueryResult = query(damql, queryParamsOf(*params))
+        timeZone: String? = null,
+    ): QueryResult = query(damql, queryParamsOf(*params), timeZone)
 
-    /** Runs a query that is written as DamQL text, with the values of its parameters as [QueryParams]. */
+    /**
+     * Runs a query that is written as DamQL text, with the values of its parameters as
+     * [QueryParams]. [timeZone] is the time zone it runs in. Default `null`: the one the text
+     * sets, and UTC when it sets none.
+     */
     public suspend fun query(
         damql: String,
         params: QueryParams,
+        timeZone: String? = null,
     ): QueryResult
 
     /** Runs a query that was built in Kotlin (`query("workouts") { … }`), as [query] runs text. */
@@ -67,16 +79,25 @@ public interface LakePile : AutoCloseable {
      * Runs a query as [query] does and gives, in place of its rows, what the lake did to answer
      * it: the steps, with the number of rows that went through each. It costs what running the
      * query costs, and is held to the same limits.
+     *
+     * [timeZone] is the time zone the query runs in. Default `null`: the one the text sets, and
+     * UTC when it sets none.
      */
     public suspend fun explain(
         damql: String,
         vararg params: Pair<String, Any?>,
-    ): QueryExplanation = explain(damql, queryParamsOf(*params))
+        timeZone: String? = null,
+    ): QueryExplanation = explain(damql, queryParamsOf(*params), timeZone)
 
-    /** Explains a query that is written as DamQL text, with the values of its parameters as [QueryParams]. */
+    /**
+     * Explains a query that is written as DamQL text, with the values of its parameters as
+     * [QueryParams]. [timeZone] is the time zone it runs in. Default `null`: the one the text
+     * sets, and UTC when it sets none.
+     */
     public suspend fun explain(
         damql: String,
         params: QueryParams,
+        timeZone: String? = null,
     ): QueryExplanation
 
     /** Explains a query that was built in Kotlin, as [explain] explains text. */
@@ -173,16 +194,25 @@ public interface PileCollection {
     /**
      * The records that a query written as DamQL text gives, with the values of its parameters as
      * pairs: `workouts.find("where activity == :activity | limit 20", "activity" to "run")`.
+     *
+     * [timeZone] is the time zone the query runs in. Default `null`: the one the text sets, and
+     * UTC when it sets none.
      */
     public suspend fun find(
         damql: String,
         vararg params: Pair<String, Any?>,
-    ): List<PileRecord> = find(damql, queryParamsOf(*params))
+        timeZone: String? = null,
+    ): List<PileRecord> = find(damql, queryParamsOf(*params), timeZone)
 
-    /** The records that a query written as DamQL text gives, with the values of its parameters as [QueryParams]. */
+    /**
+     * The records that a query written as DamQL text gives, with the values of its parameters as
+     * [QueryParams]. [timeZone] is the time zone it runs in. Default `null`: the one the text
+     * sets, and UTC when it sets none.
+     */
     public suspend fun find(
         damql: String,
         params: QueryParams,
+        timeZone: String? = null,
     ): List<PileRecord>
 
     /**
@@ -207,32 +237,50 @@ public interface PileCollection {
      *
      * A condition that is true without looking at a record (`true`, `1 == 1`) fails with
      * `invalid_query`: it would empty the collection, which [clear] does by its name.
+     *
+     * [timeZone] is the time zone of the condition, such as `"Europe/Warsaw"`. A time without a
+     * zone in the condition (`@2026-01-01`) is a time on a clock there, so it decides what is
+     * deleted. Default `null`: UTC. A zone that the lake does not know fails with `invalid_query`.
      */
     public suspend fun deleteWhere(
         condition: Expr,
         params: QueryParams = QueryParams.Empty,
+        timeZone: String? = null,
     ): Long
 
     /**
      * Deletes by a condition written as DamQL text, with the values of its parameters as pairs:
      * `workouts.deleteWhere("activity == :activity", "activity" to "test")`.
+     *
+     * [timeZone] is the time zone of the condition:
+     * `workouts.deleteWhere("_createdAt < @2026-01-01", timeZone = "Europe/Warsaw")` deletes what
+     * was made before the new year began in Warsaw. Default `null`: UTC.
      */
     public suspend fun deleteWhere(
         condition: String,
         vararg params: Pair<String, Any?>,
-    ): Long = deleteWhere(condition, queryParamsOf(*params))
+        timeZone: String? = null,
+    ): Long = deleteWhere(condition, queryParamsOf(*params), timeZone)
 
-    /** Deletes by a condition written as DamQL text, with the values of its parameters as [QueryParams]. */
+    /**
+     * Deletes by a condition written as DamQL text, with the values of its parameters as
+     * [QueryParams]. [timeZone] is the time zone of the condition. Default `null`: UTC.
+     */
     public suspend fun deleteWhere(
         condition: String,
         params: QueryParams,
+        timeZone: String? = null,
     ): Long
 
     /**
      * Deletes by a condition built here: `workouts.deleteWhere { field("activity") eq "test" }`.
-     * The block takes what `where { }` takes.
+     * The block takes what `where { }` takes. [timeZone] is the time zone of the condition.
+     * Default `null`: UTC.
      */
-    public suspend fun deleteWhere(condition: ExprScope.() -> Expr): Long = deleteWhere(ExprScope().condition())
+    public suspend fun deleteWhere(
+        timeZone: String? = null,
+        condition: ExprScope.() -> Expr,
+    ): Long = deleteWhere(ExprScope().condition(), timeZone = timeZone)
 
     /**
      * What the records of this collection hold: every field at the top of their content and one

@@ -62,9 +62,8 @@ A case with `rows` or a `failure` runs its query on a lake that holds one datase
 - **`_ingestedAt` and `_updatedAt` are each lake's own,** so no case can say what they are. A row
   is compared without these two, unless the case gives them.
 - **How a time zone is handed over.** A program that runs these cases gives the zone as it gives
-  one to what it tests. The Kotlin tests write the line `set timeZone = "…"` in front of the
-  text, so a place in a message of such a case would count from the second line; no such case
-  pins one.
+  one to what it tests: as a value next to the text, and never by writing a `set` line into the
+  text. The Kotlin tests hand it over as the argument `timeZone`.
 - **The rows of the cases on `clock-changes` were worked out apart from LakePile,** with the
   calendar of another language and the rules of the specification (§8.7).
 - **`now()`** is the moment of the run. A case uses it only in a way that holds whenever it is

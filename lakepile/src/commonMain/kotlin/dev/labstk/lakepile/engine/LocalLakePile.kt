@@ -133,9 +133,10 @@ internal class LocalLakePile(
     override suspend fun query(
         damql: String,
         params: QueryParams,
+        timeZone: String?,
     ): QueryResult =
         running(null, params, {
-            readQueryToRun(damql, params, queryLimits, recordsOnly = false, checksOfALake(null))
+            readQueryToRun(damql, params, queryLimits, recordsOnly = false, checksOfALake(null, timeZone))
         }) { it.result() }
 
     override suspend fun query(
@@ -147,8 +148,11 @@ internal class LocalLakePile(
     override suspend fun explain(
         damql: String,
         params: QueryParams,
+        timeZone: String?,
     ): QueryExplanation =
-        running(null, params, { readQueryToRun(damql, params, queryLimits, recordsOnly = false, checksOfALake(null)) }) { it.explanation() }
+        running(null, params, {
+            readQueryToRun(damql, params, queryLimits, recordsOnly = false, checksOfALake(null, timeZone))
+        }) { it.explanation() }
 
     override suspend fun explain(
         query: Query,
@@ -543,20 +547,37 @@ internal class LocalLakePile(
         override suspend fun find(
             damql: String,
             params: QueryParams,
+            timeZone: String?,
         ): List<PileRecord> =
-            running(name, params, { readQueryToRun(damql, params, queryLimits, recordsOnly = true, checksOfALake(name)) }) {
+            running(name, params, { readQueryToRun(damql, params, queryLimits, recordsOnly = true, checksOfALake(name, timeZone)) }) {
                 it.records(::recordOf)
             }
 
         override suspend fun deleteWhere(
             condition: Expr,
             params: QueryParams,
-        ): Long = deleteFound { running(name, params, { checkConditionToRun(condition, params, queryLimits) }) { it.idsToDelete() } }
+            timeZone: String?,
+        ): Long =
+            deleteFound {
+                running(
+                    name,
+                    params,
+                    { checkConditionToRun(condition, params, queryLimits, checksOfALake(name, timeZone)) },
+                ) { it.idsToDelete() }
+            }
 
         override suspend fun deleteWhere(
             condition: String,
             params: QueryParams,
-        ): Long = deleteFound { running(name, params, { readConditionToRun(condition, params, queryLimits) }) { it.idsToDelete() } }
+            timeZone: String?,
+        ): Long =
+            deleteFound {
+                running(
+                    name,
+                    params,
+                    { readConditionToRun(condition, params, queryLimits, checksOfALake(name, timeZone)) },
+                ) { it.idsToDelete() }
+            }
 
         /** Finds the records first, all of them, and only then deletes: in steps of at most one batch, each of which happens as a whole. */
         private suspend fun deleteFound(find: suspend () -> List<String>): Long {
@@ -646,4 +667,7 @@ internal class LocalLakePile(
 
 /** What this lake checks about a query before it runs it: its source, and that its time zone is one the device knows. */
 @OptIn(InternalLakePileApi::class)
-private fun checksOfALake(collection: String?): RunChecks = RunChecks(collection) { Calendar.names }
+private fun checksOfALake(
+    collection: String?,
+    timeZone: String? = null,
+): RunChecks = RunChecks(collection, timeZone) { Calendar.names }

@@ -14,6 +14,7 @@ import dev.labstk.lakepile.QueryParams
 import dev.labstk.lakepile.QueryToRun
 import dev.labstk.lakepile.RunChecks
 import dev.labstk.lakepile.conditionToRun
+import dev.labstk.lakepile.inItsTimeZone
 import dev.labstk.lakepile.message
 import dev.labstk.lakepile.utf8Length
 
@@ -111,7 +112,12 @@ public fun readQueryToRun(
         val checker = QueryChecker(params.names, limits, run)
         checker.query(parsed.query, recordsOnly)
         val describe = { finding: Finding -> diagnostic(finding, parsed.spans.of(finding.anchor), text) }
-        QueryToRun(parsed.query, inTheOrderOfTheText(checker.findings.map(describe)), isCondition = false, describe)
+        QueryToRun(
+            inItsTimeZone(parsed.query, run, checker.findings),
+            inTheOrderOfTheText(checker.findings.map(describe)),
+            isCondition = false,
+            describe,
+        )
     } catch (failure: Exception) {
         QueryToRun(null, listOf(readerFault(text, failure)), isCondition = false, unplaced)
     }
@@ -123,18 +129,19 @@ public fun readConditionToRun(
     text: String,
     params: QueryParams,
     limits: QueryLimits,
+    run: RunChecks = RunChecks(),
 ): QueryToRun {
     val unplaced = { finding: Finding -> Diagnostic(finding.code, finding.message(position = null), finding.hint) }
     return try {
         tooLong(text, limits)?.let { return QueryToRun(null, listOf(it), isCondition = true, unplaced) }
         val parser = Parser(text, limits, isCondition = true)
         val parsed = parser.condition() ?: return QueryToRun(null, listOf(syntaxDiagnostic(parser, text)), isCondition = true, unplaced)
-        val checker = QueryChecker(params.names, limits, RunChecks())
+        val checker = QueryChecker(params.names, limits, run)
         checker.condition(parsed.expr)
         val describe = { finding: Finding ->
             diagnostic(finding, (finding.anchor as? QueryAnchor.Node)?.path?.let { parsed.spans.at(it) }, text)
         }
-        conditionToRun(parsed.expr, inTheOrderOfTheText(checker.findings.map(describe)), describe)
+        conditionToRun(parsed.expr, run, checker.findings, inTheOrderOfTheText(checker.findings.map(describe)), describe)
     } catch (failure: Exception) {
         QueryToRun(null, listOf(readerFault(text, failure)), isCondition = true, unplaced)
     }

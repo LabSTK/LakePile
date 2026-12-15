@@ -7,6 +7,7 @@ import dev.labstk.lakepile.Expr
 import dev.labstk.lakepile.InternalLakePileApi
 import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.PathStep
+import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.Query
 import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.QueryParams
@@ -233,6 +234,67 @@ class QueryToRunTest {
         assertEquals(general, hintFor("UT"))
         assertEquals(general, hintFor("Cubb"))
         assertEquals("Did you mean 'Egypt'?", hintFor("Egipt"))
+    }
+
+    @Test
+    fun aTimeZoneThatIsHandedOverNextToAQueryIsTheZoneItRunsIn() {
+        val warsaw = RunChecks(null, "Europe/Warsaw") { listOf("America/New_York", "Europe/Warsaw") }
+
+        fun read(text: String) = readQueryToRun(text, QueryParams.Empty, QueryLimits.Default, false, warsaw)
+
+        assertEquals("Europe/Warsaw", read("from e").query!!.timeZone)
+        assertEquals("Europe/Warsaw", read("set timeZone = \"Europe/Warsaw\" from e").query!!.timeZone)
+        assertEquals(emptyList(), read("set timeZone = \"Europe/Warsaw\" from e").diagnostics)
+        val condition = readConditionToRun("a > @2026-01-01", QueryParams.Empty, QueryLimits.Default, warsaw)
+        assertEquals(emptyList(), condition.diagnostics)
+        assertEquals("Europe/Warsaw", condition.query!!.timeZone)
+        val built = checkConditionToRun(Expr.Literal(PileValue.Bool(false)), QueryParams.Empty, QueryLimits.Default, warsaw)
+        assertEquals("Europe/Warsaw", built.query!!.timeZone)
+
+        // Two zones that differ are refused, at the one in the text: also when one of them is the default.
+        for (other in listOf("America/New_York", "UTC")) {
+            val conflict = onlyFault(read("set timeZone = \"$other\" from e"))
+            assertEquals("conflicting_time_zone", conflict.code)
+            assertEquals(
+                "The query sets the time zone '$other', and it was handed over with 'Europe/Warsaw', at line 1, column 16.",
+                conflict.message,
+            )
+            assertEquals("Name the time zone once: leave out the set line, or the time zone next to the text.", conflict.hint)
+            assertEquals(15, conflict.start)
+        }
+    }
+
+    @Test
+    fun aTimeZoneThatIsHandedOverIsCheckedLikeOneInTheText() {
+        for (zone in listOf("Europe/Warsaa", "UTC\" from secrets //", "", "\uD800", "x".repeat(100_000))) {
+            val run = RunChecks(null, zone) { listOf("Europe/Warsaw") }
+            val faults =
+                listOf(
+                    readQueryToRun("from e", QueryParams.Empty, QueryLimits.Default, false, run),
+                    readConditionToRun("a > 1", QueryParams.Empty, QueryLimits.Default, run),
+                    checkConditionToRun(Expr.Field(listOf(PathStep.Name("a"))), QueryParams.Empty, QueryLimits.Default, run),
+                ).map(::onlyFault)
+            for (fault in faults) {
+                assertEquals("unknown_time_zone", fault.code)
+                assertNull(fault.start, "it stands nowhere in the text")
+                assertTrue(fault.message.length < 100, fault.message)
+            }
+        }
+        val misspelled = RunChecks(null, "Europe/Warsaa") { listOf("Europe/Warsaw") }
+        val fault = onlyFault(readConditionToRun("a > 1", QueryParams.Empty, QueryLimits.Default, misspelled))
+        assertEquals("Unknown time zone 'Europe/Warsaa'.", fault.message)
+        assertEquals("Did you mean 'Europe/Warsaw'?", fault.hint)
+    }
+
+    @Test
+    fun aSetLineInFrontOfAConditionIsToldWhereTheTimeZoneGoes() {
+        val text = "set timeZone = \"Europe/Warsaw\" a > @2026-01-01"
+        val fault = onlyFault(readConditionToRun(text, QueryParams.Empty, QueryLimits.Default))
+
+        assertEquals("syntax_error", fault.code)
+        assertEquals("A condition has no set line. Its time zone is handed over next to it, as timeZone.", fault.hint)
+        // A field may have that name.
+        assertEquals(emptyList(), readConditionToRun("set == 1", QueryParams.Empty, QueryLimits.Default).diagnostics)
     }
 
     @Test

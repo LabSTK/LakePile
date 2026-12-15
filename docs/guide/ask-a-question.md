@@ -148,7 +148,27 @@ runs in the first week and one in the second.
   give, and what a time without a zone means (`@2026-10-25` is the start of that day there).
 - A result gives every time in UTC. Showing it on a local clock is the application's part.
 
-In Kotlin the time zone is a property of the query:
+An application usually has the zone of its user as a value. It hands the value over next to the
+text, like a parameter:
+
+<!-- snippet: AskAQuestionExample.kt#time-zone-value -->
+```kotlin
+val zone = "Europe/Warsaw" // in an application: from the device, or from the settings of its user
+
+val perDay =
+    lake.query(
+        "from workouts | where activity == :activity | summarize sessions = count() by day = bucket(_createdAt, 1d)",
+        "activity" to "run",
+        timeZone = zone,
+    )
+```
+<!-- /snippet -->
+
+Never write a value into the text of a query, a time zone included: whatever stands in the value
+would be read as part of the query. `query`, `explain`, `find` and `deleteWhere` all take
+`timeZone`. A text that sets one zone and is handed another is refused.
+
+In a query built in Kotlin the time zone is a property:
 
 <!-- snippet: AskAQuestionExample.kt#time-zone-built -->
 ```kotlin
@@ -168,8 +188,7 @@ val hours = perHour.rows // {"hour":2,"sessions":2}: a quarter past six in the m
 ```
 <!-- /snippet -->
 
-An application that has the zone of its user as a value builds its query in Kotlin, or writes
-the `set` line itself. A zone that the lake does not know is refused before the query runs:
+A zone that the lake does not know is refused before the query runs:
 
 <!-- snippet: AskAQuestionExample.kt#unknown-zone -->
 ```kotlin
