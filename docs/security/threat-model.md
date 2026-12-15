@@ -112,11 +112,12 @@ What holds, and where it stops:
   versions of Java is known: the digits of a fractional number in JSON
   (`docs/spec/data-model.md` §3, ADR 0005).
 
-## Queries, as of 0.1.9
+## Queries, as of 0.1.10
 
 A query can be written, read from text, checked, printed and run. A lake in memory runs every
 part of the language: since 0.1.9 also `summarize` with its aggregates, `bucket`, the parts of a
-date, a time without a zone, and the time zone of a query.
+date, a time without a zone, and the time zone of a query, which since 0.1.10 can be handed over
+as a value next to the text.
 
 | Input | Who controls it | Controls | Tests |
 |---|---|---|---|
