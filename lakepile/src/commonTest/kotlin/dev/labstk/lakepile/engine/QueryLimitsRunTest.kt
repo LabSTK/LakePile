@@ -254,6 +254,18 @@ class QueryLimitsRunTest {
         }
 
     @Test
+    fun theValuesASummarizeGroupsComparesAndTellsApartAreHeldToTheTimeOfTheQuery(): TestResult =
+        slowQueryTest { under ->
+            // The text is the same in every record, so there is one group, max takes a value once, and countDistinct holds one:
+            // what is left is reading the text in each of the ten rows.
+            under.storeMany(10, padding = 100_000)
+
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | summarize count() by pad") })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | summarize max(pad)") })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | summarize countDistinct(pad)") })
+        }
+
+    @Test
     fun whatIsWorkedOutBeforeARowIsReadIsHeldToTheTimeOfTheQuery(): TestResult =
         slowQueryTest { under ->
             val long = "x".repeat(200_000)

@@ -2,15 +2,18 @@ package dev.labstk.lakepile.engine
 
 import dev.labstk.lakepile.Diagnostic
 import dev.labstk.lakepile.ExplainStep
+import dev.labstk.lakepile.LakePile
 import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.query
 import kotlinx.coroutines.test.TestResult
+import kotlinx.coroutines.test.TestScope
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
+import kotlin.test.assertTrue
 
 /**
  * Protects what `summarize` and its aggregates give (docs/spec/damql.md §6.3 and §8.1): which
@@ -501,8 +504,8 @@ class SummarizeTest {
             )
         }
 
-    @Test
-    fun theGroupsOfASummarizeAndWhatItsAggregatesHoldCountAgainstTheLimitOnMemory(): TestResult =
+    /** A lake whose queries hold 4000 bytes at most, with eighty records: `n` from 0 to 79, `half` 0 or 1, and `word`, some 203 bytes as JSON. */
+    private fun smallMemoryTest(test: suspend TestScope.(LakePile) -> Unit): TestResult =
         queryTest(queryLimits = QueryLimits(memoryBytes = 4000)) { under ->
             under.store(
                 *Array(80) {
@@ -513,34 +516,96 @@ class SummarizeTest {
                     }
                 },
             )
-            val lake = under.lake
+            test(under.lake)
+        }
 
+    private suspend fun LakePile.assertHoldsTooMuch(damql: String) {
+        val failure = assertFailsWith<LakePileException.LimitExceeded>(damql) { query(damql) }
+        assertEquals("The query holds more than 4000 bytes of rows at one time.", failure.message, damql)
+    }
+
+    @Test
+    fun aSummarizeWithTooManyGroupsIsEndedByTheLimitOnMemory(): TestResult =
+        smallMemoryTest { lake ->
             // Two groups are small. Eighty groups of a number each count 64 bytes and their aggregate 32: 7680 bytes and more.
             assertEquals(2, lake.query("from events | summarize count() by half").rows.size)
-            val tooMany = assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events | summarize count() by n | limit 1") }
-            assertEquals("The query holds more than 4000 bytes of rows at one time.", tooMany.message)
-            // Thirty groups fit, and a group is let go of when its row is handed on.
-            assertEquals(
-                1,
-                lake.query("from events | where n < 30 | summarize rows = count() by n | summarize count() by rows").rows.size,
-            )
-            // A group with a long key counts for its key.
-            assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events | summarize count() by word | limit 1") }
-            // countDistinct remembers every different value, and each counts 64 bytes besides itself.
-            assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events | summarize countDistinct(word)") }
-            assertFailsWith<LakePileException.LimitExceeded> {
-                lake.query(
-                    "from events | summarize countDistinct(n), countDistinct(n + 1)",
-                )
+            lake.assertHoldsTooMuch("from events | summarize count() by n | limit 1")
+            // A distinct counts the same 64 bytes for each row it remembers.
+            lake.assertHoldsTooMuch("from events | distinct n | summarize count()")
+            assertEquals(listOf(pileObject { "count" to 2 }), lake.query("from events | distinct half | summarize count()").rows)
+        }
+
+    @Test
+    fun theValuesOfAGroupCountAgainstTheLimitOnMemory(): TestResult =
+        smallMemoryTest { lake ->
+            // Fourteen groups at 96 bytes fit. With a key of 203 bytes each they do not.
+            assertEquals(14, lake.query("from events | where n < 14 | summarize count() by n").rows.size)
+            lake.assertHoldsTooMuch("from events | where n < 14 | summarize count() by word | limit 1")
+        }
+
+    @Test
+    fun eachAggregateOfAGroupCountsAgainstTheLimitOnMemory(): TestResult =
+        smallMemoryTest { lake ->
+            // Twenty-one groups at 64 bytes fit. With four aggregates of 32 bytes in each they do not.
+            assertEquals(21, lake.query("from events | where n < 21 | summarize count() by n").rows.size)
+            lake.assertHoldsTooMuch("from events | where n < 21 | summarize count(), count(n), sum(n), avg(n) by n | limit 1")
+        }
+
+    @Test
+    fun theValueAnAggregateHoldsCountsAgainstTheLimitOnMemory(): TestResult =
+        smallMemoryTest { lake ->
+            // Fourteen groups with one aggregate fit, and the fourteen values of 203 bytes that they hold do not.
+            for (aggregate in listOf(
+                "min(word)",
+                "max(word)",
+                "first(word)",
+                "last(word)",
+                "argMax(n, word)",
+                "argMin(n, word)",
+                "argMax(word, n)",
+            )) {
+                lake.assertHoldsTooMuch("from events | where n < 14 | summarize $aggregate by n | limit 1")
             }
-            assertEquals(listOf(pileObject { "kinds" to 2 }), lake.query("from events | summarize kinds = countDistinct(half)").rows)
-            // min, max, first, last and argMax hold one value at a time, however many rows they see.
+            // Each holds one value at a time, however many rows it sees.
             assertEquals(
                 1,
                 lake.query("from events | summarize min(word), max(word), first(word), last(word), argMax(n, word)").rows.size,
             )
-            // A distinct counts the same 64 bytes for each row it remembers.
-            assertFailsWith<LakePileException.LimitExceeded> { lake.query("from events | distinct n | summarize count()") }
-            assertEquals(listOf(pileObject { "count" to 2 }), lake.query("from events | distinct half | summarize count()").rows)
+        }
+
+    @Test
+    fun theDifferentValuesOfACountDistinctCountAgainstTheLimitOnMemory(): TestResult =
+        smallMemoryTest { lake ->
+            // Each counts 64 bytes besides itself: eighty small values are too many, and so are fifteen of 203 bytes.
+            lake.assertHoldsTooMuch("from events | summarize countDistinct(n)")
+            assertEquals(1, lake.query("from events | where n < 15 | summarize countDistinct(n)").rows.size)
+            lake.assertHoldsTooMuch("from events | where n < 15 | summarize countDistinct(word)")
+            assertEquals(listOf(pileObject { "kinds" to 2 }), lake.query("from events | summarize kinds = countDistinct(half)").rows)
+        }
+
+    @Test
+    fun aGroupIsLetGoOfWithWhatItsAggregatesHoldWhenItsRowIsHandedOn(): TestResult =
+        smallMemoryTest { lake ->
+            // The groups take nearly all there is, and their rows fit only in the place of the groups.
+            assertEquals(40, lake.query("from events | where n < 40 | summarize rows = count() by n").rows.size)
+            // Here most of it is what max holds.
+            assertEquals(12, lake.query("from events | where n < 12 | summarize longest = max(word) by n").rows.size)
+        }
+
+    @Test
+    fun theWarningsOfComparisonsComeBeforeThoseOfSums(): TestResult =
+        queryTest { under ->
+            under.store(pileObject { "n" to Long.MAX_VALUE }, pileObject { "n" to Long.MAX_VALUE })
+
+            fun comparisons(count: Int) = List(count) { "c$it = n < \"a\"" }.joinToString()
+
+            val both = under.lake.query("from events | extend ${comparisons(1)} | summarize sum(n)")
+            assertEquals(listOf("kind_mismatch", "sum_too_large"), both.warnings.map { it.code })
+
+            // There is room for a hundred: the ninety-nine comparisons, and the first of the two sums.
+            val many = under.lake.query("from events | extend ${comparisons(99)} | summarize one = sum(n), two = sum(n)")
+            assertEquals(100, many.warnings.size)
+            assertEquals(List(99) { "kind_mismatch" } + "sum_too_large", many.warnings.map { it.code })
+            assertTrue("'one'" in many.warnings.last().message)
         }
 }
