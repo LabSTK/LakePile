@@ -4,7 +4,7 @@ This is the normative description of DamQL, the query language of LakePile: what
 how it is written as text, how it is printed, and what is checked before it runs. Where it and
 the code differ, one of them has a bug.
 
-Status: version 0.1.9. A query can be written, checked, printed and run, and a lake runs every
+Status: version 0.1.10. A query can be written, checked, printed and run, and a lake runs every
 part of the language. Everything here can still change between `0.x` versions.
 
 Values, their kinds and their order are those of [the data model](data-model.md).
@@ -708,7 +708,7 @@ These rules say what the rows of a query are, on whichever lake it runs.
      duration; a number or a parameter there is refused (§6.2).
    - `Time - Time` is an `Int` of milliseconds, and `Time ± Int` is a `Time`. So
      `(now() - _createdAt) / 1d` is an age in days.
-9. **The time zone** of a query is UTC unless the query sets one. It decides what a local time
+9. **The time zone** of a query is UTC unless another is given (§8.7). It decides what a local time
    is (`@2026-11-22` is the start of that day there; with no zone set, the same as
    `@2026-11-22T00:00:00Z`), where the days, weeks, months and years of `bucket` begin, and
    what `year`, `month`, `day`, `weekday` and `hour` give. §8.7 has the rules.
@@ -773,13 +773,14 @@ while the query runs changes nothing of what the query sees.
 **What is checked first.** Before a record is read, the lake reads the text (§3) and makes the
 checks of §7 with the parameters it was given: a parameter that the query uses and that was not
 given is an `unknown_parameter`. A parameter that is given and not used is no fault. The lake
-then makes four checks of its own:
+then makes five checks of its own:
 
 | Code | When |
 |---|---|
 | `missing_source` | A query without a source is handed to a lake. The hint says to start it with `from`, or to hand it to a collection |
 | `wrong_source` | A query that names one collection is handed to another |
-| `unknown_time_zone` | The query sets a time zone that this lake does not know (§8.7). The hint names the nearest one it knows |
+| `unknown_time_zone` | The time zone of the query or the condition is one that this lake does not know (§8.7). The hint names the nearest one it knows, or says how a zone is named |
+| `conflicting_time_zone` | The query sets a time zone, and another was handed over next to it (§8.7) |
 | `always_true` | A condition that is handed to `deleteWhere` is true without looking at a record (§8.6) |
 
 A query with an error is not run, and no record is read. The call fails with `invalid_query`,
@@ -899,12 +900,15 @@ one: time(…).
     `argMax` and `argMin`;
   - the values that a `summarize` groups by and that `countDistinct` counts, by the length of a
     text;
+  - measuring what is held, by the bytes it counts as memory: the value that `min`, `max`,
+    `first`, `last`, `argMax` or `argMin` takes to hold, each time it takes one; the keys that a
+    `sort` works out for a row; and a row that a `sort` or the result takes to hold;
   - the columns that an `extend` sets.
 
   So a query ends a moment after its time is up, not at that instant, whatever it is made of
   and however few rows it reads. What is not interrupted is one operation on one text other
-  than `like`: a search, a change of case, a join. A query can overrun its time by one pass
-  over the longest text it holds.
+  than `like` (a search, a change of case, a join), and measuring one value or one row. A query
+  can overrun its time by one pass over the longest text or the largest row it holds.
 - A caller that gives up is obeyed at the same looks: when the call is cancelled, the query
   ends a moment's work later, also in the middle of a row.
 - The four are set when a lake is opened, together with the three of §7.2, each between 1 (one
@@ -1000,10 +1004,28 @@ how many it deleted. The condition is one expression, as it stands after `where`
   `true` and `x and true` as `x`, and looks whether `true` is left. It does not find every
   condition that happens to hold for all records: `_id == _id` is not refused.
 
+- **A condition has no `set` line.** Its time zone is handed over next to it (§8.7), and is UTC
+  when none is. It decides what a time without a zone in the condition means, and so what is
+  deleted: `_createdAt < @2026-01-01` is everything made before midnight in UTC, and with
+  `Europe/Warsaw` next to it everything made before midnight in Warsaw, an hour earlier. A time
+  with `Z` or an offset, and a time in a parameter, are moments and mean the same in every zone.
+
 ### 8.7 The time zone
 
-A query has one time zone. It is UTC unless the query sets another: `set timeZone =
-"Europe/Warsaw"` as the first line of a text, `timeZone = "Europe/Warsaw"` in Kotlin.
+A query has one time zone. It is UTC unless another is given, in one of two ways:
+
+- **The query sets it:** `set timeZone = "Europe/Warsaw"` as the first line of a text,
+  `timeZone = "Europe/Warsaw"` in a query built in Kotlin.
+- **It is handed over next to the text,** as a value, like a parameter. Every call that takes a
+  text takes it: `query`, `explain`, `find` and `deleteWhere`. This is the way for a zone that
+  an application holds as a value, such as that of its user: a value is never written into the
+  text of a query. `deleteWhere` takes it for a condition built in Kotlin too.
+
+A zone that is handed over holds for a text that sets none. When the text sets one, the two have
+to be the same: if they differ, also when one of them is `UTC`, the query is refused with
+`conflicting_time_zone`.
+
+What a zone is and does:
 
 - **A time is a moment, and has no zone.** `happenedAt > @2026-11-22T10:00:00Z` means the same
   in every query. The time zone decides only three things: what moment a local time is, where
@@ -1013,7 +1035,12 @@ A query has one time zone. It is UTC unless the query sets another: `set timeZon
   on which the lake runs: the names of the IANA database, `Europe/Warsaw`, `America/New_York`.
   A name is written exactly as it is listed, capitals included. An offset such as `+02:00` is
   no time zone of a query: it knows of no summer time. Any other text is refused before the
-  query runs, with `unknown_time_zone` (§8.2) and the nearest name the lake knows.
+  query runs, with `unknown_time_zone` (§8.2) and the nearest name the lake knows. A text of
+  four characters or fewer gets a near name only when it differs from one in the case of its
+  letters alone (`utc`): among names that short, one changed letter is another zone, hours away
+  (`EST` and `EET`). For three or four capital letters the hint says that an abbreviation is no
+  time zone here. One that the database of the device does list, such as `CET`, is a name like
+  any other.
 - **A local time** (`@2026-11-22T10:00:00`) is the moment at which a clock in the time zone
   shows that date and time of day. A date alone (`@2026-11-22`) is the first moment of that day
   there.
@@ -1055,6 +1082,7 @@ two the clocks went back, so the week of the 19th is an hour longer than seven d
 |---|---|
 | Building a query | `query("workouts") { where { … }; sortByDesc(createdAt); limit(12) }` |
 | Setting its time zone | `query("workouts") { timeZone = "Europe/Warsaw"; … }` |
+| Handing a time zone over next to a text | `lake.query(text, "name" to value, timeZone = zone)`, and the same for `explain`, `find` and `deleteWhere`; `collection.deleteWhere(timeZone = zone) { … }` |
 | Reading text | `DamQL.parse(text)`: the query, when the text could be read, and the diagnostics |
 | Reading one condition, for a search box | `DamQL.parseFilter(text)` |
 | Printing | `query.toDamql()`: the text and its parameters. `toDamql(inlineLiterals = true)` writes the literals in place |

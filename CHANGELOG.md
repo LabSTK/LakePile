@@ -6,6 +6,42 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.10 (2026-12-15)
+
+The fixes that the review of 0.1.9 asked for. The time zone of a query can be handed over as a
+value, also to `deleteWhere`, and the limit on time holds against values that are dear to
+measure. The decisions behind this version are in
+`docs/adr/0016-what-the-review-of-aggregation-and-time-changed.md`.
+
+### Added
+
+- **`timeZone` as an argument** of `query`, `explain`, `find` and `deleteWhere`:
+  `lake.query(text, "activity" to "run", timeZone = zone)`. An application that has the zone of
+  its user as a value hands it over next to the text, like a parameter. The default is the zone
+  that the text sets, and UTC when it sets none. A text that sets another zone than the one it is
+  handed is refused with `conflicting_time_zone`.
+- **`deleteWhere` can be told whose clock is meant:**
+  `workouts.deleteWhere("_createdAt < @2026-01-01", timeZone = "Europe/Warsaw")`. A time without a
+  zone in a condition was read in UTC and there was no way to say otherwise. Without the
+  argument it still is.
+- A hint for a `set` line in front of a condition, which has none.
+
+### Changed
+
+- **The limit on time counts the measuring of what a query holds:** the value that `min`, `max`,
+  `first`, `last`, `argMax` or `argMin` takes, the keys that a `sort` works out, and the rows
+  that a `sort` or the result takes. A query with many aggregates over a long text could run for
+  twenty seconds under a limit of one.
+- An abbreviation such as `EST` is no longer answered with the name of another time zone
+  (`EET`). The hint says that an abbreviation is no time zone here, and how to name one.
+
+### Documented
+
+- The guide no longer tells an application to write its user's time zone into the text of a
+  query. It shows the argument, and says never to write a value into a text.
+- The specification (§8.6), the KDoc and the guide say that a time without a zone in a condition
+  of `deleteWhere` is read in UTC unless a zone is given.
+
 ## 0.1.9 (2026-12-14)
 
 Aggregation and time: a lake answers questions about many records at once. `summarize` and its
