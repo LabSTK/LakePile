@@ -23,7 +23,7 @@ internal fun queryTest(
     queryLimits: QueryLimits = QueryLimits.Default,
     timeSource: TimeSource = SteppingTimeSource(),
     test: suspend TestScope.(LakeUnderTest) -> Unit,
-): TestResult = lakeTest(::openInMemory, limits, queryLimits, timeSource, test)
+): TestResult = lakeTest(::openInMemory, limits, queryLimits, timeSource, test = test)
 
 /** Stores [records] in [collection] one second apart, so that they arrive in this order, under the ids id-000001, … */
 internal suspend fun LakeUnderTest.store(

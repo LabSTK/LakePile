@@ -3,6 +3,7 @@ package dev.labstk.lakepile.testkit
 import dev.labstk.lakepile.BatchCollection
 import dev.labstk.lakepile.BatchScope
 import dev.labstk.lakepile.CollectionInfo
+import dev.labstk.lakepile.CommitInfo
 import dev.labstk.lakepile.Diagnostic
 import dev.labstk.lakepile.ExplainStep
 import dev.labstk.lakepile.KindMismatch
@@ -20,13 +21,20 @@ import dev.labstk.lakepile.pileListOf
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.query
 import dev.labstk.lakepile.queryParamsOf
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
+import kotlinx.coroutines.withContext
 import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertIs
 import kotlin.test.assertNotEquals
 import kotlin.test.assertNotNull
 import kotlin.test.assertNull
@@ -321,6 +329,17 @@ public abstract class LakePileContract {
         }
 
     // --- the three times ---------------------------------------------------------------------------
+
+    @Test
+    public fun clearDeletesMoreRecordsThanOneBatchHolds(): TestResult =
+        withLake(PileLimits(batchOperations = 2)) { under ->
+            val events = under.lake.collection("events")
+            repeat(5) { events.add(run) }
+
+            assertEquals(5, events.clear())
+
+            assertEquals(emptyList(), events.find())
+        }
 
     @Test
     public fun aNewRecordWrittenWithoutACreatedAtHasTheTimeOfTheClockInAllThreeTimes(): TestResult =
@@ -674,6 +693,122 @@ public abstract class LakePileContract {
         withLake { under ->
             assertEquals(0, under.lake.batch { }.changes)
             assertEquals(emptyList(), under.lake.collections())
+        }
+
+    @Test
+    public fun aBatchWhoseBlockThrowsChangesNothingAndHasEnded(): TestResult =
+        withLake { under ->
+            var kept: BatchCollection? = null
+
+            val failure =
+                assertFailsWith<IllegalStateException> {
+                    under.lake.batch {
+                        collection("events").also { kept = it }.put(RecordDraft("one", run))
+                        error("a failure of the application")
+                    }
+                }
+
+            assertEquals("a failure of the application", failure.message)
+            assertEquals(emptyList(), under.lake.collections())
+            assertFailsWith<LakePileException.Conflict> { kept!!.put(RecordDraft("two", run)) }
+            // The lake is still writable.
+            under.lake.collection("events").put(RecordDraft("three", run))
+        }
+
+    @Test
+    public fun aCommitHasTheNumberOfTheWriteAndCountsTheChangesThatDidSomething(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+
+            val first = events.putAll(listOf(RecordDraft("one", run)))
+            assertEquals(1, first.changes)
+            // An insert of what is there already and a delete of nothing change nothing, and are not counted.
+            val second =
+                under.lake.batch {
+                    collection("events").insert(RecordDraft("one", run))
+                    collection("events").delete("nobody")
+                    collection("events").put(RecordDraft("two", run))
+                }
+            assertEquals(CommitInfo(first.sequence + 1, 1), second)
+            // A write that changes nothing gets no number of its own.
+            assertEquals(CommitInfo(second.sequence, 0), under.lake.batch { collection("events").insert(RecordDraft("one", run)) })
+            assertEquals(CommitInfo(second.sequence, 0), events.putAll(emptyList()))
+        }
+
+    // --- several callers ---------------------------------------------------------------------------
+
+    /** A lake that does its work on several threads. */
+    private fun withLakeOnThreads(test: suspend TestScope.(LakeUnderTest) -> Unit): TestResult =
+        lakeTest(::openLake, dispatcher = { Dispatchers.Default }, test = test)
+
+    @Test
+    public fun writesOfSeveralCallersAtTheSameTimeAreAllKept(): TestResult =
+        withLakeOnThreads { under ->
+            val events = under.lake.collection("events")
+            events.put(RecordDraft("one", PileValue.Object(emptyMap())))
+
+            withContext(Dispatchers.Default) {
+                repeat(8) { caller ->
+                    launch { repeat(100) { events.patch("one", pileObject { "caller$caller-$it" to it }) } }
+                }
+            }
+
+            assertEquals(
+                800,
+                events
+                    .get("one")!!
+                    .data.fields.size,
+            )
+        }
+
+    @Test
+    public fun aWriteThatWaitedWhileTheLakeWasClosedFailsWithClosed(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            var waiting: Deferred<Throwable?>? = null
+
+            under.lake.batch {
+                // The second write starts while this one has the lake, and the lake is closed before it gets its turn.
+                waiting = async(start = CoroutineStart.UNDISPATCHED) { runCatching { events.add(run) }.exceptionOrNull() }
+                under.lake.close()
+            }
+
+            assertIs<LakePileException.Closed>(waiting!!.await())
+        }
+
+    @Test
+    public fun everyCallDoesItsWorkOnTheDispatcherOfTheLake(): TestResult =
+        lakeTest(::openLake, dispatcher = ::WatchedDispatcher) { under ->
+            val watched = under.dispatcher as WatchedDispatcher
+            val lake = under.lake
+            val events = lake.collection("events")
+            var ranOnIt = false
+            lake.batch { ranOnIt = watched.isRunning }
+            assertTrue(ranOnIt, "the block of a batch runs on the dispatcher of the lake")
+
+            val calls: List<Pair<String, suspend () -> Any?>> =
+                listOf(
+                    "add" to { events.add(run) },
+                    "insert" to { events.insert(RecordDraft("one", run)) },
+                    "put" to { events.put(RecordDraft("one", walk)) },
+                    "putAll" to { events.putAll(listOf(RecordDraft("two", run))) },
+                    "patch" to { events.patch("one", run) },
+                    "get" to { events.get("one") },
+                    "find" to { events.find() },
+                    "deleteWhere" to { events.deleteWhere("type == \"swim\"") },
+                    "describe" to { events.describe() },
+                    "query" to { lake.query("from events") },
+                    "explain" to { lake.explain("from events") },
+                    "collections" to { lake.collections() },
+                    "delete" to { events.delete("one") },
+                    "clear" to { events.clear() },
+                    "dropCollection" to { lake.dropCollection("events") },
+                )
+            for ((name, call) in calls) {
+                val before = watched.dispatches
+                call()
+                assertTrue(watched.dispatches > before, "$name does its work on the thread of its caller")
+            }
         }
 
     // --- names and ids -----------------------------------------------------------------------------

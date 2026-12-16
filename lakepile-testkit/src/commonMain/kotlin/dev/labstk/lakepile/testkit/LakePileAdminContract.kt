@@ -295,6 +295,23 @@ public abstract class LakePileAdminContract {
         }
 
     @Test
+    public fun theRecordsOfOneWriteArriveAtTheTimeOfItsFirstStamp(): TestResult =
+        withLake { under ->
+            // One stamp short of the last of this millisecond, so that the next write goes on into the millisecond after it.
+            under.lake.admin().apply(listOf(put("before", under.stamp(counter = 0xFFFF - 1), new)))
+            val events = under.lake.collection("events")
+
+            events.putAll(List(3) { RecordDraft("r$it", new) })
+
+            val stored = List(3) { events.get("r$it")!! }
+            assertEquals(
+                listOf(under.clock.time, under.clock.time + 1.milliseconds, under.clock.time + 1.milliseconds),
+                stored.map { it.updatedAt },
+            )
+            assertEquals(List(3) { under.clock.time }, stored.map { it.ingestedAt })
+        }
+
+    @Test
     public fun noVersionLiesAfterTheLastTimeARecordCanHaveAndTheLakeStaysWritable(): TestResult =
         withLake { under ->
             val lastMillisecond = 253_402_300_799_999L // 9999-12-31T23:59:59.999Z
@@ -376,7 +393,13 @@ public abstract class LakePileAdminContract {
             under.lake.admin().apply(TurningList(fine, neverChecked))
 
             assertEquals(listOf(CollectionInfo("events", 2)), under.lake.collections())
-            assertEquals(new, under.lake.collection("events").get("one")?.data)
+            assertEquals(
+                new,
+                under.lake
+                    .collection("events")
+                    .get("one")
+                    ?.data,
+            )
         }
 
     @Test

@@ -7,10 +7,14 @@ import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.ReplicaId
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.Runnable
+import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.TestResult
 import kotlinx.coroutines.test.TestScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.runTest
+import kotlin.coroutines.CoroutineContext
 import kotlin.time.AbstractLongTimeSource
 import kotlin.time.Duration
 import kotlin.time.DurationUnit
@@ -64,24 +68,67 @@ public class LakeUnderTest(
     public val lake: LakePile,
     /** The clock of the lake. It moves only when the test moves it. */
     public val clock: TestClock,
+    /** The dispatcher the lake does its work on. */
+    public val dispatcher: CoroutineDispatcher,
 )
 
-/** Runs [test] against a lake opened by [open], and closes the lake afterwards. */
+/**
+ * A dispatcher that says whether code is running on it at the moment, for a test that looks where a
+ * lake does its work. What it is given runs on [scheduler], which the test drives.
+ */
+@OptIn(ExperimentalCoroutinesApi::class)
+public class WatchedDispatcher(
+    scheduler: TestCoroutineScheduler,
+) : CoroutineDispatcher() {
+    private val scheduled = StandardTestDispatcher(scheduler)
+
+    /** Whether the code that reads this runs on the dispatcher. */
+    public var isRunning: Boolean = false
+        private set
+
+    /** How many pieces of work the dispatcher was given. */
+    public var dispatches: Int = 0
+        private set
+
+    override fun dispatch(
+        context: CoroutineContext,
+        block: Runnable,
+    ) {
+        dispatches++
+        scheduled.dispatch(
+            context,
+            Runnable {
+                isRunning = true
+                try {
+                    block.run()
+                } finally {
+                    isRunning = false
+                }
+            },
+        )
+    }
+}
+
+/**
+ * Runs [test] against a lake opened by [open], and closes the lake afterwards. The lake works on the
+ * dispatcher that [dispatcher] gives. Default: one that runs everything at once, on the thread of
+ * the test.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 public fun lakeTest(
     open: (LakeSetup) -> LakePile,
     limits: PileLimits = PileLimits.Default,
     queryLimits: QueryLimits = QueryLimits.Default,
     timeSource: TimeSource = SteppingTimeSource(),
+    dispatcher: (TestCoroutineScheduler) -> CoroutineDispatcher = { UnconfinedTestDispatcher(it) },
     test: suspend TestScope.(LakeUnderTest) -> Unit,
 ): TestResult =
     runTest {
         val clock = TestClock()
-        val setup =
-            LakeSetup(clock, IdGenerator.counting(), ReplicaId(1), limits, UnconfinedTestDispatcher(testScheduler), queryLimits, timeSource)
+        val setup = LakeSetup(clock, IdGenerator.counting(), ReplicaId(1), limits, dispatcher(testScheduler), queryLimits, timeSource)
         val lake = open(setup)
         try {
-            test(LakeUnderTest(lake, clock))
+            test(LakeUnderTest(lake, clock, setup.dispatcher))
         } finally {
             lake.close()
         }
