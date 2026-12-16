@@ -236,7 +236,9 @@ public interface PileCollection {
      * written again before the delete, and the condition is no longer true for it.
      *
      * A condition that is true without looking at a record (`true`, `1 == 1`) fails with
-     * `invalid_query`: it would empty the collection, which [clear] does by its name.
+     * `invalid_query`: it would empty the collection, which [clear] does by its name. So does a
+     * parameter in [params] that the condition does not use: a colon that was forgotten
+     * (`owner == owner`) makes a condition that is true for every record.
      *
      * [timeZone] is the time zone of the condition, such as `"Europe/Warsaw"`. A time without a
      * zone in the condition (`@2026-01-01`) is a time on a clock there, so it decides what is
@@ -274,13 +276,14 @@ public interface PileCollection {
 
     /**
      * Deletes by a condition built here: `workouts.deleteWhere { field("activity") eq "test" }`.
-     * The block takes what `where { }` takes. [timeZone] is the time zone of the condition.
-     * Default `null`: UTC.
+     * The block takes what `where { }` takes, and gives its last line: several conditions are
+     * joined with `and`. One that is left out fails with `invalid_query`, and nothing is deleted.
+     * [timeZone] is the time zone of the condition. Default `null`: UTC.
      */
     public suspend fun deleteWhere(
         timeZone: String? = null,
         condition: ExprScope.() -> Expr,
-    ): Long = deleteWhere(ExprScope().condition(), timeZone = timeZone)
+    ): Long = deleteWhere(conditionOf(condition), timeZone = timeZone)
 
     /**
      * What the records of this collection hold: every field at the top of their content and one

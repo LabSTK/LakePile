@@ -15,6 +15,7 @@ import dev.labstk.lakepile.QueryLimits
 import dev.labstk.lakepile.QueryParams
 import dev.labstk.lakepile.QueryResult
 import dev.labstk.lakepile.RecordDraft
+import dev.labstk.lakepile.Stage
 import dev.labstk.lakepile.pileListOf
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.query
@@ -1384,6 +1385,73 @@ public abstract class LakePileContract {
             assertEquals("always_true", failure.diagnostics.single().code)
             assertEquals(1, workouts.find().size)
             assertEquals(1, workouts.clear())
+        }
+
+    /** Six notes, of which one is a draft of Ann. */
+    private suspend fun LakeUnderTest.storeNotes() {
+        val notes = listOf("draft" to "ann", "draft" to "bob", "draft" to "eve", "sent" to "ann", "sent" to "bob", "filed" to "ann")
+        lake.collection("notes").putAll(
+            notes.mapIndexed { index, (kind, owner) ->
+                RecordDraft(
+                    "note-$index",
+                    pileObject {
+                        "kind" to kind
+                        "owner" to owner
+                    },
+                )
+            },
+        )
+    }
+
+    @Test
+    public fun deleteWhereRefusesABlockThatWouldDropALineAndDeletesNothing(): TestResult =
+        withLake { under ->
+            under.storeNotes()
+            val notes = under.lake.collection("notes")
+
+            // Kotlin gives the last line of a block. The first would be dropped, and the notes of others deleted.
+            val dropped =
+                assertFailsWith<LakePileException.InvalidQuery> {
+                    notes.deleteWhere {
+                        field("owner") eq "ann"
+                        field("kind") eq "draft"
+                    }
+                }
+            assertEquals("A condition in the block is no part of its result: owner == :literal1.", dropped.message)
+            assertFailsWith<LakePileException.InvalidQuery> {
+                notes.deleteWhere {
+                    exists(field("nothing"))
+                    field("kind") eq "draft"
+                }
+            }
+            // (kind != "draft") != "sent" is true for every record.
+            assertFailsWith<LakePileException.InvalidQuery> { notes.deleteWhere { field("kind") ne "draft" ne "sent" } }
+            assertEquals(6, notes.find().size)
+
+            assertEquals(1, notes.deleteWhere { (field("owner") eq "ann") and (field("kind") eq "draft") })
+        }
+
+    @Test
+    public fun deleteWhereRefusesAParameterThatTheConditionDoesNotUseAndDeletesNothing(): TestResult =
+        withLake { under ->
+            under.storeNotes()
+            val notes = under.lake.collection("notes")
+
+            // The colon is forgotten: the condition compares the field with itself, and is true for every record.
+            val failure = assertFailsWith<LakePileException.InvalidQuery> { notes.deleteWhere("owner == owner", "owner" to "ann") }
+
+            assertEquals("unused_parameter", failure.diagnostics.single().code)
+            assertEquals("The parameter 'owner' was given, and the condition does not use it.", failure.message)
+            assertEquals("Write :owner where its value belongs, or leave the parameter out.", failure.hint)
+            assertFailsWith<LakePileException.InvalidQuery> { notes.deleteWhere("owner == owner", queryParamsOf("owner" to "ann")) }
+            val built = query("notes") { where { field("owner") eq field("owner") } }
+            val condition = (built.stages.single() as Stage.Where).condition
+            assertFailsWith<LakePileException.InvalidQuery> { notes.deleteWhere(condition, queryParamsOf("owner" to "ann")) }
+            assertEquals(6, notes.find().size)
+
+            // A query takes it: it destroys nothing, and one set of parameters can serve several queries.
+            assertEquals(6, notes.find("where owner == owner", "owner" to "ann").size)
+            assertEquals(3, notes.deleteWhere("owner == :owner", "owner" to "ann"))
         }
 
     @Test

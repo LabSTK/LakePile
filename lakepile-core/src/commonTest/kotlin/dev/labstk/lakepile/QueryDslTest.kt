@@ -175,4 +175,129 @@ class QueryDslTest {
             query("t") { where { field("a") and (field("b") eq field("c")) } }.toDamql(inlineLiterals = true).text,
         )
     }
+
+    private fun refusedWhere(condition: ExprScope.() -> Expr): LakePileException.InvalidQuery =
+        assertFailsWith<LakePileException.InvalidQuery> { query("t") { where(condition) } }
+
+    @Test
+    fun aConditionOnALineOfItsOwnIsRefusedBecauseABlockGivesItsLastLineOnly() {
+        // Kotlin takes the last line as the result of the block, and says nothing about the one in front of it.
+        val dropped =
+            refusedWhere {
+                field("kind") eq "draft"
+                field("owner") eq "ann"
+            }
+        assertEquals("invalid_query", dropped.code)
+        assertEquals("A condition in the block is no part of its result: kind == :literal1.", dropped.message)
+        assertEquals(
+            "A block gives its last line. Join the lines with and: (field(\"a\") eq 1) and (field(\"b\") gt 2). " +
+                "A condition that only one branch of an if uses is built inside that branch.",
+            dropped.hint,
+        )
+
+        // Every way to build a condition, as the line that would be dropped.
+        val lines: List<ExprScope.() -> Expr> =
+            listOf(
+                { not(field("a")) },
+                { exists(field("a")) },
+                { has(field("tags"), "race") },
+                { call("exists", field("a")) },
+                { field("a") and field("b") },
+                { (field("a") eq 1) or (field("b") eq 2) },
+                { field("a") contains "x" },
+                { field("a") isIn listOf(1, 2) },
+            )
+        for (line in lines) {
+            refusedWhere {
+                line()
+                field("owner") eq "ann"
+            }
+        }
+        // Also when the last line is no condition, and when what is dropped lies in front of a condition that is used.
+        refusedWhere {
+            field("a") eq 1
+            field("done")
+        }
+        refusedWhere {
+            val used = field("b") eq 2
+            field("a") eq 1
+            used and (field("c") eq 3)
+        }
+    }
+
+    @Test
+    fun aConditionThatIsBuiltFirstAndUsedLaterIsPartOfTheResult() {
+        fun text(condition: ExprScope.() -> Expr): String = query("t") { where(condition) }.toDamql(inlineLiterals = true).text
+
+        assertEquals(
+            "from t\n| where a == 1 and b > 2",
+            text {
+                val first = field("a") eq 1
+                val second = field("b") gt 2
+                first and second
+            },
+        )
+        assertEquals(
+            "from t\n| where a == 1 and not a == 1",
+            text {
+                val twice = field("a") eq 1
+                twice and not(twice)
+            },
+        )
+        // Inside a function, and inside a part of the model that is made by hand.
+        assertEquals("from t\n| where if(a == 1, b, c)", text { ifElse(field("a") eq 1, field("b"), field("c")) })
+        assertEquals(
+            "from t\n| where a == 1 and b == 2",
+            text { Expr.Call("and", listOf(field("a") eq 1, field("b") eq 2)) },
+        )
+    }
+
+    @Test
+    fun aComparisonOfAComparisonIsRefusedBecauseComparisonsDoNotChain() {
+        // `kind ne "draft" ne "sent"` is (kind != "draft") != "sent" to Kotlin, which is true for every row.
+        val failure = refusedWhere { field("kind") ne "draft" ne "sent" }
+
+        assertEquals("A comparison is made of the result of '!='.", failure.message)
+        assertEquals(
+            "Comparisons do not chain. Write each one whole and join them: (field(\"a\") gte 1) and (field(\"a\") lte 10). " +
+                "To compare a condition on purpose, write it on the right-hand side.",
+            failure.hint,
+        )
+        refusedWhere { field("km") gte 1 lte 10 }
+        refusedWhere { field("a") contains "x" eq true }
+
+        assertEquals(
+            "from t\n| where done == (a == 1)",
+            query("t") { where { field("done") eq (field("a") eq 1) } }.toDamql(inlineLiterals = true).text,
+        )
+    }
+
+    @Test
+    fun anAggregateOnALineOfItsOwnInSummarizeIsRefusedBecauseItWouldBeDropped() {
+        val dropped =
+            assertFailsWith<LakePileException.InvalidQuery> {
+                query("t") {
+                    summarize {
+                        "n" to count()
+                        sum(field("km"))
+                        by(field("kind"))
+                    }
+                }
+            }
+
+        assertEquals("invalid_query", dropped.code)
+        assertEquals("The aggregate 'sum' in summarize went into no column.", dropped.message)
+        assertEquals("Give it a name: \"total\" to sum(…). Or add it without one: column(sum(…)).", dropped.hint)
+
+        // One that is made first and named later is used.
+        assertEquals(
+            "from t\n| summarize n = count()",
+            query("t") {
+                summarize {
+                    val rows = count()
+                    "n" to rows
+                }
+            }.toDamql(inlineLiterals = true).text,
+        )
+    }
 }

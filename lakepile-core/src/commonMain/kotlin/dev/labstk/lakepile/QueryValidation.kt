@@ -181,6 +181,9 @@ internal class QueryChecker(
 
     val findings = ArrayList<Finding>()
 
+    /** The parameters that were met. */
+    private val parametersUsed = HashSet<String>()
+
     private val path = ArrayList<Int>()
     private var stage = 0
     private var stageWord: String? = null
@@ -229,12 +232,35 @@ internal class QueryChecker(
         }
     }
 
-    /** Checks one condition on its own, as a `where` would hold it, in no stage. */
+    /**
+     * Checks one condition on its own, as a `where` would hold it, in no stage. One that a lake is
+     * to delete by uses every parameter it was given.
+     */
     fun condition(expr: Expr) {
         stage = 0
         stageWord = null
         if (run != null) timeZone(inText = null, run)
         expression(expr, 0)
+        if (run != null) unusedParameters()
+    }
+
+    /**
+     * The parameters that were given and not met, when nothing else is wrong: what is wrong
+     * otherwise can be why one was not met. A query does not check this (docs/spec/damql.md §8.6).
+     */
+    private fun unusedParameters() {
+        if (parameterNames == null || findings.isNotEmpty()) return
+        for (name in parameterNames) {
+            if (isFull()) return
+            if (name in parametersUsed) continue
+            add(
+                "unused_parameter",
+                "The parameter '${printable(name)}' was given, and the condition does not use it",
+                "Write :${printable(name)} where its value belongs, or leave the parameter out.",
+                anchor = null,
+                inStage = false,
+            )
+        }
     }
 
     /** What a lake checks about the source and the setting of a query that it is to run. */
@@ -445,6 +471,7 @@ internal class QueryChecker(
     private fun walk(expr: Expr) {
         when (expr) {
             is Expr.Param -> {
+                parametersUsed += expr.name
                 if (parameterNames != null && expr.name !in parameterNames) unknownParameter(expr.name, parameterNames)
             }
 

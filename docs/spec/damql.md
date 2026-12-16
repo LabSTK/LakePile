@@ -772,8 +772,9 @@ while the query runs changes nothing of what the query sees.
 
 **What is checked first.** Before a record is read, the lake reads the text (§3) and makes the
 checks of §7 with the parameters it was given: a parameter that the query uses and that was not
-given is an `unknown_parameter`. A parameter that is given and not used is no fault. The lake
-then makes five checks of its own:
+given is an `unknown_parameter`. A parameter that is given to a query and not used is no fault:
+one set of parameters can serve several queries. The condition of a `deleteWhere` is stricter
+(§8.6). The lake then makes six checks of its own:
 
 | Code | When |
 |---|---|
@@ -782,6 +783,7 @@ then makes five checks of its own:
 | `unknown_time_zone` | The time zone of the query or the condition is one that this lake does not know (§8.7). The hint names the nearest one it knows, or says how a zone is named |
 | `conflicting_time_zone` | The query sets a time zone, and another was handed over next to it (§8.7) |
 | `always_true` | A condition that is handed to `deleteWhere` is true without looking at a record (§8.6) |
+| `unused_parameter` | A parameter was given to `deleteWhere` and its condition does not use it (§8.6) |
 
 A query with an error is not run, and no record is read. The call fails with `invalid_query`,
 or with `limit_exceeded` for the three limits of §7.2. The failure carries all the diagnostics,
@@ -1003,7 +1005,11 @@ how many it deleted. The condition is one expression, as it stands after `where`
   it, the lake works out every part of the condition that reads no field, takes `x or true` as
   `true` and `x and true` as `x`, and looks whether `true` is left. It does not find every
   condition that happens to hold for all records: `_id == _id` is not refused.
-
+- **A parameter that is given and not used is refused** (`unused_parameter`), before a record is
+  read. `owner == :owner` deletes the records of one owner. With the colon forgotten,
+  `owner == owner` compares the field with itself and is true for every record. The value that
+  was handed over and went nowhere gives the slip away. It is looked for when nothing else is
+  wrong with the condition, and there is one diagnostic for each such parameter.
 - **A condition has no `set` line.** Its time zone is handed over next to it (§8.7), and is UTC
   when none is. It decides what a time without a zone in the condition means, and so what is
   deleted: `_createdAt < @2026-01-01` is everything made before midnight in UTC, and with
@@ -1103,7 +1109,31 @@ In `summarize { }` a line `"name" to …` with an aggregate adds the aggregate, 
 is handed to `by(…)`: `by("week" to bucket(createdAt, 1.weeks))`. A group column that is written
 on a line of its own and not handed to `by(…)` fails with `invalid_query` when the block ends,
 and a name with a value that is neither an aggregate nor an expression fails where it is
-written: neither is left out of the query without a word.
+written: neither is left out of the query without a word. Nor is an aggregate that went into no
+column, such as `sum(field("km"))` on a line of its own: it fails with `invalid_query` too.
+
+**What a block refuses.** A block of Kotlin gives its last line. In `where { }` and in
+`deleteWhere { }` that line is the condition, so a condition on a line in front of it would be
+left out, and a `deleteWhere` would delete records that nobody meant:
+
+```text
+notes.deleteWhere {
+    field("kind") eq "draft"          left out, and refused for it
+    field("owner") eq "ann"
+}
+```
+
+- A comparison, an `and`, an `or`, a `not`, an `exists` or a `has` that was built in the block and
+  is no part of what the block gives fails with `invalid_query` when the block ends. The hint says
+  to join the lines with `and`.
+- The same holds for a condition that is built in front of an `if` and used in one of its branches
+  only. It is built inside that branch.
+- A field, a function or an operator of arithmetic on a line of its own is no condition, and is
+  not looked for.
+- A comparison whose left side is a comparison, or the result of `and` or `or`, fails where it is
+  written: `field("km") gte 1 lte 10` and `field("a") eq 1 and field("b") gt 2`. Kotlin reads them
+  as queries that mean something else. A condition is compared on purpose by writing it on the
+  right-hand side: `field("done") eq (field("km") gt 5)`.
 
 ### Running a query
 

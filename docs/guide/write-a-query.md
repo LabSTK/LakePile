@@ -252,7 +252,10 @@ val condition = parsed.expression // null when the text is not a condition; the 
 In Kotlin the comparisons and `and`/`or` are infix functions that bind alike, so each side of an
 `and` or an `or` goes in parentheses: `(field("a") eq 1) and (field("b") gt 2)`. Leave them out
 and the builders refuse the query with `invalid_query`, because Kotlin would have built another
-one.
+one. Comparisons do not chain: `field("a") gte 1 lte 10` is refused in the same way.
+
+A block gives its last line. In `where { }` a condition on a line in front of it would be left
+out, so it is refused too: join the lines with `and`.
 
 `DamQL` is in the package `dev.labstk.lakepile.damql`. Everything else on this page is in
 `dev.labstk.lakepile`.

@@ -318,6 +318,40 @@ class RunAQueryExample {
         }
 
     @Test
+    fun `a condition that would delete more than was meant is refused`() =
+        runTest {
+            val lake = lakeWithWorkouts()
+            val workouts = lake.collection("workouts")
+            // snippet:start delete-slips
+            // The colon is forgotten: `activity == activity` is true for every record.
+            val noColon =
+                runCatching {
+                    workouts.deleteWhere("activity == activity", "activity" to "swim")
+                }.exceptionOrNull() as LakePileException
+            // noColon.message: The parameter 'activity' was given, and the condition does not use it.
+            // noColon.hint:    Write :activity where its value belongs, or leave the parameter out.
+
+            // Two lines that are not joined: a block gives its last line, and the first would be dropped.
+            val notJoined =
+                runCatching {
+                    workouts.deleteWhere {
+                        field("activity") eq "run"
+                        field("minutes") lt 60
+                    }
+                }.exceptionOrNull() as LakePileException
+            // notJoined.message: A condition in the block is no part of its result: activity == :literal1.
+
+            val deleted = workouts.deleteWhere { (field("activity") eq "run") and (field("minutes") lt 60) } // 2
+            // snippet:end delete-slips
+            assertEquals("The parameter 'activity' was given, and the condition does not use it.", noColon.message)
+            assertEquals("Write :activity where its value belongs, or leave the parameter out.", noColon.hint)
+            assertEquals("A condition in the block is no part of its result: activity == :literal1.", notJoined.message)
+            assertEquals(2, deleted)
+            assertEquals(3, workouts.find().size)
+            lake.close()
+        }
+
+    @Test
     fun `describe says what the records of a collection hold`() =
         runTest {
             val lake = lakeWithWorkouts()

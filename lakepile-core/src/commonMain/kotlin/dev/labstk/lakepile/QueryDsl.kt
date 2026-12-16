@@ -32,10 +32,18 @@ public fun query(
  * The comparisons and `and`/`or` are infix functions and bind alike, so each side of an `and`
  * or `or` goes in parentheses: `(field("a") eq 1) and (field("b") gt 2)`. Without them Kotlin
  * would compare the result of the `and`, which is another query; that is refused with
- * `invalid_query` when the query is built.
+ * `invalid_query` when the query is built. Comparisons do not chain either:
+ * `field("a") gte 1 lte 10` is refused in the same way.
+ *
+ * A block that gives a condition gives its last line, as every block in Kotlin does. A condition
+ * on a line of its own in front of it would be left out of the query, so it is refused with
+ * `invalid_query`: join the lines with `and`.
  */
 @QueryDsl
 public open class ExprScope internal constructor() {
+    /** The conditions that were built in this scope and went into no other expression yet. */
+    private val openConditions = ArrayList<Expr>()
+
     /**
      * The field [name] of the row, or a field inside it when [more] names follow:
      * `field("route", "name")` is `route.name`. A name is taken as it is: a dot in it is part of
@@ -164,7 +172,7 @@ public open class ExprScope internal constructor() {
     public infix fun Expr.or(other: Expr): Expr = binary("or", this, other)
 
     /** `not`: true when [condition] is not. */
-    public fun not(condition: Expr): Expr = Expr.Call("not", listOf(condition))
+    public fun not(condition: Expr): Expr = built("not", listOf(condition))
 
     /** `+`. */
     public operator fun Expr.plus(other: Any?): Expr = binary("+", this, other)
@@ -182,7 +190,7 @@ public open class ExprScope internal constructor() {
     public operator fun Expr.rem(other: Any?): Expr = binary("%", this, other)
 
     /** `-` in front of an expression. */
-    public operator fun Expr.unaryMinus(): Expr = Expr.Call("-", listOf(this))
+    public operator fun Expr.unaryMinus(): Expr = built("-", listOf(this))
 
     /**
      * The function [name] with these [arguments], for a function that has no builder of its own
@@ -191,7 +199,7 @@ public open class ExprScope internal constructor() {
     public fun call(
         name: String,
         vararg arguments: Any?,
-    ): Expr = Expr.Call(name, arguments.map { toExpr(it) })
+    ): Expr = built(name, arguments.map { toExpr(it) })
 
     /** `exists(x)`: whether the field is there, also when it holds null. */
     public fun exists(value: Any?): Expr = call("exists", value)
@@ -304,19 +312,66 @@ public open class ExprScope internal constructor() {
         left: Expr,
         right: Any?,
     ): Expr {
-        // `a eq 1 and b gt 2` without parentheses is ((a eq 1) and b) gt 2 to Kotlin: a query that
-        // means something else, and with `ne` one that is true for every row. So it is not built.
-        if (left is Expr.Call && (left.name == QueryOperators.AND || left.name == QueryOperators.OR) &&
-            name in QueryOperators.comparators
-        ) {
-            throw LakePileException.InvalidQuery(
-                "A comparison is made of the result of '${left.name}'.",
-                "Put each side of and and or in parentheses: (field(\"a\") eq 1) and (field(\"b\") gt 2). " +
-                    "To compare a condition on purpose, write it on the right-hand side.",
-            )
-        }
-        return Expr.Call(name, listOf(left, toExpr(right)))
+        if (left is Expr.Call && name in QueryOperators.comparators) checkNotACondition(left)
+        return built(name, listOf(left, toExpr(right)))
     }
+
+    /**
+     * Refuses [left] as the left-hand side of a comparison when it is what a slip builds. To Kotlin
+     * `a eq 1 and b gt 2` without parentheses is ((a eq 1) and b) gt 2, and `a ne 1 ne 2` is
+     * (a ne 1) ne 2: queries that mean something else, and with `ne` ones that are true for every
+     * row. So they are not built.
+     */
+    private fun checkNotACondition(left: Expr.Call) {
+        val hint =
+            when (left.name) {
+                QueryOperators.AND, QueryOperators.OR -> {
+                    "Put each side of and and or in parentheses: (field(\"a\") eq 1) and (field(\"b\") gt 2)."
+                }
+
+                in QueryOperators.comparators -> {
+                    "Comparisons do not chain. Write each one whole and join them: (field(\"a\") gte 1) and (field(\"a\") lte 10)."
+                }
+
+                else -> {
+                    return
+                }
+            }
+        throw LakePileException.InvalidQuery(
+            "A comparison is made of the result of '${left.name}'.",
+            "$hint To compare a condition on purpose, write it on the right-hand side.",
+        )
+    }
+
+    /** A call made in this scope. It takes up the conditions among its [arguments], and is remembered when it is one itself. */
+    private fun built(
+        name: String,
+        arguments: List<Expr>,
+    ): Expr {
+        val call = Expr.Call(name, arguments)
+        for (argument in arguments) {
+            val index = openConditions.indexOfLast { it === argument }
+            if (index >= 0) openConditions.removeAt(index)
+        }
+        if (name in NAMES_OF_CONDITIONS) openConditions += call
+        return call
+    }
+
+    /**
+     * Fails with `invalid_query` when a condition was built in this scope and is no part of
+     * [result]: the block that gave [result] would leave it out without a word.
+     */
+    internal fun checkEveryConditionIsPartOf(result: Expr) {
+        // What is still open is the result itself, or lies in a part of it that was made by hand.
+        val leftOut = openConditions.firstOrNull { !result.holds(it) } ?: return
+        throw LakePileException.InvalidQuery(
+            "A condition in the block is no part of its result: ${printable(leftOut.toString())}.",
+            "A block gives its last line. Join the lines with and: (field(\"a\") eq 1) and (field(\"b\") gt 2). " +
+                "A condition that only one branch of an if uses is built inside that branch.",
+        )
+    }
+
+    private fun Expr.holds(part: Expr): Boolean = this === part || (this is Expr.Call && arguments.any { it.holds(part) })
 
     internal fun toExpr(value: Any?): Expr =
         when (value) {
@@ -337,6 +392,19 @@ public open class ExprScope internal constructor() {
         }
 }
 
+/** What gives true or false, and stands for nothing on a line of its own. */
+private val NAMES_OF_CONDITIONS: Set<String> =
+    (QueryOperators.comparators + listOf(QueryOperators.AND, QueryOperators.OR, QueryOperators.NOT, "exists", "has")).toSet()
+
+/**
+ * The condition that [block] gives. Every block that gives one is run here: it fails with
+ * `invalid_query` when it built a condition that is no part of what it gives.
+ */
+internal fun conditionOf(block: ExprScope.() -> Expr): Expr {
+    val scope = ExprScope()
+    return scope.block().also(scope::checkEveryConditionIsPartOf)
+}
+
 /** Collects the stages of a [query]. Each call adds one stage. */
 @QueryDsl
 public class QueryBuilder internal constructor(
@@ -350,9 +418,13 @@ public class QueryBuilder internal constructor(
      */
     public var timeZone: String? = null
 
-    /** Adds a `where` stage: keeps the rows for which the [condition] is true. */
+    /**
+     * Adds a `where` stage: keeps the rows for which the [condition] is true. The block gives its
+     * last line: several conditions are joined with `and`, and one that is left out fails with
+     * `invalid_query`.
+     */
     public fun where(condition: ExprScope.() -> Expr) {
-        stages += Stage.Where(ExprScope().condition())
+        stages += Stage.Where(conditionOf(condition))
     }
 
     /** Adds a `where` stage with a [condition] that exists already, such as one read by `DamQL.parseFilter`. */
@@ -391,11 +463,12 @@ public class QueryBuilder internal constructor(
      * `summarize { "runs" to count(); "kilometers" to sum(field("kilometers")); by("week" to bucket(createdAt, 1.weeks)) }`
      *
      * An aggregate is a line of its own, and a group goes into `by(…)`. A group that is written
-     * like an aggregate fails with `invalid_query`.
+     * like an aggregate fails with `invalid_query`, and so does an aggregate that went into no column.
      */
     public fun summarize(block: SummarizeScope.() -> Unit) {
         val scope = SummarizeScope().apply(block)
         scope.checkEveryGroupWasHandedOver()
+        scope.checkEveryAggregateHasAColumn()
         stages += Stage.Summarize(scope.aggregates, scope.groups)
     }
 
@@ -486,7 +559,8 @@ public class AggregateCall internal constructor(
  * An aggregate is written as a line of its own: `"runs" to count()`. A group is handed to
  * [by]: `by("week" to bucket(createdAt, 1.weeks))`. A group that is written like an aggregate,
  * on a line of its own, fails with `invalid_query` when the block ends: it would be left out of
- * the query without a word.
+ * the query without a word. So does an aggregate without a name on a line of its own:
+ * [column] adds one.
  */
 @QueryDsl
 public class SummarizeScope internal constructor() : ExprScope() {
@@ -496,8 +570,12 @@ public class SummarizeScope internal constructor() : ExprScope() {
     /** The group columns that were made with `to` and not handed to [by] yet. */
     private val notHandedOver = ArrayList<Named>()
 
+    /** The aggregates that were made and went into no column yet. */
+    private val withoutAColumn = ArrayList<AggregateCall>()
+
     /** Adds an aggregate as the column named by this string: `"runs" to count()`. */
     public infix fun String.to(aggregate: AggregateCall) {
+        hasAColumn(aggregate)
         aggregates += Aggregate(this, aggregate.function, aggregate.arguments)
     }
 
@@ -524,6 +602,7 @@ public class SummarizeScope internal constructor() : ExprScope() {
 
     /** Adds an aggregate without a name. It is named after its function and the field it is given: `sum_minutes`. */
     public fun column(aggregate: AggregateCall) {
+        hasAColumn(aggregate)
         aggregates += Aggregate(null, aggregate.function, aggregate.arguments)
     }
 
@@ -548,6 +627,20 @@ public class SummarizeScope internal constructor() : ExprScope() {
         throw LakePileException.InvalidQuery(
             "The column '$name' in summarize is no aggregate, and it was not handed to by(…).",
             "Put it in by(…): by(\"$name\" to …).",
+        )
+    }
+
+    private fun hasAColumn(aggregate: AggregateCall) {
+        val index = withoutAColumn.indexOfLast { it === aggregate }
+        if (index >= 0) withoutAColumn.removeAt(index)
+    }
+
+    /** Fails with `invalid_query` when an aggregate was made and went into no column. */
+    internal fun checkEveryAggregateHasAColumn() {
+        val name = printable((withoutAColumn.firstOrNull() ?: return).function)
+        throw LakePileException.InvalidQuery(
+            "The aggregate '$name' in summarize went into no column.",
+            "Give it a name: \"total\" to $name(…). Or add it without one: column($name(…)).",
         )
     }
 
@@ -594,7 +687,7 @@ public class SummarizeScope internal constructor() : ExprScope() {
     public fun aggregate(
         name: String,
         vararg arguments: Any?,
-    ): AggregateCall = AggregateCall(name, arguments.map { toExpr(it) })
+    ): AggregateCall = AggregateCall(name, arguments.map { toExpr(it) }).also { withoutAColumn += it }
 }
 
 /** Collects the keys of a `sort` stage with several keys. */

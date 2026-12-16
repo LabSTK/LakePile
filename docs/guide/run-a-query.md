@@ -337,6 +337,32 @@ val all = workouts.clear() // 3
 ```
 <!-- /snippet -->
 
+Two slips would delete more than was meant, and are refused before anything is deleted:
+
+<!-- snippet: RunAQueryExample.kt#delete-slips -->
+```kotlin
+// The colon is forgotten: `activity == activity` is true for every record.
+val noColon =
+    runCatching {
+        workouts.deleteWhere("activity == activity", "activity" to "swim")
+    }.exceptionOrNull() as LakePileException
+// noColon.message: The parameter 'activity' was given, and the condition does not use it.
+// noColon.hint:    Write :activity where its value belongs, or leave the parameter out.
+
+// Two lines that are not joined: a block gives its last line, and the first would be dropped.
+val notJoined =
+    runCatching {
+        workouts.deleteWhere {
+            field("activity") eq "run"
+            field("minutes") lt 60
+        }
+    }.exceptionOrNull() as LakePileException
+// notJoined.message: A condition in the block is no part of its result: activity == :literal1.
+
+val deleted = workouts.deleteWhere { (field("activity") eq "run") and (field("minutes") lt 60) } // 2
+```
+<!-- /snippet -->
+
 A time without a zone in the condition is read in UTC, unless you say whose clock is meant. This
 deletes what was made before the new year began in Warsaw:
 
