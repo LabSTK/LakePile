@@ -302,6 +302,14 @@ class QueryPrinterTest {
     }
 
     @Test
+    fun aPartOfAQueryPrintedOnItsOwnSkipsTheNamesItUsesToo() {
+        val condition = call("==", Expr.Param("literal1"), literal("a"))
+
+        assertEquals(":literal1 == :literal2", condition.toString())
+        assertEquals("where :literal1 == :literal2", Stage.Where(condition).toString())
+    }
+
+    @Test
     fun aNegativeNumberInFrontOfAParameterNeedsNoParentheses() {
         // In place the parentheses tell the operator from the literal -5; lifted, there is no number to mistake.
         assertEquals("where -:literal1", Query(null, listOf(Stage.Where(minus(literal(5))))).toDamql().text)

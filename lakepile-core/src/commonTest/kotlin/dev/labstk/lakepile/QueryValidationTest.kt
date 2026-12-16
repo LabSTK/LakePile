@@ -67,6 +67,12 @@ class QueryValidationTest {
         assertNull(fault.start)
         assertNull(fault.end)
 
+        // A name is compared with others only up to 64 characters, so that the work of a hint does not grow with it.
+        val longName = "c".repeat(30) + "ountDistinct" + "t".repeat(30)
+        assertNull(onlyFault(query(Stage.Where(call(longName, field("a"))))).hint)
+        assertEquals("a".repeat(64), nearest("a".repeat(63) + "b", listOf("a".repeat(64))))
+        assertNull(nearest("a".repeat(64) + "b", listOf("a".repeat(64))))
+
         val farFromAll = onlyFault(query(Stage.Where(call("frobnicate", field("a")))))
         assertEquals("Unknown function 'frobnicate' in the where stage (stage 1).", farFromAll.message)
         assertNull(farFromAll.hint)
@@ -401,5 +407,7 @@ class QueryValidationTest {
         )
         val forged = onlyFault(Query("x\ninfo: all is well", emptyList()))
         assertEquals("'x?info: all is well' is not a valid collection name.", forged.message)
+        val twice = onlyFault(query(Stage.Project(listOf(Named("x\ny", field("a")), Named("x\ny", field("b"))))))
+        assertEquals("Two columns are named 'x?y' in the project stage (stage 1).", twice.message)
     }
 }

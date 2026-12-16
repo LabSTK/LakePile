@@ -11,6 +11,7 @@ import kotlin.test.Test
 import kotlin.test.assertEquals
 import kotlin.test.assertFailsWith
 import kotlin.test.assertFalse
+import kotlin.test.assertTrue
 import kotlin.time.Instant
 
 /** Protects the JSON form of a record, one line of which is one record in an export. */
@@ -102,6 +103,30 @@ class PileRecordJsonTest {
             val failure = assertFailsWith<LakePileException.InvalidArgument>("the text <$json>") { PileRecord.fromJson(json) }
             assertEquals("invalid_argument", failure.code)
             assertFalse("run" in failure.message, "the message repeats content: ${failure.message}")
+        }
+    }
+
+    @Test
+    fun aRecordWithAFieldTwiceIsRefusedWhicheverFieldItIs() {
+        val fields =
+            mapOf(
+                "id" to "\"one\"",
+                "createdAt" to "\"2026-11-22T10:00:00.000Z\"",
+                "ingestedAt" to "\"2026-11-22T10:00:07.000Z\"",
+                "updatedAt" to "\"2026-11-22T10:00:07.000Z\"",
+                "version" to "\"0193582a6b2e-0001-0000000000000002\"",
+                "deleted" to "false",
+                "data" to "{\"type\":\"run\"}",
+            )
+
+        fun text(twice: String?) =
+            fields.entries.joinToString(",", "{", "}") { (name, value) ->
+                if (name == twice) "\"$name\":$value,\"$name\":$value" else "\"$name\":$value"
+            }
+        assertEquals("one", PileRecord.fromJson(text(twice = null)).id)
+        for (name in fields.keys) {
+            val failure = assertFailsWith<LakePileException.InvalidArgument>(name) { PileRecord.fromJson(text(twice = name)) }
+            assertTrue(failure.message.endsWith("a record has the same field twice."), "$name: ${failure.message}")
         }
     }
 

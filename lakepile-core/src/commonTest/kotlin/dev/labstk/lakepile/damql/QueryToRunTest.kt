@@ -52,6 +52,17 @@ class QueryToRunTest {
     }
 
     @Test
+    fun theFaultsOfTheChecksOfALakeComeBackInTheOrderOfTheTextToo() {
+        // The source is looked at before the time zone, and stands behind it.
+        val checked = forALake("set timeZone = \"Mars/Olympus\"\nfrom `my events` | where foo(a)")
+
+        assertEquals(
+            listOf("unknown_time_zone", "invalid_collection_name", "unknown_function"),
+            checked.diagnostics.map { it.code },
+        )
+    }
+
+    @Test
     fun aDurationInMonthsOrYearsIsNoNumberAndTheHintNamesBucketAndDays() {
         val fault = DamQL.parse("from e | where a > 1mo").diagnostics.single()
 

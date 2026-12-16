@@ -256,6 +256,7 @@ class PileValidatorTest {
         val tooDeep = assertFailsWith<LakePileException.InvalidArgument> { PileLimits(nestingDepth = 128) }
         assertEquals("The limit nestingDepth must be between 1 and 127; 128 is not.", tooDeep.message)
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(keyBytes = -1) }
+        assertFailsWith<LakePileException.InvalidArgument> { PileLimits(keyBytes = 4097) }
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(batchOperations = 1_000_001) }
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(aheadOfClock = 24.hours + 1.milliseconds) }
         assertFailsWith<LakePileException.InvalidArgument> { PileLimits(aheadOfClock = 999.milliseconds) }

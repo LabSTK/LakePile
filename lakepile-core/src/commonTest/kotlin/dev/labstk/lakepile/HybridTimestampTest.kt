@@ -163,6 +163,26 @@ class HybridTimestampTest {
 
     @OptIn(InternalLakePileApi::class)
     @Test
+    fun aReadingOfTheWallClockLiesInTheYearsAStampCanHold() {
+        // The reading is also the createdAt of a record, so it has to be a time a record can have.
+        val wall = TestClock(Instant.fromEpochMilliseconds(-5))
+        val clock = HybridLogicalClock(wall, replica)
+        assertEquals(0, clock.wallMilliseconds())
+        wall.time = Instant.fromEpochMilliseconds(MAX_TIME_MILLISECONDS + 1)
+        assertEquals(MAX_TIME_MILLISECONDS, clock.wallMilliseconds())
+    }
+
+    @Test
+    fun aRandomReplicaIdUsesAllOfItsBits() {
+        // Of 200 ids, some have each bit set and some do not. That a right generator fails this has a chance of 2 to the -193.
+        val ids = List(200) { ReplicaId.random().toString().toULong(16) }
+
+        assertEquals(ULong.MAX_VALUE, ids.reduce { met, id -> met or id }, "a bit that is never set")
+        assertEquals(0UL, ids.reduce { met, id -> met and id }, "a bit that is always set")
+    }
+
+    @OptIn(InternalLakePileApi::class)
+    @Test
     fun aFullCounterMovesTheClockToTheNextMillisecondAndARestoredClockGoesOnFromItsState() {
         val wall = TestClock(Instant.fromEpochMilliseconds(1000))
         val restored = HybridLogicalClock(wall, replica, last = HybridTimestamp(5000, 0xFFFE, replica))

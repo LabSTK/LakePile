@@ -108,6 +108,7 @@ class PileValueJsonTest {
                 """{"@time":"2026-11-22T10:60:00Z"}""",
                 """{"@time":"2026-11-22T10:00:60Z"}""",
                 """{"@time":"2026-11-22T10:00:00+24:00"}""",
+                """{"@time":"2026-11-22T10:00:00+02:60"}""",
                 """{"@time":"2026-11-22T10:00:00z"}""",
                 """{"@time":"2026-11-22t10:00:00Z"}""",
                 """{"@time":"2026-11-22 10:00:00Z"}""",
@@ -207,6 +208,32 @@ class PileValueJsonTest {
             val failure = assertFailsWith<LakePileException.InvalidArgument>("the text <$json>") { PileValue.fromJson(json) }
             assertEquals("invalid_argument", failure.code)
         }
+    }
+
+    @Test
+    fun everyControlCharacterOfAsciiIsReadInAStringOnlyAsItsEscape() {
+        for (code in 0x00..0x1F) {
+            val character = Char(code)
+            assertFailsWith<LakePileException.InvalidArgument>("U+$code") { PileValue.fromJson("\"a${character}b\"") }
+            val value = PileValue.Text("a${character}b")
+            assertEquals<PileValue>(value, PileValue.fromJson(value.toJson()))
+        }
+    }
+
+    @Test
+    fun aNumberHasAtMost1024Characters() {
+        assertEquals<PileValue>(PileValue.Float(1.0), PileValue.fromJson("1." + "0".repeat(1022)))
+        val failure = assertFailsWith<LakePileException.LimitExceeded> { PileValue.fromJson("1." + "0".repeat(1023)) }
+        assertEquals("limit_exceeded", failure.code)
+    }
+
+    @Test
+    fun halfOfASurrogatePairIsWrittenAsAnEscapeSoThatTheTextIsValid() {
+        // A lake refuses such a text. A value that never enters a lake can still be printed.
+        val escape = "\\" + "ud83d"
+        assertEquals("\"a${escape}b\"", PileValue.Text("a" + Char(0xD83D) + "b").toJson())
+        assertEquals("\"a${escape}\"", PileValue.Text("a" + Char(0xD83D)).toJson())
+        assertEquals("\"" + "\\" + "ude00a\"", PileValue.Text(Char(0xDE00) + "a").toJson())
     }
 
     @Test

@@ -182,6 +182,10 @@ class PileValueTest {
             assertFailsWith<LakePileException.InvalidArgument> { PileRecord("one", content, time, outside, time, version) }
             assertFailsWith<LakePileException.InvalidArgument> { PileRecord("one", content, time, time, outside, version) }
             assertFailsWith<LakePileException.InvalidArgument> { RecordDraft("one", content, createdAt = outside) }
+            assertFailsWith<LakePileException.InvalidArgument> { PileOperation.Put("c", "one", version, outside, time, content) }
+            assertFailsWith<LakePileException.InvalidArgument> { PileOperation.Put("c", "one", version, time, outside, content) }
+            assertFailsWith<LakePileException.InvalidArgument> { PileOperation.Delete("c", "one", version, outside, time) }
+            assertFailsWith<LakePileException.InvalidArgument> { PileOperation.Delete("c", "one", version, time, outside) }
         }
         RecordDraft("one", content, createdAt = Instant.fromEpochMilliseconds(MIN_TIME_MILLISECONDS))
         RecordDraft("one", content, createdAt = Instant.fromEpochMilliseconds(MAX_TIME_MILLISECONDS))

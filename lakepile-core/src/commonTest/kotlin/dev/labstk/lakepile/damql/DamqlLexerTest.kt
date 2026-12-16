@@ -375,6 +375,8 @@ class DamqlLexerTest {
         assertEquals("There is no such date or time of day", fault("@2026-11-22T24:00:00").what)
         assertEquals("There is no such date or time of day", fault("@2026-11-22T10:60:00Z").what)
         assertEquals("There is no such date or time of day", fault("@2026-11-22T10:00:60").what)
+        assertEquals("There is no such date or time of day", fault("@2026-11-22T10:00:00+24:00").what)
+        assertEquals("There is no such date or time of day", fault("@2026-11-22T10:00:00-02:60").what)
         assertEquals("T and Z are written in upper case.", fault("@2026-11-22t10:00:00").hint)
         assertEquals("T and Z are written in upper case.", fault("@2026-11-22T10:00:00z").hint)
         assertEquals("This is not a time", fault("@2026-11-22T10:00:00.1234567890").what)
