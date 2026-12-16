@@ -19,7 +19,10 @@ public interface LakePile : AutoCloseable {
     /** The collections of this lake, by name. */
     public suspend fun collections(): List<CollectionInfo>
 
-    /** Removes the collection [name] with everything in it. Does nothing when there is no such collection. */
+    /**
+     * Removes the collection [name] with everything in it, also what the lake keeps of records that
+     * were deleted. Does nothing when there is no such collection.
+     */
     public suspend fun dropCollection(name: String)
 
     /**
@@ -196,6 +199,10 @@ public interface PileCollection {
     /**
      * Deletes every record and keeps the collection. Returns how many were deleted. A very large
      * collection is emptied in several steps; when the call fails halfway, call it again.
+     *
+     * The lake keeps a small mark of every record that was deleted, here and by [delete], so that an
+     * old copy of it that arrives later does not bring it back. The marks stay until the collection
+     * is dropped: to start over with data that nobody else has, use [LakePile.dropCollection].
      */
     public suspend fun clear(): Long
 

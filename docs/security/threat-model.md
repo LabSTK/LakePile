@@ -203,7 +203,9 @@ What holds, and where it stops:
   a runtime needs several times as much to hold the same data.
 - **Not covered: the memory of the lake in memory.** It keeps its records sorted by arrival for
   the queries that ask, next to the records themselves. That is the engine's own, and outside
-  the limit on what a query holds.
+  the limit on what a query holds. It also keeps a mark of every record that was deleted, until
+  the collection is dropped: some two hundred bytes each, and nothing bounds their number. They
+  are no part of what it sorts (0.1.11), so they cost a query little.
 - **Searching a text is fast by how it is written, and no test times it.** `contains` never
   goes back in the text it searches. The tests hold it to the right answers on the texts that
   make a naive search slow; they measure no time, because no test here does.

@@ -59,7 +59,7 @@ internal class InMemoryStorageEngine : StorageEngine {
             val collections = HashMap(current.collections)
             for ((name, rows) in changed) collections[name] = (collections[name] ?: RowTable.EMPTY).with(rows)
             val next = State(current.sequence + 1, collections)
-            state.value = next
+            replace(current, next)
             events.tryEmit(CommitEvent(next.sequence, changed.keys.toSet(), applied))
             CommitResult(next.sequence, applied.size)
         }
@@ -69,7 +69,7 @@ internal class InMemoryStorageEngine : StorageEngine {
             val current = state.value
             if (name !in current.collections) return@withLock CommitResult(current.sequence, 0)
             val next = State(current.sequence + 1, current.collections - name)
-            state.value = next
+            replace(current, next)
             events.tryEmit(CommitEvent(next.sequence, setOf(name), emptyList()))
             CommitResult(next.sequence, 0)
         }
@@ -78,11 +78,33 @@ internal class InMemoryStorageEngine : StorageEngine {
 
     override suspend fun flush() = Unit
 
-    override fun close() = Unit
+    /** Lets go of every record. A reader that has its snapshot goes on with it. */
+    override fun close() {
+        state.value = State(state.value.sequence, emptyMap(), closed = true)
+    }
+
+    /**
+     * Makes [next] the lake, unless it was closed since [current] was read: a commit that was running
+     * then must not bring its records back. Only one commit runs at a time, so nothing else is in between.
+     */
+    private fun replace(
+        current: State,
+        next: State,
+    ) {
+        if (!current.closed) state.compareAndSet(current, next)
+    }
+
+    /** How many rows of [collection] are kept sorted by arrival. For the test that deletions are not among them. */
+    internal fun rowsSortedByArrival(collection: String): Int =
+        state.value.collections[collection]
+            ?.byArrival
+            ?.size ?: 0
 
     private class State(
         val sequence: Long,
         val collections: Map<String, RowTable>,
+        /** Whether the engine was closed. It then stays as it is. */
+        val closed: Boolean = false,
     )
 
     private class Snapshot(
@@ -107,13 +129,13 @@ internal class InMemoryStorageEngine : StorageEngine {
         ): Sequence<StoredRow> {
             val table = state.collections[collection] ?: return emptySequence()
             val ids = spec.ids
-            val byArrival = spec.order == ScanOrder.Arrival || spec.order == ScanOrder.ArrivalReversed
-            // The table keeps its rows in the order of arrival, once somebody has asked for it.
+            // The table keeps its live rows in the order of arrival, once somebody has asked for it.
+            val byArrival = !spec.includeDeleted && (spec.order == ScanOrder.Arrival || spec.order == ScanOrder.ArrivalReversed)
             val candidates: Sequence<Row> =
                 when {
                     ids != null -> ids.asSequence().mapNotNull { table.get(it) }
-                    spec.order == ScanOrder.Arrival -> table.byArrival.asSequence()
-                    spec.order == ScanOrder.ArrivalReversed -> fromTheLastArrivalBack(table.byArrival)
+                    byArrival && spec.order == ScanOrder.Arrival -> table.byArrival.asSequence()
+                    byArrival -> fromTheLastArrivalBack(table.byArrival)
                     else -> table.all()
                 }
             val wanted =
@@ -164,8 +186,12 @@ internal class InMemoryStorageEngine : StorageEngine {
 
         fun all(): Sequence<Row> = buckets.asSequence().filterNotNull().flatMap { it.values }
 
-        /** Every row, deletions included, in the order of arrival. Worked out when it is first asked for, and kept. */
-        val byArrival: List<Row> by lazy { all().sortedWith(BY_ARRIVAL).toList() }
+        /**
+         * Every row that is no deletion, in the order of arrival. Worked out when it is first asked
+         * for, and kept. Deletions stay in the table for good, and there can be many more of them
+         * than records.
+         */
+        val byArrival: List<Row> by lazy { all().filterNot { it.deleted }.sortedWith(BY_ARRIVAL).toList() }
 
         fun with(rows: Map<String, Row>): RowTable {
             val changedBuckets = buckets.copyOf()
