@@ -7,6 +7,8 @@ import dev.labstk.lakepile.buildlogic.guide.CheckGuideSnippetsTask
 import dev.labstk.lakepile.buildlogic.guide.UpdateGuideSnippetsTask
 import dev.labstk.lakepile.buildlogic.switchProperty
 import dev.labstk.lakepile.buildlogic.verification.UpdateVerificationMetadataTask
+import dev.labstk.lakepile.buildlogic.versions.CheckVersionStatementsTask
+import dev.labstk.lakepile.buildlogic.versions.VersionStatement
 
 plugins {
     base
@@ -73,6 +75,28 @@ val checkDirectionMarks =
 
 tasks.named("check") {
     dependsOn(checkDirectionMarks)
+}
+
+// The places that say which version this is. A new version changes them all, and `check` finds the one that was forgotten.
+val checkVersionStatements =
+    tasks.register<CheckVersionStatementsTask>("checkVersionStatements") {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Checks that the documents and the lakepile-android build name the version of this build."
+        version = providers.gradleProperty("version")
+        statements =
+            listOf(
+                VersionStatement("lakepile-android/gradle.properties", "\nversion=VERSION\n"),
+                VersionStatement("docs/guide/store-anything.md", "implementation(\"dev.labstk.lakepile:lakepile:VERSION\")"),
+                VersionStatement("docs/spec/damql.md", "Status: version VERSION."),
+                VersionStatement("docs/spec/data-model.md", "Status: version VERSION."),
+                VersionStatement("docs/security/threat-model.md", "as of\nversion VERSION most controls"),
+            )
+        repositoryDirectory = layout.projectDirectory
+        report = layout.buildDirectory.file("reports/version-statements/report.txt")
+    }
+
+tasks.named("check") {
+    dependsOn(checkVersionStatements)
 }
 
 val isMacOs = providers.systemProperty("os.name").map { it.startsWith("Mac", ignoreCase = true) }

@@ -4,7 +4,7 @@ This is the normative description of what a record is, as built. Where it and th
 one of them has a bug. It covers values, their order, their JSON form, records, operations,
 version stamps, and the limits on what a lake accepts.
 
-Status: version 0.1.7. Everything here can still change between `0.x` versions.
+Status: version 0.1.10. Everything here can still change between `0.x` versions.
 
 ## 1. Values
 
@@ -105,7 +105,10 @@ The reader accepts JSON as RFC 8259 defines it, and in addition:
   leading `+` or a leading zero is refused, as is any text after the value.
 
 Every refusal is `invalid_argument` unless stated. No message repeats any of the text read; it
-gives the position of the fault as a character number counted from 1.
+gives the position of the fault as a character number counted from 1: where a key stands the
+second time, where a number, a string or an object with `@time` starts. Two refusals have no
+position, because there is no text yet: bytes that are not UTF-8, and a `JsonElement` that is
+nested too deep.
 
 ### RFC 3339 times
 
