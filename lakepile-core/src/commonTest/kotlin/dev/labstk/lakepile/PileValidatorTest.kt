@@ -126,6 +126,27 @@ class PileValidatorTest {
     }
 
     @Test
+    fun aValueThatUsesItsPartsManyTimesIsMeasuredNoFurtherThanAnyRecordCanBe() {
+        // Each object holds the one before it twice: a few objects in memory, and 2 to the 60 of them as JSON. Only code can make one.
+        var value = pileObject { "n" to 1 }
+        repeat(60) {
+            val inner = value
+            value =
+                pileObject {
+                    "a" to inner
+                    "b" to inner
+                }
+        }
+
+        val failure = assertFailsWith<LakePileException.LimitExceeded> { PileValidator(PileLimits.Default).content("events", "one", value) }
+
+        assertEquals(
+            "Record 'one' in collection 'events' is more than 16777216 bytes as JSON; the limit is 1048576 bytes.",
+            failure.message,
+        )
+    }
+
+    @Test
     fun nestingFieldNamesAndBatchesEachHaveALimitThatIsEnforcedAtItsEdge() {
         val limited = PileValidator(PileLimits(nestingDepth = 2, keyBytes = 4, batchOperations = 5))
         limited.content("events", "one", pileObject { "abcd" to pileListOf(1) })

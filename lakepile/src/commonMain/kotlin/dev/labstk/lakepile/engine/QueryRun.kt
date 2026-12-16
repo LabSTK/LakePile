@@ -23,6 +23,7 @@ import dev.labstk.lakepile.compareByCodePoint
 import dev.labstk.lakepile.failureOf
 import dev.labstk.lakepile.jsonBytes
 import dev.labstk.lakepile.printable
+import dev.labstk.lakepile.readOnly
 import dev.labstk.lakepile.utf8Bytes
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.ensureActive
@@ -336,9 +337,11 @@ internal class QueryRun(
         QueryStatistics(
             budget.rowsScanned,
             returned,
-            plan.comparisons.flatMap { comparison ->
-                comparison.mismatches.map { (kinds, rows) -> KindMismatch(comparison.expr.toString(), kinds.first, kinds.second, rows) }
-            },
+            readOnly(
+                plan.comparisons.flatMap { comparison ->
+                    comparison.mismatches.map { (kinds, rows) -> KindMismatch(comparison.expr.toString(), kinds.first, kinds.second, rows) }
+                },
+            ),
         )
 
     /** The warnings of the run: the first hundred, comparisons before sums, each kind in the order of the query. */

@@ -13,6 +13,7 @@ import dev.labstk.lakepile.QueryParams
 import dev.labstk.lakepile.readTime
 import dev.labstk.lakepile.timeOfMilliseconds
 import dev.labstk.lakepile.utf8Bytes
+import kotlin.math.abs
 import kotlin.math.ceil
 import kotlin.math.floor
 import kotlin.math.truncate
@@ -613,14 +614,11 @@ private fun wholeOf(value: Double): PileValue =
 
 /** The nearest whole number; a number halfway between two goes away from zero. */
 private fun rounded(value: Double): Double {
-    val below = floor(value)
-    val above = value - below
-    return when {
-        above > 0.5 -> below + 1
-        above < 0.5 -> below
-        value >= 0 -> below + 1
-        else -> below
-    }
+    // Of the number without its sign: below 0 the part above the next lower whole number would itself be rounded.
+    val size = abs(value)
+    val below = floor(size)
+    val rounded = if (size - below >= 0.5) below + 1 else below
+    return if (value < 0 && rounded != 0.0) -rounded else rounded
 }
 
 private val POWERS_OF_TEN = doubleArrayOf(1e0, 1e1, 1e2, 1e3, 1e4, 1e5, 1e6, 1e7, 1e8, 1e9, 1e10, 1e11, 1e12, 1e13, 1e14, 1e15)
@@ -813,35 +811,65 @@ private fun strictFunction(
 ): (Array<PileValue>) -> PileValue =
     when (name) {
         "+" -> function { sum(it[0], it[1]) }
+
         "-" -> if (count == 1) function { negated(it[0]) } else function { difference(it[0], it[1]) }
+
         "*" -> function { product(it[0], it[1]) }
+
         "/" -> function { quotient(it[0], it[1]) }
+
         "%" -> function { remainder(it[0], it[1]) }
+
         "!=" -> function { bool(!sameValue(it[0], it[1])).also { _ -> budget.compared(it[0], it[1]) } }
+
         "=~" -> onTexts(withoutCase = true) { left, right -> left == right }
+
         "in" -> function { holdsAnEqual(it[1], it[0], budget) }
+
         "has" -> function { holdsAnEqual(it[0], it[1], budget) }
+
         "contains" -> onTexts(withoutCase = true, ::containsText)
+
         "containsCaseSensitive" -> onTexts(withoutCase = false, ::containsText)
+
         "startsWith" -> onTexts(withoutCase = true) { text, start -> text.startsWith(start) }
+
         "startsWithCaseSensitive" -> onTexts(withoutCase = false) { text, start -> text.startsWith(start) }
+
         "endsWith" -> onTexts(withoutCase = true) { text, end -> text.endsWith(end) }
+
         "endsWithCaseSensitive" -> onTexts(withoutCase = false) { text, end -> text.endsWith(end) }
+
         "like" -> like(withoutCase = true, budget)
+
         "likeCaseSensitive" -> like(withoutCase = false, budget)
+
         "lower" -> ofText { text -> madeText(budget, text.value.length) { text.value.lowercase() } }
+
         "upper" -> ofText { text -> madeText(budget, text.value.length) { text.value.uppercase() } }
+
         "trim" -> ofText { text -> partOf(text, trimmedRange(text.value), budget) }
+
         "len" -> function { length(it[0]) }
+
         "substr" -> function { substr(it, budget) }
+
         "abs" -> function { absolute(it[0]) }
+
         "floor" -> function { toWhole(it[0], ::floor) }
+
         "ceil" -> function { toWhole(it[0], ::ceil) }
+
         "round" -> if (count == 1) function { toWhole(it[0], ::rounded) } else function { roundedTo(it[0], it[1]) }
+
         "toInt" -> function { toInt(it[0]) }
+
         "toFloat" -> function { toFloat(it[0]) }
+
         "time" -> function { toTime(it[0]) }
-        else -> function { PileValue.Null }
+
+        // Only a fault of LakePile comes here. Null would be an answer, and a wrong one.
+        else -> error("'$name' is no function that can be worked out")
     }
 
 private fun length(value: PileValue): PileValue =
@@ -854,6 +882,6 @@ private fun length(value: PileValue): PileValue =
 private fun absolute(value: PileValue): PileValue =
     when (value) {
         is PileValue.Int -> if (value.value < 0) whole(subtracted(0, value.value)) else value
-        is PileValue.Float -> PileValue.Float(kotlin.math.abs(value.value))
+        is PileValue.Float -> PileValue.Float(abs(value.value))
         else -> PileValue.Null
     }

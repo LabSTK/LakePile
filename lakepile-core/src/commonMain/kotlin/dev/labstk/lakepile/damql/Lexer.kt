@@ -359,11 +359,13 @@ internal class Lexer(
                         }
                     if (decoded == null) {
                         val escapes = if (isName) "\\` \\\" \\\\" else "\\\" \\\\"
+                        // A character of two units is marked as a whole, so that nobody cuts the text in the middle of it.
+                        val isAPair = escaped.isHighSurrogate() && text.getOrNull(index + 2)?.isLowSurrogate() == true
                         return fail(
                             "Unknown escape in a $noun",
                             "The escapes are $escapes \\/ \\b \\f \\n \\r \\t and \\u with four hex digits.",
                             index,
-                            index + 2,
+                            index + if (isAPair) 3 else 2,
                         )
                     }
                     content.append(decoded)

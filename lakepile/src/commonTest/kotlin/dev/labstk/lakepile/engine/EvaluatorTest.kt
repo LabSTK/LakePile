@@ -1,5 +1,6 @@
 package dev.labstk.lakepile.engine
 
+import dev.labstk.lakepile.Expr
 import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.QueryParams
@@ -426,6 +427,14 @@ class EvaluatorTest {
         "round(2.4)" gives 2
         "round(-2.6)" gives -3
         "round(0.49999999999999994)" gives 0
+        // The largest number below a half goes to 0 on both sides of 0.
+        "round(-0.49999999999999994)" gives 0
+        "round(-0.049999999999999996, 1)" gives 0.0
+        "round(0.049999999999999996, 1)" gives 0.0
+        "round(-0.4)" gives 0
+        "round(-0.5)" gives -1
+        "round(-3.5)" gives -4
+        "round(-3.4, 0)" gives -3.0
         "round(int)" gives 7
         "round(-1e19)" gives null
         "round(text)" gives null
@@ -508,6 +517,46 @@ class EvaluatorTest {
         "list.name" gives Missing
         "absent" gives Missing
         "nothing" gives null
+    }
+
+    @Test
+    fun aFunctionWithoutAMeaningFailsAndIsNotTakenForNull() {
+        // The checks refuse a name that is no function. One that they know and the evaluator does not is a fault of LakePile.
+        val failure =
+            assertFailsWith<IllegalStateException> { ExprCompiler(QueryParams.Empty, now).compile(Expr.Call("frobnicate", emptyList())) }
+        assertEquals("'frobnicate' is no function that can be worked out", failure.message)
+
+        // Every function of the specification has a meaning (docs/spec/damql.md §6).
+        val calls =
+            listOf(
+                "exists(int)",
+                "if(yes, 1, 2)",
+                "lower(text)",
+                "upper(text)",
+                "trim(text)",
+                "len(text)",
+                "concat(text, text)",
+                "substr(text, 1)",
+                "substr(text, 1, 2)",
+                "abs(int)",
+                "floor(int)",
+                "ceil(int)",
+                "toInt(int)",
+                "toFloat(int)",
+                "round(int)",
+                "round(int, 1)",
+                "now()",
+                "time(time)",
+                "year(time)",
+                "month(time)",
+                "day(time)",
+                "weekday(time)",
+                "hour(time)",
+                "bucket(time, 1d)",
+                "has(list, 1)",
+                "typeOf(int)",
+            )
+        for (call in calls) assertTrue(valueOf(call) != PileValue.Null, call)
     }
 
     @Test

@@ -499,6 +499,14 @@ class DamqlParserTest {
             missing.message,
         )
 
+        // In parentheses it is the parameter that is marked, and not the parenthesis in front of it.
+        for (text in listOf("from e | where (:typo) == 1", "from e | where ( (\n\n:typo ) ) == 1", "from e | where a == (b + (:typo))")) {
+            val inParentheses = finding(text, queryParamsOf("a" to 1))
+            assertEquals(":typo", marked(text, inParentheses), text)
+        }
+        val column = "from e | project a | where (b) == 1"
+        assertEquals("b", marked(column, finding(column)))
+
         val twice = "from e | project a, x.a"
         assertEquals("duplicate_column", finding(twice).code)
         assertEquals("x.a", marked(twice, finding(twice)))

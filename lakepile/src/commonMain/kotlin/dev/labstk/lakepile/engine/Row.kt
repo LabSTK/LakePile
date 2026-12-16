@@ -102,11 +102,13 @@ internal class ColumnRow(
  * A row that is still a record. Its content is read from storage only as far as it is asked
  * for. [changes] are the columns that an `extend` set, in the order it set them: a name with no
  * value there is a column that was taken away. They are not changed once the row is handed on:
- * only `extended` writes to them, while it makes the row.
+ * only `extended` writes to them, while it makes the row. [cameBack] are the names that were taken
+ * away and set again since: each is a new column, and stands behind what the record has.
  */
 internal class RecordRow(
     val stored: StoredRow,
     private val changes: Map<String, PileValue?>? = null,
+    private val cameBack: Set<String> = emptySet(),
 ) : Row() {
     override fun column(name: String): PileValue? {
         if (changes != null && changes.containsKey(name)) return changes[name]
@@ -122,15 +124,16 @@ internal class RecordRow(
 
     /**
      * The four names of the record first, then the fields of its content in their order, then
-     * what was added. A column that was replaced stands where the one it replaced stood. `_data`
+     * what was added. A column that was replaced stands where the one it replaced stood, and one
+     * that was taken away and set again is one that was added. `_data`
      * is not written out: it would repeat the content. Nor is a field of the content that has
      * one of the five names of a record: in a query that name means the record's own.
      */
     override fun toObject(): PileValue.Object {
         val columns = LinkedHashMap<String, PileValue>()
-        for (name in NAMES_WRITTEN_OUT) column(name)?.let { columns[name] = it }
+        for (name in NAMES_WRITTEN_OUT) if (name !in cameBack) column(name)?.let { columns[name] = it }
         for ((name, value) in stored.payload().fields) {
-            if (name in NAMES_OF_A_RECORD) continue
+            if (name in NAMES_OF_A_RECORD || name in cameBack) continue
             if (changes != null && changes.containsKey(name)) changes[name]?.let { columns[name] = it } else columns[name] = value
         }
         if (changes != null) {
@@ -160,8 +163,17 @@ internal class RecordRow(
         budget.worked((changes?.size ?: 0).toLong() + columns.size)
         val changed = LinkedHashMap<String, PileValue?>()
         if (changes != null) changed.putAll(changes)
-        val extended = RecordRow(stored, changed)
-        for ((name, expr) in columns) changed[name] = expr.value(extended)
+        val back = LinkedHashSet(cameBack)
+        val extended = RecordRow(stored, changed, back)
+        for ((name, expr) in columns) {
+            val value = expr.value(extended)
+            if (value != null && name in changed && changed[name] == null) {
+                // Set again after it was taken away: from the place it had in the changes it goes to their end.
+                changed.remove(name)
+                back.add(name)
+            }
+            changed[name] = value
+        }
         return extended
     }
 }

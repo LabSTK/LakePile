@@ -107,6 +107,18 @@ class PileRecordJsonTest {
     }
 
     @Test
+    fun aVersionOfARecordThatIsNoStampIsRefusedWithItsPlace() {
+        for (version in listOf("soon", "0193582A6B2E-0001-0000000000000002", "ffffffffffff-0001-0000000000000002")) {
+            val failure = assertFailsWith<LakePileException.InvalidArgument>(version) { PileRecord.fromJson("{\"version\":\"$version\"}") }
+            assertEquals(
+                "The JSON text is not valid at character 12: 'version' is not a version stamp: 12, 4 and 16 lowercase hex digits " +
+                    "with '-' between them, not after the year 9999.",
+                failure.message,
+            )
+        }
+    }
+
+    @Test
     fun aRecordWithAFieldTwiceIsRefusedWhicheverFieldItIs() {
         val fields =
             mapOf(

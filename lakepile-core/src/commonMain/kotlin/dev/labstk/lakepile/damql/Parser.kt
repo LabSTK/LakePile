@@ -916,8 +916,10 @@ internal class Parser(
         val close = current
         advance()
         leave()
-        // Parentheses are no level of the expression: they only say how it groups.
-        return Parsed(inner.expr, ExprSpans(Span(open.start, close.end), inner.spans.name, inner.spans.children), inner.depth)
+        // Parentheses are no level of the expression: they only say how it groups. A field or a parameter has no name of its
+        // own in the spans, and what is wrong with it stands where it stands, and not at the parenthesis.
+        val name = inner.spans.name ?: inner.spans.span
+        return Parsed(inner.expr, ExprSpans(Span(open.start, close.end), name, inner.spans.children), inner.depth)
     }
 
     /** A word where an operand starts: `true`, `false` or `null`, the name of a function, or the start of a path. */

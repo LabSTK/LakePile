@@ -5,6 +5,9 @@ internal abstract class JsonSink {
     abstract fun append(text: String)
 
     abstract fun append(character: Char)
+
+    /** Whether nothing more is wanted. The writer then stops at the next item of a list or an object. */
+    open val isFull: Boolean get() = false
 }
 
 internal class StringJsonSink : JsonSink() {
@@ -23,11 +26,16 @@ internal class StringJsonSink : JsonSink() {
 
 /**
  * Counts the UTF-8 bytes of the JSON written into it. The writer escapes half surrogate pairs,
- * so every character that arrives here can be counted on its own.
+ * so every character that arrives here can be counted on its own. It wants no more once it has
+ * counted more than [most].
  */
-internal class CountingJsonSink : JsonSink() {
+internal class CountingJsonSink(
+    private val most: Long = Long.MAX_VALUE,
+) : JsonSink() {
     var bytes: Long = 0
         private set
+
+    override val isFull: Boolean get() = bytes > most
 
     override fun append(text: String) {
         for (character in text) append(character)
@@ -91,6 +99,7 @@ internal fun writeJson(
             sink.append('[')
             var first = true
             for (item in value.items) {
+                if (sink.isFull) return
                 if (!first) sink.append(',')
                 first = false
                 writeJson(item, sink, plain)
@@ -102,6 +111,7 @@ internal fun writeJson(
             sink.append('{')
             var first = true
             for ((key, item) in value.fields) {
+                if (sink.isFull) return
                 if (!first) sink.append(',')
                 first = false
                 writeJsonString(escapedKey(key), sink)

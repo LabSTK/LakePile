@@ -82,18 +82,23 @@ public data class HybridTimestamp
              * and so does a stamp after the year 9999.
              */
             @Throws(LakePileException::class)
-            public fun parse(text: String): HybridTimestamp {
+            public fun parse(text: String): HybridTimestamp =
+                parseOrNull(text) ?: throw LakePileException.InvalidArgument(
+                    "A version stamp is written as 12, 4 and 16 lowercase hex digits with '-' between them, and does not lie " +
+                        "after the year 9999; this text is not one.",
+                )
+
+            /** The stamp that [text] is, or `null` when it is none. */
+            internal fun parseOrNull(text: String): HybridTimestamp? {
                 if (text.length == TEXT_LENGTH && text[12] == '-' && text[17] == '-') {
                     val milliseconds = unhex(text, 0, 12)
                     val counter = unhex(text, 13, 4)
                     val replica = unhex(text, 18, 16)
-                    if (milliseconds != null && counter != null && replica != null) {
+                    if (milliseconds != null && milliseconds <= MAX_MILLISECONDS.toULong() && counter != null && replica != null) {
                         return HybridTimestamp(milliseconds.toLong(), counter.toInt(), ReplicaId(replica.toLong()))
                     }
                 }
-                throw LakePileException.InvalidArgument(
-                    "A version stamp is written as 12, 4 and 16 lowercase hex digits with '-' between them; this text is not.",
-                )
+                return null
             }
         }
     }

@@ -12,6 +12,10 @@ public fun columnName(column: Named): String? = column.name ?: derivedName(colum
 @InternalLakePileApi
 public fun columnName(aggregate: Aggregate): String = derivedName(aggregate)
 
+/** A copy of [list] that cannot be changed, also not through a cast or from Java. */
+@InternalLakePileApi
+public fun <T> readOnly(list: List<T>): List<T> = frozen(list)
+
 /** The size of [value] as the data model counts the size of a record: the bytes of its compact JSON as UTF-8. */
 @InternalLakePileApi
 public fun jsonBytes(value: PileValue): Long {

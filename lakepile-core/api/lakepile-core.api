@@ -929,6 +929,7 @@ public final class dev/labstk/lakepile/QueryInternalsKt {
 	public static final fun columnName (Ldev/labstk/lakepile/Aggregate;)Ljava/lang/String;
 	public static final fun columnName (Ldev/labstk/lakepile/Named;)Ljava/lang/String;
 	public static final fun jsonBytes (Ldev/labstk/lakepile/PileValue;)J
+	public static final fun readOnly (Ljava/util/List;)Ljava/util/List;
 	public static final fun readTime (Ljava/lang/String;)Ldev/labstk/lakepile/PileValue$Time;
 	public static final fun timeOfMilliseconds (J)Ldev/labstk/lakepile/PileValue$Time;
 	public static final fun utf8Bytes (Ljava/lang/String;)J

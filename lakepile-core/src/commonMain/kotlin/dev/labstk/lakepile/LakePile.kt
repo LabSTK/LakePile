@@ -9,6 +9,11 @@ import kotlin.time.Instant
  *
  * Every call is safe from the main thread. Close the lake when done with it; a call after
  * [close] fails with `closed`.
+ *
+ * A write that is cancelled while it runs is made as a whole or not at all, and its caller cannot
+ * know which of the two. To be sure, write again with [PileCollection.insert] or
+ * [PileCollection.put], which can be repeated. [PileCollection.add] cannot: it would store a second
+ * record.
  */
 public interface LakePile : AutoCloseable {
     /**
@@ -33,6 +38,10 @@ public interface LakePile : AutoCloseable {
      * Makes several changes, to one collection or to several, as one: either all of them
      * happen or none does. A change that fails (`already_exists`, `not_found`) makes the whole
      * batch fail.
+     *
+     * The block collects the changes and waits for nothing. It runs while the lake holds its writer,
+     * so a write made in it in any other way, through `runBlocking` for one, waits for itself, and
+     * every later write waits with it.
      */
     @Throws(LakePileException::class, CancellationException::class)
     public suspend fun batch(block: BatchScope.() -> Unit): CommitInfo
@@ -89,7 +98,8 @@ public interface LakePile : AutoCloseable {
     /**
      * Runs a query as [query] does and gives, in place of its rows, what the lake did to answer
      * it: the steps, with the number of rows that went through each. It costs what running the
-     * query costs, and is held to the same limits.
+     * query costs, and is held to the same limits but one: it gives no rows, so `rowsReturned`
+     * does not hold for it.
      *
      * [timeZone] is the time zone the query runs in. Default `null`: the one the text sets, and
      * UTC when it sets none.

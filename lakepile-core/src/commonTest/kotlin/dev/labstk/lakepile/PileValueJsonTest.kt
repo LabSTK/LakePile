@@ -68,7 +68,7 @@ class PileValueJsonTest {
     fun aWholeNumberOutsideSixtyFourBitsIsRefusedAndNotRounded() {
         val failure = assertFailsWith<LakePileException.InvalidArgument> { PileValue.fromJson("""{"n":9223372036854775808}""") }
 
-        assertEquals("A whole number in the JSON text does not fit in 64 bits.", failure.message)
+        assertEquals("A whole number in the JSON text does not fit in 64 bits, at character 6.", failure.message)
         assertEquals(
             "Write it with a fraction or an exponent to store it as a fractional number, or store it as text.",
             failure.hint,
@@ -125,7 +125,7 @@ class PileValueJsonTest {
             val failure = assertFailsWith<LakePileException.InvalidArgument>(json) { PileValue.fromJson(json) }
             assertEquals(
                 "An object with the key '@time' must have that key only, and its value must be an RFC 3339 time " +
-                    "such as \"2026-11-22T10:00:00.000Z\".",
+                    "such as \"2026-11-22T10:00:00.000Z\". This one starts at character 1.",
                 failure.message,
                 json,
             )
@@ -287,6 +287,30 @@ class PileValueJsonTest {
         for (tooDeep in listOf(nested(129), nested(129, inObjects = true), nested(100_000), nested(100_000, inObjects = true))) {
             val failure = assertFailsWith<LakePileException.LimitExceeded> { tooDeep.toPileValue() }
             assertEquals("A value is nested more than 128 levels deep.", failure.message)
+        }
+    }
+
+    @Test
+    fun everyRefusalOfATextSaysAtWhichCharacterTheFaultStarts() {
+        val faults =
+            mapOf(
+                "{\"a\":1,}" to 8,
+                "[1 2]" to 4,
+                // A key that is there already, where it stands the second time, and not behind its value.
+                "{\"a\":1,\"b\":2,\"a\":[1,2,3]}" to 14,
+                "{\"@time\":\"2026-11-22T10:00:00Z\",\"@time\":1}" to 33,
+                "[0, 9223372036854775808]" to 5,
+                "[0, 1e999]" to 5,
+                "[0, 1.${"0".repeat(1023)}]" to 5,
+                "[0, {\"@time\":\"soon\"}]" to 5,
+                "[0, {\"@end\":1}]" to 6,
+                "[0, \"half \\ud83d\"]" to 5,
+                "[".repeat(129) to 129,
+            )
+        for ((json, character) in faults) {
+            val failure = assertFailsWith<LakePileException>(json.take(60)) { PileValue.fromJson(json) }
+            val said = Regex("""at character (\d+)""").find(failure.message)?.groupValues?.get(1)
+            assertEquals("$character", said, "${json.take(60)}: ${failure.message}")
         }
     }
 

@@ -352,9 +352,11 @@ internal fun timeOutOfRange(): LakePileException =
         "Check the unit of the number the time was made from: seconds and milliseconds are easily mixed up.",
     )
 
-internal fun nestingTooDeep(): LakePileException =
+/** [character] is the place in a JSON text at which the value goes too deep, counted from 1, when it came from one. */
+internal fun nestingTooDeep(character: Int? = null): LakePileException =
     LakePileException.LimitExceeded(
-        "A value is nested more than ${PileValue.MAX_NESTING_DEPTH} levels deep.",
+        "A value is nested more than ${PileValue.MAX_NESTING_DEPTH} levels deep" +
+            (if (character == null) "." else ", at character $character."),
         "Flatten the structure. No value can be nested deeper, and a lake takes a record of at most ${PileLimits.MAX_NESTING_DEPTH} levels.",
     )
 

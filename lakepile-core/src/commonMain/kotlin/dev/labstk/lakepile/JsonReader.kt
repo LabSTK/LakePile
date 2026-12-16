@@ -78,6 +78,7 @@ internal class JsonReader(
     }
 
     private fun readObject(): PileValue {
+        val start = position
         enter()
         position++ // {
         val fields = LinkedHashMap<String, PileValue>()
@@ -90,6 +91,7 @@ internal class JsonReader(
             while (true) {
                 skipWhitespace()
                 if (peek() != '"') fail("an object key should start here")
+                val keyStart = position
                 val writtenKey = readString()
                 skipWhitespace()
                 expect(':')
@@ -97,21 +99,22 @@ internal class JsonReader(
                 val value = readValue()
                 when {
                     writtenKey == "@time" -> {
-                        if (hasTimeKey) fail("an object has the same key twice")
+                        if (hasTimeKey) fail("an object has the same key twice", keyStart)
                         hasTimeKey = true
                         timeValue = value
                     }
 
                     writtenKey == "@end" -> {
                         throw LakePileException.InvalidArgument(
-                            "The key '@end' has a meaning of its own in LakePile's JSON and cannot be a field as it is written.",
+                            "The key '@end', at character ${keyStart + 1}, has a meaning of its own in LakePile's JSON " +
+                                "and cannot be a field as it is written.",
                             "To store a field that is really named '@end', write the key as '@@end'.",
                         )
                     }
 
                     else -> {
                         val key = if (writtenKey.startsWith("@@")) writtenKey.substring(1) else writtenKey
-                        if (key in fields) fail("an object has the same key twice")
+                        if (key in fields) fail("an object has the same key twice", keyStart)
                         fields[key] = value
                     }
                 }
@@ -135,7 +138,7 @@ internal class JsonReader(
         leave()
         if (!hasTimeKey) return PileValue.Object(fields)
         val time = if (fields.isEmpty() && timeValue is PileValue.Text) parseTime(timeValue.value) else null
-        return PileValue.Time(time ?: throw malformedTime())
+        return PileValue.Time(time ?: throw malformedTime(start))
     }
 
     private fun readList(): PileValue {
@@ -214,7 +217,12 @@ internal class JsonReader(
 
                     "version" -> {
                         if (version != null) fail("a record has the same field twice")
-                        version = HybridTimestamp.parse(readTextField())
+                        val start = position
+                        version = HybridTimestamp.parseOrNull(readTextField()) ?: fail(
+                            "'version' is not a version stamp: 12, 4 and 16 lowercase hex digits with '-' between them, " +
+                                "not after the year 9999",
+                            start,
+                        )
                     }
 
                     "deleted" -> {
@@ -281,6 +289,7 @@ internal class JsonReader(
 
     /** Reads a string that starts at the current position, which holds its opening quote. */
     private fun readString(): String {
+        val opening = position
         position++ // "
         val start = position
         var built: StringBuilder? = null
@@ -291,7 +300,7 @@ internal class JsonReader(
                 character == '"' -> {
                     val result = built?.toString() ?: text.substring(start, position)
                     position++
-                    if (utf8Length(result) < 0) fail("a string holds half of a surrogate pair")
+                    if (utf8Length(result) < 0) fail("a string holds half of a surrogate pair", opening)
                     return result
                 }
 
@@ -367,20 +376,24 @@ internal class JsonReader(
             skipDigits()
         }
         if (position - start > LONGEST_NUMBER) {
-            throw LakePileException.LimitExceeded("A number in the JSON text is written with more than $LONGEST_NUMBER characters.")
+            throw LakePileException.LimitExceeded(
+                "A number in the JSON text is written with more than $LONGEST_NUMBER characters, at character ${start + 1}.",
+            )
         }
         val number = text.substring(start, position)
         if (whole) {
             val value =
                 number.toLongOrNull() ?: throw LakePileException.InvalidArgument(
-                    "A whole number in the JSON text does not fit in 64 bits.",
+                    "A whole number in the JSON text does not fit in 64 bits, at character ${start + 1}.",
                     "Write it with a fraction or an exponent to store it as a fractional number, or store it as text.",
                 )
             return PileValue.Int(value)
         }
         val value = number.toDouble()
         if (value.isInfinite() || value.isNaN()) {
-            throw LakePileException.InvalidArgument("A number in the JSON text is too large for a 64-bit fractional number.")
+            throw LakePileException.InvalidArgument(
+                "A number in the JSON text is too large for a 64-bit fractional number, at character ${start + 1}.",
+            )
         }
         return PileValue.Float(value)
     }
@@ -412,20 +425,23 @@ internal class JsonReader(
 
     private fun enter() {
         depth++
-        if (depth > PileValue.MAX_NESTING_DEPTH) throw nestingTooDeep()
+        if (depth > PileValue.MAX_NESTING_DEPTH) throw nestingTooDeep(position + 1)
     }
 
     private fun leave() {
         depth--
     }
 
-    private fun fail(reason: String): Nothing =
-        throw LakePileException.InvalidArgument("The JSON text is not valid at character ${position + 1}: $reason.")
+    /** [at] is where the fault starts. Default: where the reader is. */
+    private fun fail(
+        reason: String,
+        at: Int = position,
+    ): Nothing = throw LakePileException.InvalidArgument("The JSON text is not valid at character ${at + 1}: $reason.")
 
-    private fun malformedTime(): LakePileException =
+    private fun malformedTime(start: Int): LakePileException =
         LakePileException.InvalidArgument(
             "An object with the key '@time' must have that key only, and its value must be an RFC 3339 time " +
-                "such as \"2026-11-22T10:00:00.000Z\".",
+                "such as \"2026-11-22T10:00:00.000Z\". This one starts at character ${start + 1}.",
             "To store a field that is really named '@time', write the key as '@@time'.",
         )
 }

@@ -87,6 +87,33 @@ class QueryRunTest {
         }
 
     @Test
+    fun aColumnThatWasTakenAwayAndIsSetAgainStandsAtTheEnd(): TestResult =
+        queryTest { under ->
+            under.store(
+                pileObject {
+                    "n" to 1
+                    "m" to 2
+                },
+            )
+
+            suspend fun names(stages: String) =
+                under.lake
+                    .query("from events | $stages")
+                    .rows
+                    .single()
+                    .fields.keys
+                    .filterNot { it.startsWith("_") && it != "_id" }
+
+            // A column that is replaced keeps its place, and one that comes back is a new one, whatever the row is.
+            assertEquals(listOf("_id", "n", "m", "z"), names("extend z = 1, n = 5"))
+            assertEquals(listOf("_id", "m", "z", "n"), names("extend n = nope | extend z = 1, n = 2"))
+            assertEquals(listOf("_id", "m", "z", "n"), names("extend n = nope | extend z = 1, n = 2 | extend n = 3"))
+            assertEquals(listOf("_id", "m", "n", "z"), names("extend n = nope | extend n = 2 | extend z = 1"))
+            assertEquals(listOf("n", "m", "_id"), names("extend _id = nope | extend _id = 1"))
+            assertEquals(listOf("m", "z", "n"), names("project n, m | extend n = m.nope | extend z = 1, n = 2"))
+        }
+
+    @Test
     fun projectGivesExactlyItsColumnsWorkedOutFromTheRowAsItCameIn(): TestResult =
         queryTest { under ->
             under.store(*FIVE_EVENTS)
@@ -415,6 +442,9 @@ class QueryRunTest {
                 listOf(KindMismatch("n > :least", "int", "text", 2), KindMismatch("n > :least", "float", "text", 2)),
                 result.statistics.kindMismatches,
             )
+            // The list is the caller's to read only, as the others of a result are.
+            assertFailsWith<RuntimeException> { (result.statistics.kindMismatches as MutableList<KindMismatch>).clear() }
+            assertEquals(2, result.statistics.kindMismatches.size)
             val warning = result.warnings.single()
             assertEquals("kind_mismatch", warning.code)
             assertEquals(Diagnostic.Severity.Warning, warning.severity)

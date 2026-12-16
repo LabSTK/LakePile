@@ -103,16 +103,19 @@ public class PileValidator(
                 "Flatten the structure, or raise the limit where the lake is opened: limits = PileLimits(nestingDepth = …).",
             )
         }
-        checkText(what, data)
-        val sink = CountingJsonSink()
+        // The size comes first: it bounds what is left to look at. A value made in code can hold one part many times, so it is
+        // small in memory and as large as you like as JSON. It is measured no further than the largest record there can be.
+        val sink = CountingJsonSink(most = PileLimits.MAX_RECORD_BYTES.toLong())
         writeJson(data, sink, plain = false)
         if (sink.bytes > limits.recordBytes) {
+            val size = if (sink.isFull) "more than ${PileLimits.MAX_RECORD_BYTES}" else "${sink.bytes}"
             throw LakePileException.LimitExceeded(
-                "$what is ${sink.bytes} bytes as JSON; the limit is ${limits.recordBytes} bytes.",
+                "$what is $size bytes as JSON; the limit is ${limits.recordBytes} bytes.",
                 "Keep large content somewhere else and store a reference to it, " +
                     "or raise the limit where the lake is opened: limits = PileLimits(recordBytes = …).",
             )
         }
+        checkText(what, data)
     }
 
     private fun checkText(
