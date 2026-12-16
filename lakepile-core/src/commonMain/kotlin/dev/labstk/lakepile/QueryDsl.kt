@@ -16,6 +16,7 @@ public annotation class QueryDsl
  * Each call in the block adds one stage, in the order of the calls. The result is the same
  * [Query] that reading the DamQL text of it gives.
  */
+@Throws(LakePileException::class)
 public fun query(
     from: String,
     block: QueryBuilder.() -> Unit,

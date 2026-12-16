@@ -6,6 +6,9 @@ package dev.labstk.lakepile
  *
  * The codes are stable, and a server reports the same ones. A message names the thing that
  * failed (a collection, a record id) and never contains the content of a record.
+ *
+ * Every call that can fail is marked with `@Throws`. So a failure reaches Swift as an error that
+ * can be caught, and a caller in Java has to catch it. In Kotlin nothing has to be.
  */
 public sealed class LakePileException(
     /** The stable code of this kind of failure, for example `not_found`. */

@@ -25,47 +25,51 @@ public sealed interface PileOperation {
     public val updatedAt: Instant
 
     /** Writes a version of a record, complete with its content. */
-    public data class Put(
-        override val collection: String,
-        override val id: String,
-        override val version: HybridTimestamp,
-        override val createdAt: Instant,
-        override val updatedAt: Instant,
-        /** The whole content of this version. */
-        val data: PileValue.Object,
-    ) : PileOperation {
-        init {
-            truncateToMilliseconds(createdAt)
-            truncateToMilliseconds(updatedAt)
-        }
+    public data class Put
+        @Throws(LakePileException::class)
+        constructor(
+            override val collection: String,
+            override val id: String,
+            override val version: HybridTimestamp,
+            override val createdAt: Instant,
+            override val updatedAt: Instant,
+            /** The whole content of this version. */
+            val data: PileValue.Object,
+        ) : PileOperation {
+            init {
+                truncateToMilliseconds(createdAt)
+                truncateToMilliseconds(updatedAt)
+            }
 
-        /**
-         * Everything but the content, of which only the number of fields is printed. The
-         * collection and the id are cut and shown without control characters.
-         */
-        @OptIn(InternalLakePileApi::class)
-        override fun toString(): String =
-            "Put(collection=${printable(collection)}, id=${printable(id)}, version=$version, createdAt=${formatTime(createdAt)}, " +
-                "updatedAt=${formatTime(updatedAt)}, fields=${data.fields.size})"
-    }
+            /**
+             * Everything but the content, of which only the number of fields is printed. The
+             * collection and the id are cut and shown without control characters.
+             */
+            @OptIn(InternalLakePileApi::class)
+            override fun toString(): String =
+                "Put(collection=${printable(collection)}, id=${printable(id)}, version=$version, createdAt=${formatTime(createdAt)}, " +
+                    "updatedAt=${formatTime(updatedAt)}, fields=${data.fields.size})"
+        }
 
     /** Deletes a record. The deletion is itself a version of the record, and is kept for a while. */
-    public data class Delete(
-        override val collection: String,
-        override val id: String,
-        override val version: HybridTimestamp,
-        override val createdAt: Instant,
-        override val updatedAt: Instant,
-    ) : PileOperation {
-        init {
-            truncateToMilliseconds(createdAt)
-            truncateToMilliseconds(updatedAt)
-        }
+    public data class Delete
+        @Throws(LakePileException::class)
+        constructor(
+            override val collection: String,
+            override val id: String,
+            override val version: HybridTimestamp,
+            override val createdAt: Instant,
+            override val updatedAt: Instant,
+        ) : PileOperation {
+            init {
+                truncateToMilliseconds(createdAt)
+                truncateToMilliseconds(updatedAt)
+            }
 
-        /** The collection and the id, cut and shown without control characters, the version and the times. */
-        @OptIn(InternalLakePileApi::class)
-        override fun toString(): String =
-            "Delete(collection=${printable(collection)}, id=${printable(id)}, version=$version, " +
-                "createdAt=${formatTime(createdAt)}, updatedAt=${formatTime(updatedAt)})"
-    }
+            /** The collection and the id, cut and shown without control characters, the version and the times. */
+            @OptIn(InternalLakePileApi::class)
+            override fun toString(): String =
+                "Delete(collection=${printable(collection)}, id=${printable(id)}, version=$version, " +
+                    "createdAt=${formatTime(createdAt)}, updatedAt=${formatTime(updatedAt)})"
+        }
 }

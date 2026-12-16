@@ -1,5 +1,6 @@
 package dev.labstk.lakepile
 
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Instant
 
 /**
@@ -14,15 +15,18 @@ public interface LakePile : AutoCloseable {
      * The collection named [name]. Nothing is created by asking: a collection exists once it
      * holds a record. A name that is not valid fails with `invalid_argument`.
      */
+    @Throws(LakePileException::class)
     public fun collection(name: String): PileCollection
 
     /** The collections of this lake, by name. */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun collections(): List<CollectionInfo>
 
     /**
      * Removes the collection [name] with everything in it, also what the lake keeps of records that
      * were deleted. Does nothing when there is no such collection.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun dropCollection(name: String)
 
     /**
@@ -30,6 +34,7 @@ public interface LakePile : AutoCloseable {
      * happen or none does. A change that fails (`already_exists`, `not_found`) makes the whole
      * batch fail.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun batch(block: BatchScope.() -> Unit): CommitInfo
 
     /**
@@ -55,6 +60,7 @@ public interface LakePile : AutoCloseable {
      * when it sets none. A zone that the lake does not know fails with `invalid_query`, and so
      * does one that differs from the zone the text sets.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun query(
         damql: String,
         vararg params: Pair<String, Any?>,
@@ -66,6 +72,7 @@ public interface LakePile : AutoCloseable {
      * [QueryParams]. [timeZone] is the time zone it runs in. Default `null`: the one the text
      * sets, and UTC when it sets none.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun query(
         damql: String,
         params: QueryParams,
@@ -73,6 +80,7 @@ public interface LakePile : AutoCloseable {
     ): QueryResult
 
     /** Runs a query that was built in Kotlin (`query("workouts") { … }`), as [query] runs text. */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun query(
         query: Query,
         params: QueryParams = QueryParams.Empty,
@@ -86,6 +94,7 @@ public interface LakePile : AutoCloseable {
      * [timeZone] is the time zone the query runs in. Default `null`: the one the text sets, and
      * UTC when it sets none.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun explain(
         damql: String,
         vararg params: Pair<String, Any?>,
@@ -97,6 +106,7 @@ public interface LakePile : AutoCloseable {
      * [QueryParams]. [timeZone] is the time zone it runs in. Default `null`: the one the text
      * sets, and UTC when it sets none.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun explain(
         damql: String,
         params: QueryParams,
@@ -104,12 +114,14 @@ public interface LakePile : AutoCloseable {
     ): QueryExplanation
 
     /** Explains a query that was built in Kotlin, as [explain] explains text. */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun explain(
         query: Query,
         params: QueryParams = QueryParams.Empty,
     ): QueryExplanation
 
     /** What this lake is: its id and its limits. */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun info(): LakeInfo
 
     /** Closes the lake. Closing it again does nothing. */
@@ -131,6 +143,7 @@ public interface PileCollection {
      * lake's clock. A given time is cut to whole milliseconds, and one that is further ahead of
      * the lake's clock than [PileLimits.aheadOfClock] fails with `invalid_argument`.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun add(
         data: PileValue.Object,
         createdAt: Instant? = null,
@@ -143,6 +156,7 @@ public interface PileCollection {
      * A draft that gives a `createdAt` is the same as the existing record only when the record
      * has that `createdAt` too.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun insert(draft: RecordDraft): PileRecord
 
     /**
@@ -151,12 +165,15 @@ public interface PileCollection {
      * A record that is replaced keeps its `ingestedAt`. It keeps its `createdAt` as well, unless
      * the draft gives one.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun put(draft: RecordDraft): PileRecord
 
     /** Stores all [drafts] as [put] does, as one: either all of them are stored or none is. */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun putAll(drafts: List<RecordDraft>): CommitInfo
 
     /** The record with this [id], or `null` when there is none. */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun get(id: String): PileRecord?
 
     /**
@@ -164,6 +181,7 @@ public interface PileCollection {
      * [mergePatch] replaces the one in the record, an object is merged field by field, and a
      * field set to null is removed. Fails with `not_found` when the record does not exist.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun patch(
         id: String,
         mergePatch: PileValue.Object,
@@ -188,12 +206,14 @@ public interface PileCollection {
      * because it runs while the lake holds its writer. It can be run more than once: a lake on a
      * server runs it again when another write came first.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun update(
         id: String,
         change: (PileValue.Object) -> PileValue.Object,
     ): PileRecord
 
     /** Deletes the record [id]. Returns `false`, and changes nothing, when there is none. */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun delete(id: String): Boolean
 
     /**
@@ -204,6 +224,7 @@ public interface PileCollection {
      * old copy of it that arrives later does not bring it back. The marks stay until the collection
      * is dropped: to start over with data that nobody else has, use [LakePile.dropCollection].
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun clear(): Long
 
     /**
@@ -217,6 +238,7 @@ public interface PileCollection {
      * More records than the limit `rowsReturned` of the lake ([QueryLimits]) fail with
      * `limit_exceeded`: no list is ever cut off.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun find(
         query: Query = Query.All,
         params: QueryParams = QueryParams.Empty,
@@ -229,6 +251,7 @@ public interface PileCollection {
      * [timeZone] is the time zone the query runs in. Default `null`: the one the text sets, and
      * UTC when it sets none.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun find(
         damql: String,
         vararg params: Pair<String, Any?>,
@@ -240,6 +263,7 @@ public interface PileCollection {
      * [QueryParams]. [timeZone] is the time zone it runs in. Default `null`: the one the text
      * sets, and UTC when it sets none.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun find(
         damql: String,
         params: QueryParams,
@@ -254,6 +278,7 @@ public interface PileCollection {
      * The block takes what `query("…") { }` takes, without the name of the collection: it is the
      * one the call is made on.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun find(block: QueryBuilder.() -> Unit): List<PileRecord> = find(QueryBuilder(null).apply(block).build())
 
     /**
@@ -275,6 +300,7 @@ public interface PileCollection {
      * zone in the condition (`@2026-01-01`) is a time on a clock there, so it decides what is
      * deleted. Default `null`: UTC. A zone that the lake does not know fails with `invalid_query`.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun deleteWhere(
         condition: Expr,
         params: QueryParams = QueryParams.Empty,
@@ -289,6 +315,7 @@ public interface PileCollection {
      * `workouts.deleteWhere("_createdAt < @2026-01-01", timeZone = "Europe/Warsaw")` deletes what
      * was made before the new year began in Warsaw. Default `null`: UTC.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun deleteWhere(
         condition: String,
         vararg params: Pair<String, Any?>,
@@ -299,6 +326,7 @@ public interface PileCollection {
      * Deletes by a condition written as DamQL text, with the values of its parameters as
      * [QueryParams]. [timeZone] is the time zone of the condition. Default `null`: UTC.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun deleteWhere(
         condition: String,
         params: QueryParams,
@@ -311,6 +339,7 @@ public interface PileCollection {
      * joined with `and`. One that is left out fails with `invalid_query`, and nothing is deleted.
      * [timeZone] is the time zone of the condition. Default `null`: UTC.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun deleteWhere(
         timeZone: String? = null,
         condition: ExprScope.() -> Expr,
@@ -321,6 +350,7 @@ public interface PileCollection {
      * level below it, with the kinds of value it holds and the number of records it is in. The
      * lake finds it by reading the records, as many as its limits on running a query allow.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun describe(): CollectionSchema
 }
 
@@ -332,6 +362,7 @@ public interface PileCollection {
 @PileValueDsl
 public interface BatchScope {
     /** The collection named [name], for changes that are part of this batch. */
+    @Throws(LakePileException::class)
     public fun collection(name: String): BatchCollection
 }
 
@@ -341,24 +372,29 @@ public interface BatchScope {
  */
 public interface BatchCollection {
     /** Adds a new record with an id made by the lake, and returns that id. [createdAt] is as in [PileCollection.add]. */
+    @Throws(LakePileException::class)
     public fun add(
         data: PileValue.Object,
         createdAt: Instant? = null,
     ): String
 
     /** Stores a new record and never overwrites; with other content under the same id the batch fails with `already_exists`. */
+    @Throws(LakePileException::class)
     public fun insert(draft: RecordDraft)
 
     /** Stores a record whether or not the id exists. */
+    @Throws(LakePileException::class)
     public fun put(draft: RecordDraft)
 
     /** Changes some fields of the record [id] by a JSON merge patch; the batch fails with `not_found` when there is no such record. */
+    @Throws(LakePileException::class)
     public fun patch(
         id: String,
         mergePatch: PileValue.Object,
     )
 
     /** Deletes the record [id], when there is one. */
+    @Throws(LakePileException::class)
     public fun delete(id: String)
 }
 
@@ -412,6 +448,7 @@ public interface LakePileAdmin {
      * A record that the changes bring gets this lake's clock as its `ingestedAt`; a record this
      * lake holds already keeps the one it has.
      */
+    @Throws(LakePileException::class, CancellationException::class)
     public suspend fun apply(
         operations: List<PileOperation>,
         acceptVersionsFromTheFuture: Boolean = false,
@@ -423,6 +460,7 @@ public interface LakePileAdmin {
  * as a lake on a server.
  */
 @ExperimentalLakePileApi
+@Throws(LakePileException::class)
 public fun LakePile.admin(): LakePileAdmin =
     this as? LakePileAdmin ?: throw LakePileException.InvalidArgument(
         "This lake has no maintenance side.",

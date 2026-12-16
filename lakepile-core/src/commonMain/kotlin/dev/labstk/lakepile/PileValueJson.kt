@@ -62,6 +62,7 @@ public fun PileValue.toJsonElement(plain: Boolean = false): JsonElement =
  * The value this kotlinx.serialization [JsonElement] stands for, by the same rules as
  * [PileValue.fromJson], and with the same failures.
  */
+@Throws(LakePileException::class)
 public fun JsonElement.toPileValue(): PileValue {
     // Printing an element walks it as deep as it is nested, so the depth is checked first.
     refuseNestingDeeperThan(PileValue.MAX_NESTING_DEPTH, this)

@@ -146,6 +146,10 @@ println(failure.hint) // Use put to replace the record, or patch to change some 
 
 A message names the collection and the id. It never contains the content of a record.
 
+In Swift a failure arrives as an error that `do { try await … } catch { … }` catches. The builders
+of a query are the exception: what fails inside their block ends the app, so an app in Swift
+writes its queries as text.
+
 ## Change and delete
 
 <!-- snippet: StoreAnythingExample.kt#patch-delete -->

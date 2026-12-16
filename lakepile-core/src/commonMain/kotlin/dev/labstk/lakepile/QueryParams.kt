@@ -44,6 +44,7 @@ public class QueryParams internal constructor(
  * A name is an identifier, written without the colon. A value is anything [PileValue.of]
  * accepts. A name that is not an identifier, or is given twice, fails with `invalid_query`.
  */
+@Throws(LakePileException::class)
 public fun queryParamsOf(vararg params: Pair<String, Any?>): QueryParams {
     if (params.isEmpty()) return QueryParams.Empty
     val values = LinkedHashMap<String, PileValue>()

@@ -40,22 +40,24 @@ public sealed interface PileValue {
      * A fractional number, as a 64-bit IEEE 754 value. NaN and the infinities are not values:
      * creating one fails with `invalid_argument`.
      */
-    public data class Float(
-        /** The Kotlin value. Never NaN or infinite. */
-        val value: Double,
-    ) : PileValue {
-        init {
-            if (value.isNaN() || value.isInfinite()) {
-                throw LakePileException.InvalidArgument(
-                    "NaN and the infinities cannot be stored as a number.",
-                    "Store null, or leave the field out, when there is no number.",
-                )
+    public data class Float
+        @Throws(LakePileException::class)
+        constructor(
+            /** The Kotlin value. Never NaN or infinite. */
+            val value: Double,
+        ) : PileValue {
+            init {
+                if (value.isNaN() || value.isInfinite()) {
+                    throw LakePileException.InvalidArgument(
+                        "NaN and the infinities cannot be stored as a number.",
+                        "Store null, or leave the field out, when there is no number.",
+                    )
+                }
             }
-        }
 
-        /** The value as typed JSON. */
-        override fun toString(): String = toJson()
-    }
+            /** The value as typed JSON. */
+            override fun toString(): String = toJson()
+        }
 
     /** Text. */
     public data class Text(
@@ -71,68 +73,74 @@ public sealed interface PileValue {
      * off, not rounded. The time must lie in the years 0000 to 9999; any other fails with
      * `invalid_argument`.
      */
-    public class Time(
-        value: Instant,
-    ) : PileValue {
-        /** The time, cut to whole milliseconds. */
-        public val value: Instant = truncateToMilliseconds(value)
+    public class Time
+        @Throws(LakePileException::class)
+        constructor(
+            value: Instant,
+        ) : PileValue {
+            /** The time, cut to whole milliseconds. */
+            public val value: Instant = truncateToMilliseconds(value)
 
-        /** Two times are equal when they are the same millisecond. */
-        override fun equals(other: Any?): Boolean = other is Time && other.value == value
+            /** Two times are equal when they are the same millisecond. */
+            override fun equals(other: Any?): Boolean = other is Time && other.value == value
 
-        /** A hash that agrees with [equals]. */
-        override fun hashCode(): kotlin.Int = value.hashCode()
+            /** A hash that agrees with [equals]. */
+            override fun hashCode(): kotlin.Int = value.hashCode()
 
-        /** The time as typed JSON. */
-        override fun toString(): String = toJson()
-    }
+            /** The time as typed JSON. */
+            override fun toString(): String = toJson()
+        }
 
     /** A list of values, in order. */
-    public class List(
-        items: kotlin.collections.List<PileValue>,
-    ) : PileValue {
-        /** The values, in order. A copy of what was given, which cannot be changed, also not through a cast or from Java. */
-        public val items: kotlin.collections.List<PileValue> = ReadOnlyItems(items.toList())
+    public class List
+        @Throws(LakePileException::class)
+        constructor(
+            items: kotlin.collections.List<PileValue>,
+        ) : PileValue {
+            /** The values, in order. A copy of what was given, which cannot be changed, also not through a cast or from Java. */
+            public val items: kotlin.collections.List<PileValue> = ReadOnlyItems(items.toList())
 
-        internal val depth: kotlin.Int = nestingDepthOf(this.items)
+            internal val depth: kotlin.Int = nestingDepthOf(this.items)
 
-        /** Two lists are equal when they hold equal values in the same order. */
-        override fun equals(other: Any?): Boolean = other is List && other.items == items
+            /** Two lists are equal when they hold equal values in the same order. */
+            override fun equals(other: Any?): Boolean = other is List && other.items == items
 
-        /** A hash that agrees with [equals]. */
-        override fun hashCode(): kotlin.Int = items.hashCode()
+            /** A hash that agrees with [equals]. */
+            override fun hashCode(): kotlin.Int = items.hashCode()
 
-        /** The list as typed JSON. */
-        override fun toString(): String = toJson()
-    }
+            /** The list as typed JSON. */
+            override fun toString(): String = toJson()
+        }
 
     /**
      * Fields with a name each. The order in which the fields were given is kept, and it is not
      * part of equality: two objects with the same fields in a different order are equal.
      */
-    public class Object(
-        fields: Map<String, PileValue>,
-    ) : PileValue {
-        /**
-         * The fields, in the order they were given. A copy of what was given, which cannot be
-         * changed, also not through a cast or from Java.
-         */
-        public val fields: Map<String, PileValue> = ReadOnlyFields(LinkedHashMap(fields))
+    public class Object
+        @Throws(LakePileException::class)
+        constructor(
+            fields: Map<String, PileValue>,
+        ) : PileValue {
+            /**
+             * The fields, in the order they were given. A copy of what was given, which cannot be
+             * changed, also not through a cast or from Java.
+             */
+            public val fields: Map<String, PileValue> = ReadOnlyFields(LinkedHashMap(fields))
 
-        internal val depth: kotlin.Int = nestingDepthOf(this.fields.values)
+            internal val depth: kotlin.Int = nestingDepthOf(this.fields.values)
 
-        /** The value of the field [key], or `null` when the object has no such field. */
-        public operator fun get(key: String): PileValue? = fields[key]
+            /** The value of the field [key], or `null` when the object has no such field. */
+            public operator fun get(key: String): PileValue? = fields[key]
 
-        /** Two objects are equal when they have the same fields with equal values, in any order. */
-        override fun equals(other: Any?): Boolean = other is Object && other.fields == fields
+            /** Two objects are equal when they have the same fields with equal values, in any order. */
+            override fun equals(other: Any?): Boolean = other is Object && other.fields == fields
 
-        /** A hash that agrees with [equals]. */
-        override fun hashCode(): kotlin.Int = fields.hashCode()
+            /** A hash that agrees with [equals]. */
+            override fun hashCode(): kotlin.Int = fields.hashCode()
 
-        /** The object as typed JSON. */
-        override fun toString(): String = toJson()
-    }
+            /** The object as typed JSON. */
+            override fun toString(): String = toJson()
+        }
 
     /** Ways to make a value. */
     public companion object {
@@ -147,6 +155,7 @@ public sealed interface PileValue {
          *
          * Anything else fails with `invalid_argument`.
          */
+        @Throws(LakePileException::class)
         public fun of(value: Any?): PileValue = convert(value, 1)
 
         /**
@@ -160,12 +169,14 @@ public sealed interface PileValue {
          * an object, holds a whole number that does not fit in 64 bits, or misuses `@time`; and
          * with `limit_exceeded` when it is nested more than [MAX_NESTING_DEPTH] levels deep.
          */
+        @Throws(LakePileException::class)
         public fun fromJson(json: String): PileValue = JsonReader(json).readSingleValue()
 
         /**
          * Reads a value from JSON text given as UTF-8 bytes, by the rules of the other `fromJson`.
          * Bytes that are not valid UTF-8 fail with `invalid_argument`; nothing is replaced or skipped.
          */
+        @Throws(LakePileException::class)
         public fun fromJson(utf8: ByteArray): PileValue = fromJson(decodeUtf8(utf8))
 
         private fun convert(
@@ -325,9 +336,11 @@ public class PileObjectBuilder internal constructor() {
  *
  * A value is anything [PileValue.of] accepts, including a nested `pileObject { }` and a list.
  */
+@Throws(LakePileException::class)
 public fun pileObject(block: PileObjectBuilder.() -> Unit): PileValue.Object = PileObjectBuilder().apply(block).build()
 
 /** A list value of the [items], each of which is anything [PileValue.of] accepts. */
+@Throws(LakePileException::class)
 public fun pileListOf(vararg items: Any?): PileValue.List = PileValue.List(items.map { PileValue.of(it) })
 
 internal const val MIN_TIME_MILLISECONDS: Long = -62_167_219_200_000L // 0000-01-01T00:00:00.000Z
