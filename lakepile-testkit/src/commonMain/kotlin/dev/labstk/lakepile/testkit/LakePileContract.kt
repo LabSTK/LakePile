@@ -286,6 +286,96 @@ public abstract class LakePileContract {
     // --- delete ------------------------------------------------------------------------------------
 
     @Test
+    public fun updateReplacesTheContentByWhatTheBlockMakesOfIt(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            val before =
+                events.put(
+                    RecordDraft(
+                        "one",
+                        pileObject {
+                            "count" to 5
+                            "note" to "kept"
+                        },
+                    ),
+                )
+            under.clock.advance(5.seconds)
+
+            val after =
+                events.update("one") { data ->
+                    pileObject {
+                        "count" to (data["count"] as PileValue.Int).value + 1
+                        "was" to data["count"]
+                    }
+                }
+
+            assertEquals(
+                pileObject {
+                    "count" to 6
+                    "was" to 5
+                },
+                after.data,
+                "the whole content is the new one",
+            )
+            assertEquals(after, events.get("one"))
+            assertEquals(before.createdAt, after.createdAt)
+            assertEquals(before.ingestedAt, after.ingestedAt)
+            assertEquals(under.clock.time, after.updatedAt)
+            assertTrue(after.version > before.version)
+        }
+
+    @Test
+    public fun updateOfARecordThatDoesNotExistFailsAndDoesNotRunTheBlock(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection("events")
+            events.put(RecordDraft("gone", run))
+            events.delete("gone")
+
+            for (id in listOf("nobody", "gone")) {
+                val failure = assertFailsWith<LakePileException.NotFound> { events.update(id) { error("the block ran") } }
+                assertEquals("not_found", failure.code)
+                assertEquals("Record '$id' does not exist in collection 'events', so it cannot be updated.", failure.message)
+                assertEquals("Use put to create a record or to replace one.", failure.hint)
+            }
+            assertFailsWith<LakePileException.InvalidArgument> { events.update("") { it } }
+        }
+
+    @Test
+    public fun anUpdateWhoseBlockThrowsOrGivesWhatALakeRefusesChangesNothing(): TestResult =
+        withLake(PileLimits(recordBytes = 200)) { under ->
+            val events = under.lake.collection("events")
+            val before = events.put(RecordDraft("one", run))
+
+            val failure = assertFailsWith<IllegalStateException> { events.update("one") { error("a failure of the application") } }
+            assertEquals("a failure of the application", failure.message)
+            assertFailsWith<LakePileException.LimitExceeded> { events.update("one") { pileObject { "pad" to "x".repeat(200) } } }
+            assertFailsWith<LakePileException.InvalidArgument> { events.update("one") { pileObject { "half" to "a" + Char(0xD83D) } } }
+
+            assertEquals(before, events.get("one"))
+            // The lake is still writable.
+            assertEquals(walk, events.update("one") { walk }.data)
+        }
+
+    @Test
+    public fun updatesOfSeveralCallersAtTheSameTimeLoseNothing(): TestResult =
+        withLakeOnThreads { under ->
+            val counters = under.lake.collection("counters")
+            counters.put(RecordDraft("one", pileObject { "count" to 0 }))
+
+            withContext(Dispatchers.Default) {
+                repeat(8) {
+                    launch {
+                        repeat(500) {
+                            counters.update("one") { data -> pileObject { "count" to (data["count"] as PileValue.Int).value + 1 } }
+                        }
+                    }
+                }
+            }
+
+            assertEquals(PileValue.Int(4000), counters.get("one")!!.data["count"])
+        }
+
+    @Test
     public fun deleteRemovesARecordAndSaysWhetherThereWasOne(): TestResult =
         withLake { under ->
             val events = under.lake.collection("events")
@@ -793,6 +883,7 @@ public abstract class LakePileContract {
                     "put" to { events.put(RecordDraft("one", walk)) },
                     "putAll" to { events.putAll(listOf(RecordDraft("two", run))) },
                     "patch" to { events.patch("one", run) },
+                    "update" to { events.update("one") { it } },
                     "get" to { events.get("one") },
                     "find" to { events.find() },
                     "deleteWhere" to { events.deleteWhere("type == \"swim\"") },
@@ -1655,6 +1746,7 @@ public abstract class LakePileContract {
             assertFailsWith<LakePileException.Closed> { events.insert(RecordDraft("one", run)) }
             assertFailsWith<LakePileException.Closed> { events.put(RecordDraft("one", run)) }
             assertFailsWith<LakePileException.Closed> { events.patch(saved.id, run) }
+            assertFailsWith<LakePileException.Closed> { events.update(saved.id) { run } }
             assertFailsWith<LakePileException.Closed> { events.delete(saved.id) }
             assertFailsWith<LakePileException.Closed> { events.clear() }
             assertFailsWith<LakePileException.Closed> { events.find() }

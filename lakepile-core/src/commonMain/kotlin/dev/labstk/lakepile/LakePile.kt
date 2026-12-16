@@ -166,6 +166,30 @@ public interface PileCollection {
         mergePatch: PileValue.Object,
     ): PileRecord
 
+    /**
+     * Replaces the content of the record [id] by what [change] makes of it, and gives the record as
+     * it is then:
+     *
+     * `counters.update("visits") { data -> pileObject { "count" to (data["count"] as PileValue.Int).value + 1 } }`
+     *
+     * Reading and writing are one step: no other write of this lake comes between them, so two
+     * callers that change the same record at the same time both count. With [get] and then [put]
+     * the later of the two would undo the other.
+     *
+     * The record keeps its `createdAt` and its `ingestedAt`. What [change] gives is checked like
+     * the content of every other write. When [change] throws, nothing is changed and the call fails
+     * with what it threw. A record that does not exist fails with `not_found`, and [change] is not
+     * run.
+     *
+     * [change] works out the new content and does nothing else. It calls nothing on the lake,
+     * because it runs while the lake holds its writer. It can be run more than once: a lake on a
+     * server runs it again when another write came first.
+     */
+    public suspend fun update(
+        id: String,
+        change: (PileValue.Object) -> PileValue.Object,
+    ): PileRecord
+
     /** Deletes the record [id]. Returns `false`, and changes nothing, when there is none. */
     public suspend fun delete(id: String): Boolean
 

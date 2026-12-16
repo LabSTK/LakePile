@@ -338,6 +338,13 @@ internal class LocalLakePile(
             val mergePatch: PileValue.Object,
         ) : Change
 
+        class Update(
+            override val collection: String,
+            override val id: String,
+            /** Makes the new content of the old. It runs under the writer's lock, so no write comes in between. */
+            val change: (PileValue.Object) -> PileValue.Object,
+        ) : Change
+
         class Delete(
             override val collection: String,
             override val id: String,
@@ -422,17 +429,17 @@ internal class LocalLakePile(
                 }
 
                 is Change.Patch -> {
-                    if (current == null) {
-                        throw LakePileException.NotFound(
-                            "Record '${printable(
-                                change.id,
-                            )}' does not exist in collection '${change.collection}', so it cannot be patched.",
-                            "Use put to create a record or to replace one.",
-                        )
-                    }
+                    if (current == null) throw notFound(change, "patched")
                     val patched = mergePatch(current.data, change.mergePatch)
                     validator.content(change.collection, change.id, patched)
                     results.add(store(change, patched, current.createdAt, replaced = current))
+                }
+
+                is Change.Update -> {
+                    if (current == null) throw notFound(change, "updated")
+                    val changed = change.change(current.data)
+                    validator.content(change.collection, change.id, changed)
+                    results.add(store(change, changed, current.createdAt, replaced = current))
                 }
 
                 is Change.Delete -> {
@@ -447,6 +454,15 @@ internal class LocalLakePile(
                 }
             }
         }
+
+        private fun notFound(
+            change: Change,
+            done: String,
+        ): LakePileException =
+            LakePileException.NotFound(
+                "Record '${printable(change.id)}' does not exist in collection '${change.collection}', so it cannot be $done.",
+                "Use put to create a record or to replace one.",
+            )
 
         private fun current(
             collection: String,
@@ -520,6 +536,11 @@ internal class LocalLakePile(
             id: String,
             mergePatch: PileValue.Object,
         ): PileRecord = single { Change.Patch(name, id, mergePatch) }
+
+        override suspend fun update(
+            id: String,
+            change: (PileValue.Object) -> PileValue.Object,
+        ): PileRecord = single { Change.Update(name, id, change) }
 
         override suspend fun delete(id: String): Boolean = write { listOf(Change.Delete(name, id)) }.results.single() != null
 

@@ -122,6 +122,17 @@ class StoreAnythingExample {
             assertEquals("""{"type":"trip","kilometers":16}""", patched.data.toJson())
             assertNull(events.get("trip-1"))
 
+            events.put(RecordDraft("visits", pileObject { "count" to 5 }))
+            // snippet:start update
+            // update: works out the new content from the old, and no other write comes in between.
+            val counted =
+                events.update("visits") { data ->
+                    val count = (data["count"] as PileValue.Int).value
+                    pileObject { "count" to count + 1 }
+                }
+            // snippet:end update
+            assertEquals("""{"count":6}""", counted.data.toJson())
+
             // snippet:start batch
             // batch: all of it happens, or none of it.
             lake.batch {

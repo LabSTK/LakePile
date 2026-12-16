@@ -153,6 +153,23 @@ events.delete("trip-1")
 `patch` follows JSON merge patch (RFC 7396): objects are merged field by field, anything else is
 replaced, and `null` removes a field. To store a field that holds `null`, use `put`.
 
+When the new content depends on the old, as with a counter, use `update`:
+
+<!-- snippet: StoreAnythingExample.kt#update -->
+```kotlin
+// update: works out the new content from the old, and no other write comes in between.
+val counted =
+    events.update("visits") { data ->
+        val count = (data["count"] as PileValue.Int).value
+        pileObject { "count" to count + 1 }
+    }
+```
+<!-- /snippet -->
+
+Two parts of an app that both `get` a 5 and both `put` a 6 lose one of the two. With `update` both
+count. The block gets the content and gives the whole new content. It only works out a value:
+it calls nothing on the lake, because the lake lets no other write in while it runs.
+
 ## Several changes as one
 
 <!-- snippet: StoreAnythingExample.kt#batch -->

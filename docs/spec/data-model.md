@@ -305,11 +305,26 @@ Every value that enters a lake passes the same checks, through whichever way it 
 | `insert` | creates the record | the same content, and no `createdAt` given or the one the record has: nothing changes, the existing record is returned. Otherwise: `already_exists` |
 | `put` | creates the record | replaces it; `ingestedAt` stays, and `createdAt` stays unless the `put` gives one |
 | `patch` | `not_found` | merges the patch into it; `createdAt` and `ingestedAt` stay |
+| `update` | `not_found`, and the function is not run | replaces its content by what the given function makes of it; `createdAt` and `ingestedAt` stay |
 | `delete` | nothing changes; returns `false` | deletes it; returns `true` |
 
 "Taken" means a record that is not deleted. `batch` and `putAll` make several of these changes
 as one: if one of them fails, none happens. A batch takes changes only while its block runs:
 once the block has ended, the batch and every collection taken from it fail with `conflict`.
+
+**`update` reads and writes as one step.** A lake makes one write at a time, and `update` reads
+the record, runs the function and stores what it gives while no other write can come in between.
+So eight callers that each add 1 to the same counter five hundred times leave 4000. With `get`
+and then `put`, two callers can read the same 5 and both write 6.
+
+- The function is given the content, and gives the whole new content. What it gives passes the
+  checks of §7. When it throws, or when a check refuses what it gives, nothing changes.
+- It works out a value and does nothing else. It must not call the lake: it runs while the lake
+  holds its writer. It may be run more than once: a lake on a server will read, run the function
+  and write on the condition that the record still has the version it read, and start again when
+  it has not.
+- It is one step on one copy of a lake. It does not join changes made on two devices that each
+  have a copy: of those, the larger version wins (§5).
 
 ## 9. What a collection holds
 
