@@ -1,7 +1,6 @@
 package dev.labstk.lakepile.guide
 
 import dev.labstk.lakepile.ExplainStep
-import dev.labstk.lakepile.LakeConfig
 import dev.labstk.lakepile.LakePile
 import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.PileRecord
@@ -23,8 +22,8 @@ import kotlin.time.Instant
  * and each test runs what its snippet shows.
  */
 class RunAQueryExample {
-    private suspend fun lakeWithWorkouts(configure: LakeConfig.() -> Unit = {}): LakePile {
-        val lake = LakePile.inMemory(configure)
+    private suspend fun lakeWithWorkouts(): LakePile {
+        val lake = LakePile.inMemory()
         val workouts = lake.collection("workouts")
         workouts.add(pileObject { "activity" to "run"; "distanceKilometers" to 8.4; "minutes" to 42 })
         workouts.add(pileObject { "activity" to "swim"; "distanceKilometers" to 1.5; "minutes" to 35 })
@@ -251,7 +250,8 @@ class RunAQueryExample {
     fun `a query that gives more rows than the limit fails and gives nothing`() =
         runTest {
             // snippet:start limits
-            val lake = lakeWithWorkouts { queryLimits = QueryLimits(rowsReturned = 3) }
+            val lake = LakePile.inMemory { queryLimits = QueryLimits(rowsReturned = 3) }
+            repeat(4) { lake.collection("workouts").add(pileObject { "minutes" to 30 + it }) }
 
             val failure = runCatching { lake.query("from workouts") }.exceptionOrNull() as LakePileException
             // failure.code:    limit_exceeded

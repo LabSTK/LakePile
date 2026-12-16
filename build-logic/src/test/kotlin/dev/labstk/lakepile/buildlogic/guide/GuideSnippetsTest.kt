@@ -58,6 +58,34 @@ class GuideSnippetsTest {
     }
 
     @Test
+    fun `a region that calls a helper of its example is refused, because a reader does not have it`() {
+        fun source(code: String) =
+            """
+            class Example {
+                private suspend fun lakeWithWorkouts(configure: LakeConfig.() -> Unit = {}): LakePile = LakePile.inMemory(configure)
+
+                private fun LakePile.fill() = Unit
+
+                fun runs() {
+                    // snippet:start run
+                    $code
+                    // snippet:end run
+                    lakeWithWorkouts().fill()
+                }
+            }
+            """.trimIndent()
+
+        for (code in listOf("val lake = lakeWithWorkouts { limit = 3 }", "val lake = lakeWithWorkouts()", "lake.fill()")) {
+            val error = assertFailsWith<GuideSnippetException>(code) { GuideSnippets.regionsOf("Example.kt", source(code)) }
+            assertTrue("Example.kt" in error.message!! && "'run'" in error.message!!, error.message)
+        }
+        // Code of a name that only looks alike, and a helper that stands inside the region, are fine.
+        assertEquals(setOf("run"), GuideSnippets.regionsOf("Example.kt", source("lake.fillUp(); val fill = 1")).keys)
+        val shown = "// snippet:start a\nprivate fun help() = 1\nval x = help()\n// snippet:end a\n"
+        assertEquals(setOf("a"), GuideSnippets.regionsOf("Shown.kt", shown).keys)
+    }
+
+    @Test
     fun `a page gets the code of the region it names`() {
         val page = "# Opening\n\n<!-- snippet: OpenExample.kt#close -->\n<!-- /snippet -->\n\nDone.\n"
 

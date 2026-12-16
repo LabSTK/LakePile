@@ -276,7 +276,8 @@ be taken for the whole. For the same reason a query has no `limit` unless it say
 
 <!-- snippet: RunAQueryExample.kt#limits -->
 ```kotlin
-val lake = lakeWithWorkouts { queryLimits = QueryLimits(rowsReturned = 3) }
+val lake = LakePile.inMemory { queryLimits = QueryLimits(rowsReturned = 3) }
+repeat(4) { lake.collection("workouts").add(pileObject { "minutes" to 30 + it }) }
 
 val failure = runCatching { lake.query("from workouts") }.exceptionOrNull() as LakePileException
 // failure.code:    limit_exceeded

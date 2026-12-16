@@ -48,7 +48,7 @@ There will be one library for each thing a user can choose, and a shared base un
 | `lakepile` | An app that keeps data on the device |
 | `lakepile-client` | An app that talks to a LakePile server |
 | `lakepile-server` | A backend that serves the HTTP API from its own Ktor application |
-| `lakepile-android` | An Android app, in place of `lakepile`: it adds Android's key store and app directories |
+| `lakepile-android` | An Android app, in place of `lakepile`: it will add Android's key store and app directories. It holds nothing yet, so until it does an Android app uses `lakepile` |
 | `lakepile-core` | Nobody by name. It comes with the others |
 
 The Maven group is `dev.labstk.lakepile`.

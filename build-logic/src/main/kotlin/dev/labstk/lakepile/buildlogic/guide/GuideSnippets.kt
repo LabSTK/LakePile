@@ -34,13 +34,20 @@ object GuideSnippets {
     private val includeMarker = Regex("""^\s*<!-- snippet: ([^#\s]+)#(\S+) -->\s*$""")
     private val closingMarker = Regex("""^\s*<!-- /snippet -->\s*$""")
     private val fence = Regex("""^\s*(```+|~~~+)(.*)$""")
+    private val privateFunction =
+        Regex("""^\s*private\s+(?:\w+\s+)*fun\s+(?:<[^>]*>\s*)?(?:[\w.<>?, ]+\.)?(\w+)\s*\(""")
     private val languageName = Regex("""[A-Za-z0-9_+#-]+""")
     private val kotlinLanguages = setOf("kotlin", "kt", "kts")
     private val listItem = Regex("""^(\s*(?:[-*+]|\d{1,9}[.)])\s+)\S.*$""")
     private const val CODE_BLOCK_INDENTATION = 4
     private const val TAB_WIDTH = 4
 
-    /** The marked regions of one example source: region name to code, without the common indentation. */
+    /**
+     * The marked regions of one example source: region name to code, without the common indentation.
+     *
+     * A region that calls a private function of the source is refused: whoever copies the snippet
+     * from the guide does not have that function. One that shows the function itself may call it.
+     */
     fun regionsOf(
         fileName: String,
         source: String,
@@ -69,6 +76,11 @@ object GuideSnippets {
             }
         }
         open.keys.firstOrNull()?.let { fail("$fileName: region '$it' is started with '// snippet:start $it' and never ended") }
+        val helpers = helpersIn(source)
+        for ((name, code) in finished) {
+            val called = (helpers - helpersIn(code)).firstOrNull { Regex("""\b$it\s*[({]""").containsMatchIn(code) } ?: continue
+            fail("$fileName: region '$name' calls '$called', a private function of the example that a reader of the guide does not have")
+        }
         return finished
     }
 
@@ -169,6 +181,12 @@ object GuideSnippets {
         }
         return output.joinToString("\n")
     }
+
+    /** The names of the private functions that [source] declares. */
+    private fun helpersIn(source: String): Set<String> =
+        lines(source).mapNotNullTo(LinkedHashSet()) { line ->
+            privateFunction.find(line)?.groupValues?.get(1)
+        }
 
     /** The column the text of [line] starts in, with a tab reaching to the next multiple of four. */
     private fun indentationOf(line: String): Int {

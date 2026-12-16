@@ -15,6 +15,13 @@ dependencies {
 }
 ```
 
+| Your project | Needs |
+|---|---|
+| Any | Nothing else: one dependency and no configuration. In a Kotlin Multiplatform project the line goes into `commonMain` |
+| JVM: desktop and server | Java 11 or later |
+| Android | `minSdk` 26 or later. Use `lakepile`, as everywhere else. Below 26 nothing was tried, and the library uses classes of `java.time` that Android has since 26 |
+| iOS | Kotlin 2.4 or later: an older compiler cannot read the library. The targets are `iosArm64` for a device and `iosSimulatorArm64` for the simulator on a Mac with Apple silicon |
+
 LakePile is not published yet. The `0.x` versions are in Maven Local on the machine that built
 them (`./gradlew publishToMavenLocal`), so a project that tries one needs `mavenLocal()` among
 its repositories.

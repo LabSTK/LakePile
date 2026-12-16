@@ -29,7 +29,8 @@ val name = words.joinToString("") { word -> word.replaceFirstChar(Char::uppercas
 
 1. Write the example as a test in
    `lakepile-testkit/src/jvmTest/kotlin/dev/labstk/lakepile/guide/`. It uses the libraries only
-   through their public API, as a reader of the guide would.
+   through their public API, as a reader of the guide would. The part that is shown calls no
+   private function of the test: `check` refuses one that does, because a reader does not have it.
 2. Mark the lines to show:
 
    ```text
