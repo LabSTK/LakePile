@@ -270,7 +270,11 @@ public open class ExprScope internal constructor() {
     /** `now()`: the moment the query runs. Every row sees the same one. */
     public fun now(): Expr = call("now")
 
-    /** `time(x)`: a text or a number of milliseconds as a time. */
+    /**
+     * `time(x)`: a text or a number of milliseconds as a time. A text is in the full form, with `Z`
+     * or an offset: `time("2026-12-01T00:00:00Z")`. Any other, `"2026-12-01"` for one, gives null.
+     * For a day, write [date].
+     */
     public fun time(value: Any?): Expr = call("time", value)
 
     /**

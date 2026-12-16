@@ -1563,7 +1563,7 @@ public abstract class LakePileContract {
                 warning.message,
             )
             assertEquals(
-                "A time and a text are never in order. Give the value as a time, or turn the text into one: time(…).",
+                "A time and a text are never in order. Give the value as a time: @2026-12-01 in a text, an Instant as a parameter. time(…) takes a text in its full form only: \"2026-12-01T00:00:00Z\".",
                 warning.hint,
             )
             // Handed over as the time it is, the same moment gives the rows, and nothing is warned of.

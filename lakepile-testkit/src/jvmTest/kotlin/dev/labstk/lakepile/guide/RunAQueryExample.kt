@@ -223,7 +223,8 @@ class RunAQueryExample {
             // warning.code:    kind_mismatch
             // warning.message: The comparison _createdAt >= :since was true for no row: in 5 rows it compared a time with a text
             //                  in the where stage, at line 1, column 34.
-            // warning.hint:    A time and a text are never in order. Give the value as a time, or turn the text into one: time(…).
+            // warning.hint:    A time and a text are never in order. Give the value as a time: @2026-12-01 in a text, an Instant as
+            //                  a parameter. time(…) takes a text in its full form only: "2026-12-01T00:00:00Z".
             // snippet:end a-warning
             assertEquals(0, rows)
             assertEquals("kind_mismatch", warning.code)
@@ -233,7 +234,7 @@ class RunAQueryExample {
                 warning.message,
             )
             assertEquals(
-                "A time and a text are never in order. Give the value as a time, or turn the text into one: time(…).",
+                "A time and a text are never in order. Give the value as a time: @2026-12-01 in a text, an Instant as a parameter. time(…) takes a text in its full form only: \"2026-12-01T00:00:00Z\".",
                 warning.hint,
             )
 

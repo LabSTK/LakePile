@@ -644,6 +644,7 @@ public final class dev/labstk/lakepile/PileLimits$Companion {
 }
 
 public final class dev/labstk/lakepile/PileObjectBuilder {
+	public final fun to (Ljava/lang/Object;Ljava/lang/Object;)V
 	public final fun to (Ljava/lang/String;Ljava/lang/Object;)V
 }
 

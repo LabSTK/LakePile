@@ -484,6 +484,13 @@ internal class Lexer(
                     if (offsetHour > 23 || offsetMinute > 59) return noSuchTime(start, reach)
                     hasZone = true
                     index += OFFSET_LENGTH
+                } else if (isAnOffsetWithoutItsColon(index + 1)) {
+                    return fail(
+                        "The offset of a time is written with hours, a colon and minutes",
+                        "Write it as +02:00. To add a number to a time, put spaces around the sign.",
+                        start,
+                        endOfDigits(index + 1),
+                    )
                 }
             }
         }
@@ -502,6 +509,22 @@ internal class Lexer(
             parseTime(text.substring(date, index))
                 ?: return fail("A time outside the years 0000 to 9999", null, start, index)
         return Token(TokenKind.Time, start, index, value = instant)
+    }
+
+    /**
+     * Whether what starts at [index], directly after a time of day and a sign, was meant as an offset:
+     * two or four digits and no unit. Read as the grammar has it, it would be a number of milliseconds.
+     */
+    private fun isAnOffsetWithoutItsColon(index: Int): Boolean {
+        val end = endOfDigits(index)
+        if (end - index != 2 && end - index != 4) return false
+        return end >= text.length || !(isIdentifierPart(text[end]) || text[end] == '.')
+    }
+
+    private fun endOfDigits(index: Int): Int {
+        var end = index
+        while (isDigit(end)) end++
+        return end
     }
 
     private fun noSuchTime(

@@ -47,12 +47,36 @@ class PileValueTest {
 
         assertEquals("A value of type Pair cannot be stored.", failure.message)
         assertEquals(
-            "A value is null, a Boolean, a whole or fractional number, a String, an Instant, a list of values, " +
+            "A value is null, a Boolean, a whole or fractional number, a String, a kotlin.time.Instant, a list of values, " +
                 "or a Map with String keys. Convert anything else to one of these.",
             failure.hint,
         )
         assertFailsWith<LakePileException.InvalidArgument> { PileValue.of(mapOf(1 to "a")) }
         assertFailsWith<LakePileException.InvalidArgument> { PileValue.of(7UL) }
+    }
+
+    @Test
+    fun aFieldWhoseNameIsNoStringOrCanBeNullIsRefusedBecauseItWouldBeDropped() {
+        // Kotlin's own `to` would take such a line, make a pair of it, and nobody would take the pair. The compiler refuses
+        // the line; a caller that silences it, or that was compiled against something else, is refused when it runs.
+        val perhaps: String? = "maybe"
+        val failure =
+            assertFailsWith<LakePileException.InvalidArgument> {
+                pileObject {
+                    "a" to 1
+                    @Suppress("DEPRECATION_ERROR")
+                    perhaps to 2
+                }
+            }
+
+        assertEquals("The name of a field is not a String, or can be null.", failure.message)
+        assertEquals("Write the name as a String that is never null: (name ?: \"unknown\") to value.", failure.hint)
+        assertFailsWith<LakePileException.InvalidArgument> {
+            pileObject {
+                @Suppress("DEPRECATION_ERROR")
+                5 to 6
+            }
+        }
     }
 
     @Test

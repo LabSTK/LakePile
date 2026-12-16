@@ -377,6 +377,18 @@ class DamqlLexerTest {
         assertEquals("There is no such date or time of day", fault("@2026-11-22T10:00:60").what)
         assertEquals("There is no such date or time of day", fault("@2026-11-22T10:00:00+24:00").what)
         assertEquals("There is no such date or time of day", fault("@2026-11-22T10:00:00-02:60").what)
+        // An offset without its colon would be a number of milliseconds that is added: 10:00 and one second.
+        for (text in listOf(
+            "@2026-11-22T10:00:00+1000",
+            "@2026-11-22T10:00:00.5-0500",
+            "@2026-11-22T10:00:00+10",
+            "@2026-11-22T10:00:00+02:",
+        )) {
+            val fault = fault(text)
+            assertEquals("The offset of a time is written with hours, a colon and minutes", fault.what, text)
+            assertEquals("Write it as +02:00. To add a number to a time, put spaces around the sign.", fault.hint, text)
+            assertEquals(0, fault.start, text)
+        }
         assertEquals("T and Z are written in upper case.", fault("@2026-11-22t10:00:00").hint)
         assertEquals("T and Z are written in upper case.", fault("@2026-11-22T10:00:00z").hint)
         assertEquals("This is not a time", fault("@2026-11-22T10:00:00.1234567890").what)

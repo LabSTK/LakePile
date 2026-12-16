@@ -312,7 +312,7 @@
       "warnings": [
         {
           "code": "kind_mismatch",
-          "hint": "A time and a text are never in order. Give the value as a time, or turn the text into one: time(…)."
+          "hint": "A time and a text are never in order. Give the value as a time: @2026-12-01 in a text, an Instant as a parameter. time(…) takes a text in its full form only: \"2026-12-01T00:00:00Z\"."
         }
       ]
     },

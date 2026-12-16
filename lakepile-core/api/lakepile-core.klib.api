@@ -855,6 +855,7 @@ final class dev.labstk.lakepile/PileLimits { // dev.labstk.lakepile/PileLimits|n
 }
 
 final class dev.labstk.lakepile/PileObjectBuilder { // dev.labstk.lakepile/PileObjectBuilder|null[0]
+    final fun (kotlin/Any?).to(kotlin/Any?) // dev.labstk.lakepile/PileObjectBuilder.to|to@kotlin.Any?(kotlin.Any?){}[0]
     final fun (kotlin/String).to(kotlin/Any?) // dev.labstk.lakepile/PileObjectBuilder.to|to@kotlin.String(kotlin.Any?){}[0]
 }
 

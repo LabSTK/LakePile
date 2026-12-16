@@ -414,7 +414,8 @@ private fun whatToDoAbout(
         }
 
         kinds == setOf("time", "text") -> {
-            "A time and a text are $never. Give the value as a time, or turn the text into one: time(…)."
+            "A time and a text are $never. Give the value as a time: @2026-12-01 in a text, an Instant as a parameter. " +
+                "time(…) takes a text in its full form only: \"2026-12-01T00:00:00Z\"."
         }
 
         "time" in kinds && ("int" in kinds || "float" in kinds) -> {

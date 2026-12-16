@@ -269,10 +269,16 @@ public sealed interface PileValue {
                 }
 
                 else -> {
+                    val type = value::class.simpleName
                     throw LakePileException.InvalidArgument(
-                        "A value of type ${value::class.simpleName ?: "unknown"} cannot be stored.",
-                        "A value is null, a Boolean, a whole or fractional number, a String, an Instant, " +
-                            "a list of values, or a Map with String keys. Convert anything else to one of these.",
+                        "A value of type ${type ?: "unknown"} cannot be stored.",
+                        if (type == "Instant") {
+                            "This is not the Instant of Kotlin, kotlin.time.Instant. " +
+                                "Turn a java.time.Instant into one: value.toKotlinInstant()."
+                        } else {
+                            "A value is null, a Boolean, a whole or fractional number, a String, a kotlin.time.Instant, " +
+                                "a list of values, or a Map with String keys. Convert anything else to one of these."
+                        },
                     )
                 }
             }
@@ -288,10 +294,26 @@ public class PileObjectBuilder internal constructor() {
     /**
      * Adds a field named by this string. The value is anything [PileValue.of] accepts. A name
      * used twice keeps the last value.
+     *
+     * `to` binds tighter than `?:`, so a value with a default goes in parentheses:
+     * `"name" to (nickname ?: "none")`. Without them the field holds [value] as it is, null
+     * included, and the default goes nowhere.
      */
     public infix fun String.to(value: Any?) {
         fields[this] = PileValue.of(value)
     }
+
+    /**
+     * Cannot be called: the name of a field is a `String` that is never null. It is here so that a
+     * line such as `key to 1`, with a `key` that can be null, does not compile. Kotlin's own `to`
+     * would make a pair of it, and the field would be left out without a word.
+     */
+    @Deprecated("The name of a field is a String that is never null: (name ?: \"unknown\") to value.", level = DeprecationLevel.ERROR)
+    public infix fun Any?.to(value: Any?): Unit =
+        throw LakePileException.InvalidArgument(
+            "The name of a field is not a String, or can be null.",
+            "Write the name as a String that is never null: (name ?: \"unknown\") to value.",
+        )
 
     internal fun build(): PileValue.Object = PileValue.Object(fields)
 }

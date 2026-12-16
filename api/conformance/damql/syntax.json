@@ -282,6 +282,11 @@
       "damql": "from events | where type in :types",
       "params": {"types":["run","bike"]},
       "canonical": "from events\n| where type in :types"
+    },
+    {
+      "name": "a-number-added-to-a-time-with-spaces-around-the-sign",
+      "damql": "from events\n| where a > @2026-11-22T10:00:00 + 1000 and b > @2026-11-22T10:00:00 - 10",
+      "canonical": "from events\n| where a > @2026-11-22T10:00:00 + 1000 and b > @2026-11-22T10:00:00 - 10"
     }
   ]
 }

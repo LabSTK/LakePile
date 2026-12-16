@@ -458,7 +458,10 @@ class QueryRunTest {
                     "in the where stage, at line 1, column 32.",
                 time.message,
             )
-            assertEquals("A time and a text are never equal. Give the value as a time, or turn the text into one: time(…).", time.hint)
+            assertEquals(
+                "A time and a text are never equal. Give the value as a time: @2026-12-01 in a text, an Instant as a parameter. time(…) takes a text in its full form only: \"2026-12-01T00:00:00Z\".",
+                time.hint,
+            )
 
             val unordered = lake.query("from events | where tags > tags").warnings.single()
             assertEquals("Two values of the kind list have no order: only numbers, texts and times do.", unordered.hint)

@@ -165,6 +165,10 @@ Outside text literals, quoted names and comments, a query is written in ASCII.
   The time of day is `HH:MM:SS` with an optional fraction of one to nine digits; digits beyond
   the third are cut off. The rules of the data model for RFC 3339 times apply (the date exists,
   `T` and `Z` are upper case).
+
+  An offset has its colon: `+02:00`. A sign directly after a time of day and then two or four
+  digits without a unit, `@2026-11-22T10:00:00+0200`, is a syntax fault and not a number of
+  milliseconds that is added to the time. With spaces around the sign it is that number.
 - **A parameter** is `:` directly followed by an identifier: `:activity`.
 - **Punctuation and operators:** `|` `,` `(` `)` `[` `]` `.` `=` `==` `!=` `<` `<=` `>` `>=`
   `=~` `+` `-` `*` `/` `%`.
@@ -866,8 +870,8 @@ from events | where happenedAt >= :since          since is the text "2026-11-01T
 
 kind_mismatch: The comparison happenedAt >= :since was true for no row: in 300 rows it compared
 a time with a text in the where stage, at line 1, column 32.
-Hint: A time and a text are never in order. Give the value as a time, or turn the text into
-one: time(…).
+Hint: A time and a text are never in order. Give the value as a time: @2026-12-01 in a text, an
+Instant as a parameter. time(…) takes a text in its full form only: "2026-12-01T00:00:00Z".
 ```
 
 ### 8.4 Limits on running a query

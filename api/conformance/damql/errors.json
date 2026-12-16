@@ -539,6 +539,19 @@
           "hint": "Write the field without quotes: exists(minutes)."
         }
       ]
+    },
+    {
+      "name": "an-offset-without-its-colon",
+      "damql": "from events | where happenedAt >= @2026-11-22T10:00:00+1000",
+      "diagnostics": [
+        {
+          "code": "syntax_error",
+          "start": 34,
+          "end": 59,
+          "message": "The offset of a time is written with hours, a colon and minutes in the where stage, at line 1, column 35.",
+          "hint": "Write it as +02:00. To add a number to a time, put spaces around the sign."
+        }
+      ]
     }
   ]
 }
