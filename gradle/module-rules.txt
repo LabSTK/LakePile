@@ -63,8 +63,13 @@ package lakepile-testkit    dev.labstk.lakepile.testkit.remote:
 # The wire types: outside lakepile-core only the client and the server routes use them.
 only dev.labstk.lakepile.protocol: lakepile-core/dev.labstk.lakepile.protocol lakepile-client lakepile-server
 
-# File input and output.
-only okio: lakepile/dev.labstk.lakepile.storage
+# File input and output: the library, and what the platforms have themselves.
+only okio:                lakepile/dev.labstk.lakepile.storage
+only java.io:             lakepile/dev.labstk.lakepile.storage
+only java.nio:            lakepile/dev.labstk.lakepile.storage
+only kotlin.io.path:      lakepile/dev.labstk.lakepile.storage
+only platform.posix:      lakepile/dev.labstk.lakepile.storage
+only platform.Foundation: lakepile/dev.labstk.lakepile.storage
 
 # Calendar and time zone arithmetic.
 only kotlinx.datetime: lakepile/dev.labstk.lakepile.engine
@@ -72,4 +77,6 @@ only kotlinx.datetime: lakepile/dev.labstk.lakepile.engine
 # Cryptography: the vetted library and the platforms' own primitives.
 only dev.whyoleg.cryptography: lakepile/dev.labstk.lakepile.encryption
 only javax.crypto:             lakepile/dev.labstk.lakepile.encryption
+only java.security:            lakepile/dev.labstk.lakepile.encryption
 only platform.CoreCrypto:      lakepile/dev.labstk.lakepile.encryption
+only platform.Security:        lakepile/dev.labstk.lakepile.encryption
