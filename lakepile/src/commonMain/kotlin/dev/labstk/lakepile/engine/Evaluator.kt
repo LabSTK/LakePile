@@ -219,7 +219,7 @@ internal class ExprCompiler(
                 }
 
                 "concat" -> {
-                    Strict({ concat(it, budget.limits.memoryBytes) }, arguments, budget, readsTexts = true)
+                    Strict({ concat(it, budget) }, arguments, budget, readsTexts = true)
                 }
 
                 // The unit of bucket is no value: it is read from the query as it is written. The checks refuse anything else there.
@@ -672,50 +672,83 @@ private fun toTime(value: PileValue): PileValue =
         else -> PileValue.Null
     }
 
-private fun substr(arguments: Array<PileValue>): PileValue {
+/**
+ * The bytes of UTF-8 that [text] takes. One that holds half of a surrogate pair has no length in
+ * UTF-8, and counts as the most its characters can take.
+ */
+private fun bytesOf(text: String): Long {
+    val bytes = utf8Bytes(text)
+    return if (bytes == 0L) text.length * MOST_BYTES_OF_A_UNIT else bytes
+}
+
+/**
+ * The text that [make] gives, counted as made by the run: [length] characters before it is made,
+ * and what it turned out to take in bytes afterwards.
+ */
+private inline fun madeText(
+    budget: RunBudget,
+    length: Int,
+    make: () -> String,
+): PileValue {
+    budget.making(length.toLong())
+    val text = make()
+    budget.making(bytesOf(text) - length)
+    return PileValue.Text(text)
+}
+
+/** The part [range] of [text], which is the text itself when that is all of it. */
+private fun partOf(
+    text: PileValue.Text,
+    range: IntRange,
+    budget: RunBudget,
+): PileValue {
+    val length = range.last + 1 - range.first
+    return if (length == text.value.length) text else madeText(budget, length) { text.value.substring(range.first, range.last + 1) }
+}
+
+private fun substr(
+    arguments: Array<PileValue>,
+    budget: RunBudget,
+): PileValue {
     val text = arguments[0] as? PileValue.Text ?: return PileValue.Null
     val start = (arguments[1] as? PileValue.Int)?.value ?: return PileValue.Null
     val length = if (arguments.size == 3) (arguments[2] as? PileValue.Int)?.value ?: return PileValue.Null else null
     if (start < 0 || (length != null && length < 0)) return PileValue.Null
-    return PileValue.Text(charactersFrom(text.value, start, length))
+    return partOf(text, rangeFrom(text.value, start, length), budget)
 }
 
 /**
  * The texts, joined. It is the one function that makes a text longer without end: stage after
- * stage could double one. So what it makes is held to the limit on what a query holds, in bytes
- * of UTF-8, and fails beyond it before the text is made.
+ * stage could double one. So one text that is larger than what a query may hold fails with a
+ * message of its own. Like every text that is made, it is counted before it is.
  */
 private fun concat(
     arguments: Array<PileValue>,
-    mostBytes: Long,
+    budget: RunBudget,
 ): PileValue {
+    val mostBytes = budget.limits.memoryBytes
     var length = 0L
     for (argument in arguments) length += (argument as? PileValue.Text)?.value?.length ?: return PileValue.Null
-    // A unit of a text takes at least one byte and at most three. So only a text between a third of the limit and the
-    // limit has to be measured.
-    val tooLong =
-        when {
-            length > mostBytes -> true
-            length * MOST_BYTES_OF_A_UNIT <= mostBytes -> false
-            else -> arguments.sumOf { utf8Bytes((it as PileValue.Text).value) } > mostBytes
-        }
-    if (tooLong) {
+    // A unit of a text takes at least one byte, so a text with more units than the limit has bytes is not measured.
+    val bytes = if (length > mostBytes) length else arguments.sumOf { bytesOf((it as PileValue.Text).value) }
+    if (bytes > mostBytes) {
         throw LakePileException.LimitExceeded(
             "A text that concat makes takes more than $mostBytes bytes.",
-            "The limit is the one on what a query holds: queryLimits = QueryLimits(memoryBytes = …), at most ${QueryLimits.MAX_MEMORY_BYTES}.",
+            HINT_FOR_WHAT_IS_MADE,
         )
     }
+    budget.making(bytes)
     val joined = StringBuilder(length.toInt())
     for (argument in arguments) joined.append((argument as PileValue.Text).value)
     return PileValue.Text(joined.toString())
 }
 
 /** The most bytes of UTF-8 that one unit of a text takes: a pair of surrogates takes four for its two. */
-private const val MOST_BYTES_OF_A_UNIT = 3
+private const val MOST_BYTES_OF_A_UNIT = 3L
 
 /** A function of one text that gives a text, and null for anything else. */
-private fun ofText(change: (String) -> String): (Array<PileValue>) -> PileValue =
-    { arguments -> (arguments[0] as? PileValue.Text)?.let { PileValue.Text(change(it.value)) } ?: PileValue.Null }
+private fun ofText(change: (PileValue.Text) -> PileValue): (Array<PileValue>) -> PileValue =
+    { arguments -> (arguments[0] as? PileValue.Text)?.let(change) ?: PileValue.Null }
 
 /** An operator on two texts that is true or false, and false when either side is no text. */
 private fun onTexts(
@@ -796,11 +829,11 @@ private fun strictFunction(
         "endsWithCaseSensitive" -> onTexts(withoutCase = false) { text, end -> text.endsWith(end) }
         "like" -> like(withoutCase = true, budget)
         "likeCaseSensitive" -> like(withoutCase = false, budget)
-        "lower" -> ofText { it.lowercase() }
-        "upper" -> ofText { it.uppercase() }
-        "trim" -> ofText(::trimmed)
+        "lower" -> ofText { text -> madeText(budget, text.value.length) { text.value.lowercase() } }
+        "upper" -> ofText { text -> madeText(budget, text.value.length) { text.value.uppercase() } }
+        "trim" -> ofText { text -> partOf(text, trimmedRange(text.value), budget) }
         "len" -> function { length(it[0]) }
-        "substr" -> ::substr
+        "substr" -> function { substr(it, budget) }
         "abs" -> function { absolute(it[0]) }
         "floor" -> function { toWhole(it[0], ::floor) }
         "ceil" -> function { toWhole(it[0], ::ceil) }

@@ -31,9 +31,10 @@ public data class QueryLimits(
     val rowsReturned: Int = 10_000,
     /**
      * The most data a query holds at one time, in bytes: the rows that a `sort` or a `distinct`
-     * keeps, the keys that a `sort` works out for them, and the rows of its result, each counted
-     * as its compact JSON. The memory it takes to hold them is several times as much. A text that
-     * `concat` makes is held to it too. Default 64 MiB, at most 1 GiB.
+     * keeps, the keys that a `sort` has for them, the groups of a `summarize` and the rows of its
+     * result, each counted as its compact JSON, and the texts that functions make for the row the
+     * query is at. The memory it takes to hold them is several times as much. Default 64 MiB, at
+     * most 1 GiB.
      */
     val memoryBytes: Long = 64L * 1024 * 1024,
     /**

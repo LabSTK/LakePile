@@ -43,15 +43,15 @@ private fun offsetAfter(
     return index
 }
 
-/** The part of [text] from the character [start] on, [length] characters long or to the end when [length] is `null`. */
-internal fun charactersFrom(
+/** Where the part of [text] from the character [start] on lies, [length] characters long or to the end when [length] is `null`. */
+internal fun rangeFrom(
     text: String,
     start: Long,
     length: Long?,
-): String {
+): IntRange {
     val first = offsetAfter(text, 0, start)
     val end = if (length == null) text.length else offsetAfter(text, first, length)
-    return text.substring(first, end)
+    return first until end
 }
 
 /** The characters of [text] as code points. */
@@ -162,13 +162,13 @@ internal fun checkPattern(pattern: String) {
     }
 }
 
-/** [text] without the white space at its two ends. */
-internal fun trimmed(text: String): String {
+/** Where [text] lies without the white space at its two ends. */
+internal fun trimmedRange(text: String): IntRange {
     var start = 0
     var end = text.length
     while (start < end && isWhiteSpace(text[start])) start++
     while (end > start && isWhiteSpace(text[end - 1])) end--
-    return text.substring(start, end)
+    return start until end
 }
 
 /**

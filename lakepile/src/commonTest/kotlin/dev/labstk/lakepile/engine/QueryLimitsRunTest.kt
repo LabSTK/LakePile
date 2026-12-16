@@ -190,6 +190,115 @@ class QueryLimitsRunTest {
         }
 
     @Test
+    fun theTextsThatFunctionsMakeForOneRowCountTogetherAgainstTheLimitOnMemory(): TestResult =
+        queryTest(queryLimits = QueryLimits(memoryBytes = 2000)) { under ->
+            under.lake.collection("events").putAll(
+                List(5) { index ->
+                    RecordDraft(
+                        "r$index",
+                        pileObject {
+                            "n" to index
+                            "pad" to " " + "x".repeat(299)
+                        },
+                    )
+                },
+            )
+            val lake = under.lake
+
+            fun columns(
+                count: Int,
+                text: String,
+            ) = "extend " + List(count) { "c$it = $text" }.joinToString()
+
+            // Each text is within the limit. Nothing holds the row, so nothing but the function that makes a text can count it.
+            val failure =
+                assertFailsWith<LakePileException.LimitExceeded> {
+                    lake.query("from events | limit 1 | ${columns(50, "concat(pad, pad, pad)")} | project n = 1")
+                }
+            assertEquals("The values that the query makes take more than 2000 bytes, together with the rows it holds.", failure.message)
+            assertEquals(
+                "The limit is the one on what a query holds: queryLimits = QueryLimits(memoryBytes = …), at most 1073741824.",
+                failure.hint,
+            )
+            for (text in listOf("upper(pad)", "lower(pad)", "trim(pad)", "substr(pad, 1)")) {
+                assertFailsWith<LakePileException.LimitExceeded>(text) {
+                    lake.query("from events | limit 1 | ${columns(50, text)} | project n = 1")
+                }
+            }
+            assertFailsWith<LakePileException.LimitExceeded> {
+                lake.query("from events | limit 1 | where " + List(10) { "len(upper(pad)) > $it" }.joinToString(" and "))
+            }
+            // What is the same for every row is made once, before a row is read, and held until the query ends.
+            assertFailsWith<LakePileException.LimitExceeded> {
+                lake.query("from nothing | ${columns(50, "concat(:p, :p, :p)")} | project n = 1", "p" to "x".repeat(300))
+            }
+            assertFailsWith<LakePileException.LimitExceeded> {
+                lake.query("from nothing | where ${List(10) { "a == upper(:p)" }.joinToString(" or ")}", "p" to "x".repeat(300))
+            }
+
+            // What was made for a row is let go of with the row: five rows make 4500 bytes, one after the other.
+            assertEquals(5, lake.query("from events | extend c = concat(pad, pad, pad) | project n").rows.size)
+            assertEquals(
+                3,
+                lake.query("from events | where n < 3 | sort n desc | project n, c = len(concat(pad, pad, pad)) | project n").rows.size,
+            )
+            // A row that is held counts once, with what was made for it.
+            assertEquals(1, lake.query("from events | limit 1 | project c = concat(pad, pad, pad, pad)").rows.size)
+            assertEquals(1, lake.query("from events | limit 1 | project c = concat(pad, pad, pad, pad) | sort n | project n = 1").rows.size)
+            assertEquals(1, lake.query("from events | limit 1 | distinct c = concat(pad, pad, pad, pad) | project n = 1").rows.size)
+            // A function that gives back the text it was given makes none.
+            assertEquals(1, lake.query("from events | limit 1 | ${columns(50, "substr(pad, 0)")} | project n").rows.size)
+            assertEquals(1, lake.query("from events | limit 1 | extend t = trim(pad) | ${columns(50, "trim(t)")} | project n").rows.size)
+        }
+
+    @Test
+    fun aTextThatIsNotValidCountsAsWhatItTakes(): TestResult =
+        queryTest(queryLimits = QueryLimits(memoryBytes = 2000)) { under ->
+            // Half of a surrogate pair has no length in UTF-8. A parameter can hold one.
+            val half = "x".repeat(300) + Char(0xD800)
+            val columns = List(50) { "c$it = concat(:p, \"y\")" }.joinToString()
+
+            assertFailsWith<LakePileException.LimitExceeded> { under.lake.query("from nothing | extend $columns", "p" to half) }
+        }
+
+    @Test
+    fun everyKeyOfASortTakesRoomForEveryRow(): TestResult =
+        queryTest(queryLimits = QueryLimits(memoryBytes = 5000)) { under ->
+            under.storeMany(10)
+            val keys = List(2000) { "a" }.joinToString()
+
+            // The sort keeps a place for each key of each row, also for a field that no row has.
+            assertFailsWith<LakePileException.LimitExceeded> { under.lake.query("from events | sort $keys | project n") }
+            assertFailsWith<LakePileException.LimitExceeded> { under.lake.query("from events | sort $keys | limit 1 | project n") }
+            assertEquals(
+                10,
+                under.lake
+                    .query("from events | sort a, n | project n")
+                    .rows.size,
+            )
+        }
+
+    @Test
+    fun aCopyThatADistinctOrASummarizeMakesOfAValueCountsAndAValueThatNeedsNoneIsNotCopied(): TestResult =
+        queryTest(queryLimits = QueryLimits(memoryBytes = 1500)) { under ->
+            val lake = under.lake
+            lake.collection("whole").add(pileObject { "l" to List(400) { 1 } })
+            lake.collection("fractional").add(pileObject { "l" to List(200) { 1.0 } })
+
+            // Both lists are 801 bytes. 1.0 equals 1, so to tell the second from others a copy of it is made with whole numbers.
+            for (stage in listOf("distinct l", "summarize count() by l", "summarize countDistinct(l)")) {
+                assertEquals(
+                    1,
+                    lake
+                        .query("from whole | $stage | project n = 1")
+                        .rows.size,
+                    stage,
+                )
+                assertFailsWith<LakePileException.LimitExceeded>(stage) { lake.query("from fractional | $stage | project n = 1") }
+            }
+        }
+
+    @Test
     fun aQueryThatRunsLongerThanTheLimitFails(): TestResult =
         // A clock that moves a second each time the lake looks at it.
         queryTest(queryLimits = QueryLimits(runTime = 5.seconds), timeSource = SteppingTimeSource(step = 1.seconds)) { under ->
@@ -337,6 +446,82 @@ class QueryLimitsRunTest {
                 1,
                 under.lake
                     .query("from events | project p = :p | limit 1", "p" to long)
+                    .rows.size,
+            )
+        }
+
+    @Test
+    fun theItemsOfAListOfIdsThatStorageGetsAHintOnAreHeldToTheTimeOfTheQuery(): TestResult =
+        slowQueryTest { under ->
+            // The collection holds no record: all of the work is in the hints, which are worked out before the first row.
+            val ids = List(100_000) { "id-$it" }
+
+            assertRanTooLong(
+                assertFailsWith {
+                    under.lake.query("from nothing | where " + List(60) { "_id in :p" }.joinToString(" and "), "p" to ids)
+                },
+            )
+            assertEquals(
+                0,
+                under.lake
+                    .query("from nothing | where _id in :p", "p" to ids)
+                    .rows.size,
+            )
+        }
+
+    @Test
+    fun measuringTheColumnsOfOneRowIsHeldToTheTimeOfTheQuery(): TestResult =
+        slowQueryTest { under ->
+            under.storeMany(1)
+            val long = "x".repeat(100_000)
+            val columns = List(20) { "c$it = :p" }.joinToString()
+
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | project $columns", "p" to long) })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | extend $columns", "p" to long) })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | distinct $columns | project n = 1", "p" to long) })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | summarize count() by $columns", "p" to long) })
+            val keys = List(20) { "if(n >= 0, :p, 1)" }.joinToString()
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | sort $keys | project n", "p" to long) })
+        }
+
+    @Test
+    fun aRowThatGoesBeyondTheLimitOnMemoryIsNotMeasuredToItsEnd(): TestResult =
+        queryTest(queryLimits = QueryLimits(memoryBytes = 250_000), timeSource = watchedClock) { under ->
+            under.storeMany(1)
+            val long = "x".repeat(100_000)
+
+            fun columns(text: String) = List(50) { "c$it = $text" }.joinToString()
+            val stages =
+                listOf(
+                    "project ${columns(":p")}",
+                    "extend ${columns(":p")}",
+                    "distinct ${columns(":p")} | project n = 1",
+                    "summarize count() by ${columns(":p")} | project n = 1",
+                    "sort " + List(50) { "if(n >= 0, :p, 1)" }.joinToString() + " | project n",
+                )
+            for (stage in stages) {
+                val readsBefore = watchedClock.reads
+                val failure =
+                    assertFailsWith<LakePileException.LimitExceeded>(stage) { under.lake.query("from events | $stage", "p" to long) }
+                assertEquals("The query holds more than 250000 bytes of rows at one time.", failure.message)
+                // Three columns are beyond the limit. The clock is looked at once for each that is read or measured, and not fifty times.
+                assertTrue(watchedClock.reads - readsBefore <= 10, "$stage looked at the clock ${watchedClock.reads - readsBefore} times")
+            }
+        }
+
+    @Test
+    fun aValueThatCountDistinctMeasuresIsHeldToTheTimeOfTheQuery(): TestResult =
+        slowQueryTest { under ->
+            // Four records with a text of their own each: telling them apart reads each once, and holding them measures each once.
+            under.lake.collection("events").putAll(
+                List(4) { index -> RecordDraft("r$index", pileObject { "pad" to "$index" + "x".repeat(70_000) }) },
+            )
+
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | summarize countDistinct(pad)") })
+            assertEquals(
+                1,
+                under.lake
+                    .query("from events | limit 2 | summarize countDistinct(pad)")
                     .rows.size,
             )
         }

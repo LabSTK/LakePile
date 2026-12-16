@@ -2,7 +2,6 @@ package dev.labstk.lakepile.engine
 
 import dev.labstk.lakepile.InternalLakePileApi
 import dev.labstk.lakepile.PileValue
-import dev.labstk.lakepile.jsonBytes
 import dev.labstk.lakepile.utf8Bytes
 
 internal const val ID = "_id"
@@ -26,6 +25,9 @@ private val NAMES_OF_A_RECORD = setOf(ID, CREATED_AT, INGESTED_AT, UPDATED_AT, D
  */
 private const val BYTES_OF_THE_NAMES_AND_TIMES = 160L
 
+/** What a column of a row counts for besides its name and its value: the quotes of the name, a colon and a comma. */
+private const val BYTES_OF_QUOTES_COLON_AND_COMMA = 4
+
 /**
  * One row of a query as it passes through the stages: names, each with a value. A name that has
  * no value in a row is missing, which `null` stands for here; a null is the value
@@ -38,8 +40,20 @@ internal sealed class Row {
     /** The row as the object a result gives. */
     abstract fun toObject(): PileValue.Object
 
-    /** What the row counts for against the limit on memory: the bytes of its JSON. */
-    abstract val bytes: Long
+    /** What the row counts for against the limit on memory: the bytes of its JSON. Only after [measured]. */
+    var bytes: Long = -1
+        private set
+
+    /**
+     * What the row counts for against the limit on memory. It is measured once, column by column,
+     * and each column is counted as work of [budget].
+     */
+    fun measured(budget: RunBudget): Long {
+        if (bytes < 0) bytes = measure(budget)
+        return bytes
+    }
+
+    protected abstract fun measure(budget: RunBudget): Long
 
     /**
      * The row with each of [columns] set, from left to right, each seeing the ones before it. A
@@ -62,7 +76,12 @@ internal class ColumnRow(
     override fun toObject(): PileValue.Object = PileValue.Object(columns)
 
     @OptIn(InternalLakePileApi::class)
-    override val bytes: Long by lazy { jsonBytes(toObject()) }
+    override fun measure(budget: RunBudget): Long {
+        // The two braces; then for each column its name, a colon, its value and what parts it from the next.
+        var total = 2L
+        for ((name, value) in columns) total = budget.measured(value, total + BYTES_OF_QUOTES_COLON_AND_COMMA + utf8Bytes(name))
+        return total
+    }
 
     override fun extended(
         columns: List<Pair<String, Compiled>>,
@@ -123,12 +142,15 @@ internal class RecordRow(
     }
 
     @OptIn(InternalLakePileApi::class)
-    override val bytes: Long by lazy {
-        var total = jsonBytes(stored.payload()) + utf8Bytes(stored.id) + BYTES_OF_THE_NAMES_AND_TIMES
+    override fun measure(budget: RunBudget): Long {
+        var total = budget.measured(stored.payload(), utf8Bytes(stored.id) + BYTES_OF_THE_NAMES_AND_TIMES)
         if (changes != null) {
-            for ((name, value) in changes) total += utf8Bytes(name) + (value?.let { jsonBytes(it) } ?: 0)
+            for ((name, value) in changes) {
+                total += utf8Bytes(name)
+                if (value != null) total = budget.measured(value, total)
+            }
         }
-        total
+        return total
     }
 
     override fun extended(

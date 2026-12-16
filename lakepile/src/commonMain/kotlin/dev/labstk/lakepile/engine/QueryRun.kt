@@ -21,6 +21,7 @@ import dev.labstk.lakepile.QueryToRun
 import dev.labstk.lakepile.Stage
 import dev.labstk.lakepile.compareByCodePoint
 import dev.labstk.lakepile.failureOf
+import dev.labstk.lakepile.jsonBytes
 import dev.labstk.lakepile.printable
 import dev.labstk.lakepile.utf8Bytes
 import kotlinx.coroutines.Job
@@ -43,6 +44,22 @@ private const val MAX_WARNINGS = 100
 /** The most fields `describe` lists. */
 private const val MAX_FIELDS_DESCRIBED = 1000
 
+/** What to do when a query makes too much: a `limit` or fewer columns in its result do not help. */
+internal const val HINT_FOR_WHAT_IS_MADE: String =
+    "The limit is the one on what a query holds: queryLimits = QueryLimits(memoryBytes = …), at most ${QueryLimits.MAX_MEMORY_BYTES}."
+
+/**
+ * The size of [value] as reading it counts as work: the characters of its texts and names, and one
+ * for every value in it. It is never more than the bytes of its JSON.
+ */
+private fun sizeOf(value: PileValue): Long =
+    when (value) {
+        is PileValue.Text -> value.value.length.toLong()
+        is PileValue.List -> value.items.fold(1L) { size, item -> size + sizeOf(item) }
+        is PileValue.Object -> value.fields.entries.fold(1L) { size, (name, item) -> size + name.length + sizeOf(item) }
+        else -> 1L
+    }
+
 /**
  * What one run of a query may cost, and what it has cost so far (docs/spec/damql.md §8.4).
  * Going beyond a limit ends the run with `limit_exceeded`; nothing of its answer is given.
@@ -50,6 +67,12 @@ private const val MAX_FIELDS_DESCRIBED = 1000
  * Everything a run does adds to one count of work, wherever it is done: between rows, inside a
  * row, and before the first row is read. Every so much work the run looks at its clock and at
  * its caller, so the limit on time holds whatever a query is made of.
+ *
+ * Memory is counted in two parts that are held to the limit together: what the steps of the run
+ * hold, and what was made for the row in hand. One rule covers both: nothing is made, copied or
+ * measured before it is counted. One row is in hand at a time, because the rows are pulled
+ * through the steps one by one. What was made for it goes with it, or is held by the step that
+ * takes the row.
  */
 internal class RunBudget(
     val limits: QueryLimits,
@@ -57,7 +80,12 @@ internal class RunBudget(
     private val job: Job?,
 ) {
     private val started = timeSource.markNow()
+
+    /** The bytes that the steps of the run hold, and what its plan made. */
     private var held = 0L
+
+    /** The bytes of what was made for the row in hand and no step holds yet. */
+    private var made = 0L
     private var workSinceTheLastLook = 0L
 
     /** How many rows were read from the collection. */
@@ -74,6 +102,7 @@ internal class RunBudget(
             )
         }
         rowsScanned++
+        rowBegins()
         worked(WORK_OF_A_ROW_READ)
     }
 
@@ -112,33 +141,88 @@ internal class RunBudget(
         }
     }
 
-    /** Counts one pass over [value], as a `distinct` makes to tell it from the ones it has met. */
-    fun read(value: PileValue) {
-        if (value is PileValue.Text) {
-            worked(value.value.length.toLong())
-        } else if (value is PileValue.List || value is PileValue.Object) {
-            look()
+    /**
+     * Counts one pass over each of [values] of the row in hand, as a step makes to tell them from
+     * the ones it has met. Values that together are larger than what a run may hold are not read
+     * to their end.
+     */
+    fun read(values: List<PileValue>) {
+        var size = 0L
+        for (value in values) {
+            val sizeOfValue = sizeOf(value)
+            worked(sizeOfValue)
+            size += sizeOfValue
+            if (size > limits.memoryBytes) throw holdsTooMuch()
         }
     }
 
     private fun timeIsUp(): Boolean = started.elapsedNow() > limits.runTime
 
-    /** Counts [bytes] of rows that the run holds from now on. */
-    fun hold(bytes: Long) {
-        held += bytes
-        if (held > limits.memoryBytes) {
+    private fun holdsTooMuch(): LakePileException =
+        LakePileException.LimitExceeded(
+            "The query holds more than ${limits.memoryBytes} bytes of rows at one time.",
+            "Put a limit directly after the sort, keep fewer columns with project, or raise the limit where the lake is opened: " +
+                "queryLimits = QueryLimits(memoryBytes = …), at most ${QueryLimits.MAX_MEMORY_BYTES}.",
+        )
+
+    /** Another row is in hand from now on: what was made for the one before it is let go of. */
+    fun rowBegins() {
+        made = 0
+    }
+
+    /** What was made so far belongs to the plan and is held until the run ends. */
+    fun planned() {
+        held += made
+        made = 0
+    }
+
+    /**
+     * Counts [bytes] that are about to be made for the row in hand: a text, or a copy of a value.
+     * Less than nothing when what was counted before turned out smaller.
+     */
+    fun making(bytes: Long) {
+        made += bytes
+        if (held + made > limits.memoryBytes) {
+            // The failure speaks of the larger part: what to do about the rows that are held is another thing.
+            if (held >= made) throw holdsTooMuch()
             throw LakePileException.LimitExceeded(
-                "The query holds more than ${limits.memoryBytes} bytes of rows at one time.",
-                "Put a limit directly after the sort, keep fewer columns with project, or raise the limit where the lake is opened: " +
-                    "queryLimits = QueryLimits(memoryBytes = …), at most ${QueryLimits.MAX_MEMORY_BYTES}.",
+                "The values that the query makes take more than ${limits.memoryBytes} bytes, together with the rows it holds.",
+                HINT_FOR_WHAT_IS_MADE,
             )
         }
     }
 
-    /** Counts [row] as held from now on. Measuring it is one pass over its columns, which is work. */
+    /** A step holds the row in hand from now on. It counts the whole of it, and with that what was made for it. */
+    fun rowIsTaken() {
+        made = 0
+    }
+
+    /** Counts [bytes] of rows that the run holds from now on. */
+    fun hold(bytes: Long) {
+        held += bytes
+        if (held + made > limits.memoryBytes) throw holdsTooMuch()
+    }
+
+    /** Measures [row], which is work, and counts it as held from now on. */
     fun hold(row: Row) {
-        worked(row.bytes)
-        hold(row.bytes)
+        val bytes = row.measured(this)
+        rowIsTaken()
+        hold(bytes)
+    }
+
+    /**
+     * Measures [value] and gives its bytes added to [before], the bytes of what was measured in
+     * front of it. Measuring is one pass over the value, which is work. What comes to more than a
+     * run may hold is not measured to its end.
+     */
+    fun measured(
+        value: PileValue,
+        before: Long = 0,
+    ): Long {
+        val bytes = jsonBytes(value)
+        worked(bytes)
+        if (before + bytes > limits.memoryBytes) throw holdsTooMuch()
+        return before + bytes
     }
 
     /** Takes back [bytes] that the run no longer holds, or that another part of it holds from now on. */
@@ -166,7 +250,7 @@ internal class QueryRun(
     private val budget = RunBudget(limits, timeSource, job)
 
     // The budget is there before the plan: what a plan works out once, for every row, is work of the run.
-    private val plan = plan(query, collection, params, now, rewrites, budget)
+    private val plan = plan(query, collection, params, now, rewrites, budget).also { budget.planned() }
 
     /** The rows of the query. Nothing is read before they are asked for, and no more than is asked for. */
     private fun rows(): Sequence<Row> =

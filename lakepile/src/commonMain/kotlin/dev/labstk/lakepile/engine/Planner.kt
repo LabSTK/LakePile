@@ -16,7 +16,6 @@ import dev.labstk.lakepile.QueryParams
 import dev.labstk.lakepile.SortDirection
 import dev.labstk.lakepile.Stage
 import dev.labstk.lakepile.columnName
-import dev.labstk.lakepile.jsonBytes
 import kotlin.math.floor
 import kotlin.time.Duration.Companion.milliseconds
 import kotlin.time.Instant
@@ -203,7 +202,7 @@ private fun sortKeys(
         // Going up, null and missing come first; going down, last; unless the key says where.
         val nullsFirst = key.nulls?.let { it == NullsPosition.First } ?: !descending
         val compiled = compiler.compile(key.expr, index, slot)
-        // A field is held by the row it is read from, and a value that is the same for every row is held once.
+        // The value of a field is held by the row it is read from, and one that is the same for every row is held once.
         SortKeyPlan(compiled, descending, nullsFirst, countsAsHeld = key.expr !is Expr.Field && !compiled.constant)
     }
 
@@ -278,7 +277,7 @@ private fun withLimitsMovedForward(stages: List<Placed>): List<Placed> {
 private class Hints(
     params: QueryParams,
     now: Instant,
-    budget: RunBudget,
+    private val budget: RunBudget,
     calendar: Calendar,
 ) {
     var ids: Set<String>? = null
@@ -303,8 +302,10 @@ private class Hints(
             }
 
             "in" -> {
-                val list = constantOf(condition.arguments[1]) as? PileValue.List ?: return
                 if (fieldOf(condition.arguments[0]) == ID) {
+                    val list = constantOf(condition.arguments[1]) as? PileValue.List ?: return
+                    // Making a set of the list is one pass over it.
+                    budget.worked(list.items.size.toLong())
                     only(
                         list.items
                             .filterIsInstance<PileValue.Text>()
@@ -350,6 +351,7 @@ private class Hints(
         }
 
     private fun only(wanted: Set<String>) {
+        budget.worked(ids?.size?.toLong() ?: 0)
         ids = ids?.intersect(wanted) ?: wanted
         names += ID
     }
@@ -538,10 +540,13 @@ internal class DistinctStep(
                 // Missing and null are one, reported as null.
                 val values = columns.map { (_, expr) -> expr.value(row) ?: PileValue.Null }
                 // Telling a row from the ones before it reads its values.
-                values.forEach(budget::read)
-                if (!met.add(values.map(::normalized))) continue
+                budget.read(values)
+                val key = values.map { normalized(it, budget) }
+                if (!met.add(key)) continue
                 // What a distinct remembers of a row: its values, and the room that many small things take.
-                budget.hold(values.sumOf { jsonBytes(it) } + BYTES_OF_AN_ENTRY)
+                val bytes = bytesOfAnEntry(values, key, budget)
+                budget.rowIsTaken()
+                budget.hold(bytes)
                 val distinct = LinkedHashMap<String, PileValue>()
                 columns.forEachIndexed { index, (name, _) -> distinct[name] = values[index] }
                 yield(ColumnRow(distinct))
@@ -549,31 +554,59 @@ internal class DistinctStep(
         }
 }
 
+/**
+ * What [values] count for that a step remembers under [key], the form of them in which they are told
+ * apart: their bytes, those of every list and object that the key has a copy of, and the room that
+ * many small things take.
+ */
+private fun bytesOfAnEntry(
+    values: List<PileValue>,
+    key: List<PileValue>,
+    budget: RunBudget,
+): Long {
+    var bytes = BYTES_OF_AN_ENTRY
+    for ((index, value) in values.withIndex()) {
+        val before = bytes
+        bytes = budget.measured(value, before)
+        if (key[index] !== value && value !is PileValue.Float) bytes += bytes - before
+    }
+    return bytes
+}
+
 private const val TWO_TO_THE_63_AS_FRACTION = 9.223372036854775808E18
 
 /**
  * [value] in the one form that all values at the same place of the order share, so that two of
- * them are equal and hash alike: a fractional number that is whole becomes the whole number.
+ * them are equal and hash alike: a fractional number that is whole becomes the whole number. A
+ * value in which nothing changes is given back as it is. One that has to be copied is counted as
+ * made by the run before it is.
  */
-internal fun normalized(value: PileValue): PileValue =
+internal fun normalized(
+    value: PileValue,
+    budget: RunBudget,
+): PileValue {
+    if (isNormalized(value)) return value
+    if (value !is PileValue.Float) budget.making(budget.measured(value))
+    return inTheFormOfItsPlace(value)
+}
+
+private fun isWhole(number: Double): Boolean =
+    number == floor(number) && number >= -TWO_TO_THE_63_AS_FRACTION && number < TWO_TO_THE_63_AS_FRACTION
+
+private fun isNormalized(value: PileValue): Boolean =
     when (value) {
-        is PileValue.Float -> {
-            val number = value.value
-            val isWhole = number == floor(number) && number >= -TWO_TO_THE_63_AS_FRACTION && number < TWO_TO_THE_63_AS_FRACTION
-            if (isWhole) PileValue.Int(number.toLong()) else value
-        }
+        is PileValue.Float -> !isWhole(value.value)
+        is PileValue.List -> value.items.all(::isNormalized)
+        is PileValue.Object -> value.fields.values.all(::isNormalized)
+        else -> true
+    }
 
-        is PileValue.List -> {
-            PileValue.List(value.items.map(::normalized))
-        }
-
-        is PileValue.Object -> {
-            PileValue.Object(value.fields.mapValues { normalized(it.value) })
-        }
-
-        else -> {
-            value
-        }
+private fun inTheFormOfItsPlace(value: PileValue): PileValue =
+    when (value) {
+        is PileValue.Float -> if (isWhole(value.value)) PileValue.Int(value.value.toLong()) else value
+        is PileValue.List -> PileValue.List(value.items.map(::inTheFormOfItsPlace))
+        is PileValue.Object -> PileValue.Object(value.fields.mapValues { inTheFormOfItsPlace(it.value) })
+        else -> value
     }
 
 /** An aggregate of a `summarize`, ready to run, with what a run counts about it. */
@@ -615,16 +648,16 @@ internal class SummarizeStep(
                 // Missing and null are one, reported as null.
                 val values = groupColumns.map { (_, expr) -> expr.value(row) ?: PileValue.Null }
                 // Telling the group of a row from the ones before it reads its values.
-                values.forEach(budget::read)
-                val key = values.map(::normalized)
-                val group = groups[key] ?: newGroup(values, budget).also { groups[key] = it }
+                budget.read(values)
+                val key = values.map { normalized(it, budget) }
+                val group = groups[key] ?: newGroup(values, key, budget).also { groups[key] = it }
                 for ((index, aggregate) in aggregates.withIndex()) {
                     val arguments = aggregate.arguments
                     group.accumulators[index].add(arguments.getOrNull(0)?.value(row), arguments.getOrNull(1)?.value(row))
                 }
             }
             // Without a group column all rows are one group, also when there is none.
-            if (groupColumns.isEmpty() && groups.isEmpty()) groups[emptyList()] = newGroup(emptyList(), budget)
+            if (groupColumns.isEmpty() && groups.isEmpty()) groups[emptyList()] = newGroup(emptyList(), emptyList(), budget)
             val each = groups.values.iterator()
             while (each.hasNext()) {
                 val group = each.next()
@@ -640,15 +673,19 @@ internal class SummarizeStep(
                 // Whoever takes the row holds it from here on, and nobody holds the group.
                 each.remove()
                 budget.release(held)
+                budget.rowBegins()
                 yield(ColumnRow(columns))
             }
         }
 
     private fun newGroup(
         values: List<PileValue>,
+        key: List<PileValue>,
         budget: RunBudget,
     ): Group {
-        val bytes = values.sumOf { jsonBytes(it) } + BYTES_OF_AN_ENTRY + aggregates.size * BYTES_OF_AN_AGGREGATE
+        val bytes = bytesOfAnEntry(values, key, budget) + aggregates.size * BYTES_OF_AN_AGGREGATE
+        // All that was made for the row so far went into the values of the group: no aggregate has seen the row yet.
+        budget.rowIsTaken()
         budget.hold(bytes)
         return Group(
             values,
@@ -663,12 +700,15 @@ private class Keyed(
     val row: Row,
     val keys: Array<PileValue?>,
     val arrived: Long,
-    /** The bytes of the keys that were worked out for the row, as JSON: a step that holds the row holds them too. */
+    /** What the keys count for: the room for each, and the JSON of those that were worked out for the row. */
     val bytesOfKeys: Long,
 ) {
     /** What the row and its keys count for against the limit on memory. */
     val bytes: Long get() = row.bytes + bytesOfKeys
 }
+
+/** What a key of a sort counts for with every row, besides the value that was worked out for it: the place it is kept in. */
+private const val BYTES_OF_A_KEY = 16L
 
 private fun keyed(
     row: Row,
@@ -676,16 +716,36 @@ private fun keyed(
     arrived: Long,
     budget: RunBudget,
 ): Keyed {
-    var bytesOfKeys = 0L
+    var bytesOfKeys = keys.size * BYTES_OF_A_KEY
+    budget.making(bytesOfKeys)
     val values =
         Array(keys.size) { index ->
             val value = keys[index].expr.value(row)
-            if (value != null && keys[index].countsAsHeld) bytesOfKeys += jsonBytes(value)
+            // Measuring a key is one pass over it, also when the row is not kept.
+            if (value != null && keys[index].countsAsHeld) bytesOfKeys = budget.measured(value, bytesOfKeys)
             value
         }
-    // Measuring the keys is one pass over them, also when the row is not kept.
-    budget.worked(bytesOfKeys)
     return Keyed(row, values, arrived, bytesOfKeys)
+}
+
+/**
+ * Gives the rows of [held] in their order, without the first [from] of them. Whoever takes a row
+ * holds it from here on, and nobody holds its keys.
+ */
+private suspend fun SequenceScope<Row>.handOn(
+    held: MutableList<Keyed>,
+    from: Long,
+    budget: RunBudget,
+) {
+    // From the end of a list turned round, so that a row that was given is not kept by the list.
+    held.reverse()
+    var index = 0L
+    while (held.isNotEmpty()) {
+        val each = held.removeAt(held.lastIndex)
+        budget.release(each.bytes)
+        budget.rowBegins()
+        if (index++ >= from) yield(each.row)
+    }
 }
 
 /**
@@ -737,11 +797,7 @@ internal class SortStep(
                 held += keyed
             }
             held.sortWith(orderOf(keys, budget))
-            for (each in held) {
-                // Whoever takes the row holds it from here on, and nobody holds its keys.
-                budget.release(each.bytes)
-                yield(each.row)
-            }
+            handOn(held, from = 0, budget)
         }
 }
 
@@ -782,10 +838,7 @@ internal class TopStep(
                 }
             }
             heap.sortWith(order)
-            for ((index, each) in heap.withIndex()) {
-                budget.release(each.bytes)
-                if (index >= limit.offset) yield(each.row)
-            }
+            handOn(heap, limit.offset, budget)
         }
 
     private fun siftUp(

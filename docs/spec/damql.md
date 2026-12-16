@@ -854,7 +854,7 @@ one: time(…).
 |---|---|---|---|
 | `rowsScanned` | the rows a query reads from its collection | 10 000 000 | 1 000 000 000 000 |
 | `rowsReturned` | the rows of a result, and the records of a `find` | 10 000 | 1 000 000 |
-| `memoryBytes` | the data a query holds at one time: the rows that a `sort` or a `distinct` keeps, the keys that a `sort` works out for its rows, the groups of a `summarize` with what their aggregates hold, and the rows of the result | 64 MiB | 1 GiB |
+| `memoryBytes` | the data a query holds at one time: the rows that a `sort` or a `distinct` keeps, the keys that a `sort` has for its rows, the groups of a `summarize` with what their aggregates hold, the rows of the result, and what the query makes for the row it is at | 64 MiB | 1 GiB |
 | `runTime` | how long a query runs | 30 seconds | 1 hour |
 
 - A query that goes beyond a limit ends with `limit_exceeded`. The message names the limit and
@@ -863,15 +863,19 @@ one: time(…).
 - **It gives nothing.** There is no result that was cut off at the limit: such a result could
   be taken for the whole answer. For the same reason a query has no `limit` unless it says one.
   A query without `limit` gives all its rows, or fails.
+- **The rule.** Nothing is made, copied or measured before it is counted. What a query holds and
+  what it makes count together against `memoryBytes`, and the work of both against `runTime`. The
+  points below say what that comes to.
 - **What is counted as memory.** The size of a row is counted as the data model counts the size
   of a record (§7 there): the bytes of its columns as compact JSON. A row that is still a record
   counts for its content, its id, and 160 bytes for its names and times. That counts the data.
   The memory a runtime needs to hold it is several times as much.
-- **The keys of a sort.** A `sort` holds, next to each row, the value of each of its keys. A
-  key that is a field of the row (`sort minutes`, `sort route.name`) is held by the row already
-  and counts nothing more. Nor does a key that is the same for every row, which is held once.
-  Every other key, one that is worked out for the row (`sort concat(first, last)`), counts as
-  the bytes of its JSON for as long as the sort holds the row.
+- **The keys of a sort.** A `sort` holds, next to each row, a place for each of its keys, which
+  counts 16 bytes for each key of each row. The value of a key that is a field of the row
+  (`sort minutes`, `sort route.name`) is held by the row already and counts nothing more. Nor
+  does the value of a key that is the same for every row, which is held once. The value of every
+  other key, one that is worked out for the row (`sort concat(first, last)`), counts as the bytes
+  of its JSON for as long as the sort holds the row.
 - **What a `distinct` and a `summarize` remember.** A `distinct` holds the values of every row
   it gives, to tell the next from them. A `summarize` holds its groups. Each such row, and each
   group, counts as the bytes of the JSON of its values and 64 bytes more: many small things
@@ -880,11 +884,23 @@ one: time(…).
   and `countDistinct` every different value it has met, each with 64 bytes more. So a
   `summarize` over a column with a different value in every row ends with `limit_exceeded`
   where it would otherwise fill the memory of its device.
-- **A text that a query makes** is held to `memoryBytes` too, in bytes of UTF-8. `concat` is the
-  one function that can make a text longer without end, and stage after stage could double one;
-  a text of more bytes than the limit ends the query before it is made. `upper` and `lower` can
-  make a text longer for a few letters, at most three times in all (§6.2), and are not held to
-  it.
+- **What a query makes** counts too, together with what it holds: the text that `concat`,
+  `upper`, `lower`, `trim` or `substr` makes, in bytes of UTF-8, and the copy that a `distinct`, a
+  `summarize` or a `countDistinct` has to make of a list or an object to tell it from others.
+  It copies one only when a fractional number in it is whole: `1.0` is the same as `1`.
+  - What is made for a row counts until the query goes on to the next row, or until a `sort`, a
+    `distinct`, the groups of a `summarize` or the result takes the row: from then on the row
+    counts as held, and what was made for it and is not in it counts no longer.
+  - What is the same for every row is made once, before the first row is read, and counts until
+    the query ends. A query over an empty collection can therefore go beyond the limit.
+  - A text is counted before it is made. Of `upper` and `lower` the text that goes in is counted
+    first, and the difference after: for a few letters the text that comes out is longer, at most
+    three times in all (§6.2).
+  - `trim` and `substr` make no text when they give back the one they were given.
+  - One text of `concat` that is larger than the limit has a message of its own.
+  - What an operator makes on its way and lets go of before it answers is not counted: the lower
+    case of the two texts of `contains`, or the characters that `like` goes through. It is one
+    operation at a time, on texts that are counted.
 - A `sort` that is directly followed by a `limit` keeps only the rows that the `limit` lets
   through and the ones it drops in front of them, with their keys. So the five largest of a
   million rows hold five rows, not a million.
@@ -900,17 +916,25 @@ one: time(…).
   - a comparison of two values, by the length of the shorter of two texts: of `==`, `!=`, `<`,
     `<=`, `>` and `>=`, of `in` and `has`, of a `sort`, of a `distinct`, and of `min`, `max`,
     `argMax` and `argMin`;
-  - the values that a `summarize` groups by and that `countDistinct` counts, by the length of a
-    text;
-  - measuring what is held, by the bytes it counts as memory: the value that `min`, `max`,
-    `first`, `last`, `argMax` or `argMin` takes to hold, each time it takes one; the keys that a
-    `sort` works out for a row; and a row that a `sort` or the result takes to hold;
+  - the values that a `distinct` tells apart, that a `summarize` groups by and that
+    `countDistinct` counts, by the length of a text, and by the number of values in a list or an
+    object with the lengths of their texts and names;
+  - the items of a list that `_id` is looked for in, once more for each such condition of the
+    first `where` stages: a hint for storage is made of them (§8.5);
+  - measuring what is held or copied, by the bytes it counts as memory: the value that `min`,
+    `max`, `first`, `last`, `argMax`, `argMin` or `countDistinct` takes to hold, each time it
+    takes one; the keys that a `sort` works out for a row; and a row that a `sort`, a `distinct`,
+    a `summarize` or the result takes to hold. A row is measured column by column, and each column
+    is counted before the next is measured. A row of more bytes than `memoryBytes` is not measured
+    to its end;
   - the columns that an `extend` sets.
 
   So a query ends a moment after its time is up, not at that instant, whatever it is made of
   and however few rows it reads. What is not interrupted is one operation on one text other
-  than `like` (a search, a change of case, a join), and measuring one value or one row. A query
-  can overrun its time by one pass over the longest text or the largest row it holds.
+  than `like` (a search, a change of case, a join), measuring one value, and telling one row from
+  the rows before it. A query can overrun its time by one pass over the longest text, the largest
+  value or the largest row it holds, none of which is larger than `memoryBytes`, or than the
+  largest value among its parameters.
 - A caller that gives up is obeyed at the same looks: when the call is cancelled, the query
   ends a moment's work later, also in the middle of a row.
 - The four are set when a lake is opened, together with the three of §7.2, each between 1 (one

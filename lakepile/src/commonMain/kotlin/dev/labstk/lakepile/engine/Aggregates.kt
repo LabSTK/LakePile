@@ -5,7 +5,6 @@ package dev.labstk.lakepile.engine
 import dev.labstk.lakepile.InternalLakePileApi
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.PileValueOrder
-import dev.labstk.lakepile.jsonBytes
 
 // What the aggregates of DamQL give: docs/spec/damql.md §6.3. An aggregate is an accumulator:
 // it is given the rows of a group one by one, and says at the end what they come to.
@@ -220,8 +219,7 @@ private abstract class Holding(
             letGo(insteadBytes)
             return 0L
         }
-        val bytes = jsonBytes(value)
-        budget.worked(bytes)
+        val bytes = budget.measured(value)
         if (bytes > insteadBytes) {
             heldBytes += bytes - insteadBytes
             budget.hold(bytes - insteadBytes)
@@ -345,9 +343,9 @@ private class CountDistinct(
     ) {
         if (first == null || first == PileValue.Null) return
         // Telling a value from the ones before it reads it.
-        budget.read(first)
-        if (!met.add(normalized(first))) return
-        val bytes = jsonBytes(first) + BYTES_OF_AN_ENTRY
+        budget.read(listOf(first))
+        if (!met.add(normalized(first, budget))) return
+        val bytes = budget.measured(first) + BYTES_OF_AN_ENTRY
         heldBytes += bytes
         budget.hold(bytes)
     }
