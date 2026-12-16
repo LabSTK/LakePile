@@ -3,8 +3,10 @@ import dev.labstk.lakepile.buildlogic.catalogLibrary
 import dev.labstk.lakepile.buildlogic.configureFormatting
 import dev.labstk.lakepile.buildlogic.configureOlderJavaTest
 import dev.labstk.lakepile.buildlogic.configureTestSpeeds
+import dev.labstk.lakepile.buildlogic.localpaths.CheckLocalPathsTask
 import org.jetbrains.kotlin.gradle.dsl.JvmTarget
 import org.jetbrains.kotlin.gradle.plugin.KotlinPlatformType
+import org.jetbrains.kotlin.gradle.plugin.mpp.KotlinNativeTarget
 
 plugins {
     id("org.jetbrains.kotlin.multiplatform")
@@ -24,6 +26,12 @@ kotlin {
     }
     iosArm64()
     iosSimulatorArm64()
+    targets.withType<KotlinNativeTarget>().configureEach {
+        compilerOptions {
+            // The compiler writes the path of each source file into the library. Without this it is the path on this machine.
+            freeCompilerArgs.add("-Xklib-relative-path-base=${rootProject.projectDir.path}")
+        }
+    }
 
     compilerOptions {
         // The compiler's own extra checks (unused and never-read values, redundant code), as errors.
@@ -44,6 +52,22 @@ tasks.withType<JavaCompile>().configureEach {
 }
 
 configureFormatting()
+
+// No library that is published says where it was built: the name of an account is in such a path.
+val checkLocalPaths =
+    tasks.register<CheckLocalPathsTask>("checkLocalPaths") {
+        group = LifecycleBasePlugin.VERIFICATION_GROUP
+        description = "Checks that the iOS libraries do not hold the path of the directory they were built in."
+        libraries.from(
+            kotlin.targets.withType<KotlinNativeTarget>().map {
+                it.compilations.named("main").map { main ->
+                    main.output.classesDirs
+                }
+            },
+        )
+        directory = rootProject.projectDir.path
+        report = layout.buildDirectory.file("reports/local-paths/report.txt")
+    }
 
 // Two test speeds. `check` is the fast one: the JVM tests that are not tagged slow.
 val jvmTestCompilation = kotlin.jvm().compilations.named("test")
@@ -74,6 +98,7 @@ tasks.named("check") {
         },
     )
     dependsOn("jvmTest")
+    dependsOn(checkLocalPaths)
 }
 slowCheck.configure {
     // Present on macOS only. On other systems the root slowCheck says that this part was skipped.
