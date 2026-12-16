@@ -96,6 +96,12 @@ class EvaluatorTest {
         "not nothing" gives true
         "not int" gives true
         "not absent" gives true
+        // With one side that is the same for every row, the other decides, and is still no Bool by itself.
+        "int and true" gives false
+        "true and yes" gives true
+        "text or false" gives false
+        "false or yes" gives true
+        "nothing or true" gives true
     }
 
     @Test

@@ -242,6 +242,16 @@ class QueryLimitsRunTest {
                 3,
                 lake.query("from events | where n < 3 | sort n desc | project n, c = len(concat(pad, pad, pad)) | project n").rows.size,
             )
+            // Also behind a stage that gives its rows only after it has read them all, and when nobody takes the rows.
+            val large = "where len(concat(:p, :p, typeOf(n))) < 0"
+            val text = "x".repeat(400)
+            assertEquals(0, lake.query("from events | where n < 3 | sort n desc | $large", "p" to text).rows.size)
+            assertEquals(0, lake.query("from events | summarize count() by n | $large", "p" to text).rows.size)
+            // What the plan made is held as long as the rows are: each fits, and the two together do not.
+            val held = "from events | where n < 3 and pad != concat(:p, :p)"
+            assertEquals(3, lake.query("$held | project n", "p" to text).rows.size)
+            assertEquals(3, lake.query("from events | where n < 3 | sort n | project n").rows.size)
+            assertFailsWith<LakePileException.LimitExceeded> { lake.query("$held | sort n | project n", "p" to text) }
             // A row that is held counts once, with what was made for it.
             assertEquals(1, lake.query("from events | limit 1 | project c = concat(pad, pad, pad, pad)").rows.size)
             assertEquals(1, lake.query("from events | limit 1 | project c = concat(pad, pad, pad, pad) | sort n | project n = 1").rows.size)
@@ -249,6 +259,21 @@ class QueryLimitsRunTest {
             // A function that gives back the text it was given makes none.
             assertEquals(1, lake.query("from events | limit 1 | ${columns(50, "substr(pad, 0)")} | project n").rows.size)
             assertEquals(1, lake.query("from events | limit 1 | extend t = trim(pad) | ${columns(50, "trim(t)")} | project n").rows.size)
+        }
+
+    @Test
+    fun aTextThatAFunctionMakesCountsInBytesAndNotInCharacters(): TestResult =
+        queryTest(queryLimits = QueryLimits(memoryBytes = 2000)) { under ->
+            // Three texts of 300 euro signs are 900 characters and 2700 bytes.
+            val columns = List(3) { "c$it = upper(:p)" }.joinToString()
+
+            assertFailsWith<LakePileException.LimitExceeded> { under.lake.query("from nothing | extend $columns", "p" to "€".repeat(300)) }
+            assertEquals(
+                0,
+                under.lake
+                    .query("from nothing | extend $columns", "p" to "x".repeat(300))
+                    .rows.size,
+            )
         }
 
     @Test
@@ -451,16 +476,123 @@ class QueryLimitsRunTest {
         }
 
     @Test
+    fun everyFunctionThatReadsATextIsHeldToTheTimeOfTheQuery(): TestResult =
+        slowQueryTest { under ->
+            // Ten rows with a text of a hundred thousand characters each. The condition holds for none, so nothing else is measured.
+            under.storeMany(10, padding = 100_000)
+            val conditions =
+                listOf(
+                    "lower(pad) == 1",
+                    "upper(pad) == 1",
+                    "trim(pad) == 1",
+                    "len(pad) == 1",
+                    "substr(pad, 1) == 1",
+                    "concat(pad, \"a\") == 1",
+                    "pad =~ \"a\"",
+                    "pad contains \"a\"",
+                    "pad containsCaseSensitive \"a\"",
+                    "pad startsWith \"a\"",
+                    "pad startsWithCaseSensitive \"a\"",
+                    "pad endsWith \"a\"",
+                    "pad endsWithCaseSensitive \"a\"",
+                    "toInt(pad) == 1",
+                    "toFloat(pad) == 1",
+                    "time(pad) == 1",
+                )
+            for (condition in conditions) {
+                val failure =
+                    assertFailsWith<LakePileException.LimitExceeded>(condition) { under.lake.query("from events | where $condition") }
+                assertEquals("The query ran longer than 5s.", failure.message, condition)
+            }
+            assertEquals(
+                0,
+                under.lake
+                    .query("from events | where typeOf(pad) == \"int\"")
+                    .rows.size,
+                "what does not read the text costs nothing",
+            )
+        }
+
+    @Test
+    fun everyComparisonIsHeldToTheTimeOfTheQuery(): TestResult =
+        slowQueryTest { under ->
+            under.storeMany(10, padding = 100_000)
+            val same = "x".repeat(100_000)
+            val other = "x".repeat(99_999) + "y"
+
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | where pad == :p", "p" to other) })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | where pad != :p", "p" to same) })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | where pad in :p", "p" to listOf(other)) })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | where has(:p, pad)", "p" to listOf(other)) })
+            // The items of a list count, whatever they hold.
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | where n in :p", "p" to List(100_000) { -1 }) })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | where has(:p, n)", "p" to List(100_000) { -1 }) })
+            // Two values that are the same for every row are compared once, before a row is read.
+            val never = List(10) { ":p == :q" }.joinToString(" or ")
+            assertRanTooLong(assertFailsWith { under.lake.query("from nothing | where $never", "p" to same, "q" to other) })
+        }
+
+    @Test
+    fun aListOrAnObjectIsHeldToTheTimeOfTheQuery(): TestResult =
+        slowQueryTest { under ->
+            // Ten records with the same long list, so that only the first is held: the others are read to tell that they are the same.
+            val long = pileObject { "l" to List(100_000) { 1 } }
+            under.lake.collection("events").putAll(List(10) { RecordDraft("r$it", long) })
+
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | distinct l") })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | distinct _data") })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | summarize count() by l") })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | summarize countDistinct(l)") })
+            // What comparing two of them costs is not known before, so the lake looks at its clock after each.
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | where l != l") })
+            assertRanTooLong(assertFailsWith { under.lake.query("from events | where not _data == _data") })
+        }
+
+    @Test
+    fun theIdsThatADeleteWhereFindsCountAgainstTheLimitOnMemory(): TestResult =
+        queryTest(queryLimits = QueryLimits(memoryBytes = 2000)) { under ->
+            val events = under.lake.collection("events")
+            events.putAll(List(10) { RecordDraft("$it" + "x".repeat(249), pileObject { "n" to it }) })
+
+            assertFailsWith<LakePileException.LimitExceeded> { events.deleteWhere("n >= 0") }
+
+            assertEquals(
+                10,
+                under.lake
+                    .collections()
+                    .single()
+                    .records,
+                "nothing is deleted before all are found",
+            )
+            assertEquals(5, events.deleteWhere("n < 5"))
+        }
+
+    @Test
+    fun theRowsThatALimitDropsInFrontOfItsOwnAreLetGoOf(): TestResult =
+        queryTest(queryLimits = QueryLimits(memoryBytes = 2600)) { under ->
+            // The sort holds five rows, some 2400 bytes. Its limit drops three, and the two it gives are made larger than they were.
+            under.storeMany(5, padding = 300)
+
+            assertEquals(
+                2,
+                under.lake
+                    .query("from events | sort n | limit 2 offset 3 | project n, p = concat(pad, pad, pad)")
+                    .rows.size,
+            )
+        }
+
+    @Test
     fun theItemsOfAListOfIdsThatStorageGetsAHintOnAreHeldToTheTimeOfTheQuery(): TestResult =
         slowQueryTest { under ->
             // The collection holds no record: all of the work is in the hints, which are worked out before the first row.
             val ids = List(100_000) { "id-$it" }
 
-            assertRanTooLong(
-                assertFailsWith {
-                    under.lake.query("from nothing | where " + List(60) { "_id in :p" }.joinToString(" and "), "p" to ids)
-                },
-            )
+            fun conditions(count: Int) = List(count) { "_id in :p" }.joinToString(" and ")
+            assertRanTooLong(assertFailsWith { under.lake.query("from nothing | where ${conditions(60)}", "p" to ids) })
+            // A set is made of each list, though the one it is compared with has a single id.
+            assertRanTooLong(assertFailsWith { under.lake.query("from nothing | where _id == \"id-1\" and ${conditions(10)}", "p" to ids) })
+            // Each set after the first is compared with the one before it: the lists alone would be within the time.
+            assertRanTooLong(assertFailsWith { under.lake.query("from nothing | where ${conditions(7)}", "p" to ids.take(40_000)) })
             assertEquals(
                 0,
                 under.lake

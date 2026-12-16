@@ -177,6 +177,57 @@ class QueryRunTest {
         }
 
     @Test
+    fun distinctTellsListsAndObjectsApartByTheirValuesAsItDoesNumbers(): TestResult =
+        queryTest { under ->
+            under.store(
+                pileObject { "v" to pileObject { "a" to 1 } },
+                pileObject { "v" to pileObject { "a" to 1.0 } },
+                pileObject { "v" to pileObject { "a" to listOf(2, 1.5) } },
+                pileObject { "v" to pileObject { "a" to listOf(2.0, 1.5) } },
+                pileObject { "v" to pileObject { "a" to 1.5 } },
+            )
+
+            assertEquals(
+                values(
+                    pileObject { "a" to 1 },
+                    pileObject { "a" to listOf(2, 1.5) },
+                    pileObject { "a" to 1.5 },
+                ),
+                under.lake.query("from events | distinct v").column("v"),
+                "the first that was met is given, as it is",
+            )
+            assertEquals(values(3), under.lake.query("from events | summarize n = countDistinct(v)").column("n"))
+        }
+
+    @Test
+    fun aLimitAndAnOffsetThatTogetherAreMoreThanAnyNumberOfRowsGiveEveryRowAfterTheOffset(): TestResult =
+        queryTest { under ->
+            under.store(*FIVE_EVENTS)
+
+            assertEquals(
+                4,
+                under.lake
+                    .query("from events | sort n | limit 9223372036854775807 offset 1")
+                    .rows.size,
+            )
+        }
+
+    @Test
+    fun theWarningOfAComparisonNamesTheKindsItMetMostOften(): TestResult =
+        queryTest { under ->
+            under.store(*listOf(1, "a", "b", "c", 2).map { pileObject { "v" to it } }.toTypedArray())
+
+            assertEquals(
+                "The comparison v > :p was true for no row: in 3 rows it compared a text with a bool in the where stage, at line 1, column 23.",
+                under.lake
+                    .query("from events | where v > :p", "p" to true)
+                    .warnings
+                    .single()
+                    .message,
+            )
+        }
+
+    @Test
     fun sortUsesTheOrderOfTheDataModelAndKeepsEqualRowsAsTheyCame(): TestResult =
         queryTest { under ->
             under.store(*FIVE_EVENTS)
