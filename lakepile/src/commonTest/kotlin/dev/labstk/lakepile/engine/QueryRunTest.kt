@@ -541,6 +541,10 @@ class QueryRunTest {
             assertEquals("The query reads 'workouts', and it was handed to the collection 'events', at line 1, column 6.", other.message)
             assertEquals("wrong_source", other.diagnostics.single().code)
             assertFailsWith<LakePileException.InvalidQuery> { events.find(query("workouts") { limit(1) }) }
+
+            // The `where { }` is forgotten: every record would come back.
+            val noWhere = assertFailsWith<LakePileException.InvalidQuery> { events.find { field("type") eq "run" } }
+            assertEquals("A condition was written outside where { … } and is no part of the query: type == :literal1.", noWhere.message)
         }
 
     @Test

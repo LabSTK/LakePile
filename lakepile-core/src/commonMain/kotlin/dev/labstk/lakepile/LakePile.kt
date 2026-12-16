@@ -286,7 +286,8 @@ public interface PileCollection {
      * `workouts.find { where { field("activity") eq "run" }; sortByDesc(createdAt); limit(20) }`
      *
      * The block takes what `query("…") { }` takes, without the name of the collection: it is the
-     * one the call is made on.
+     * one the call is made on. A condition that is written outside `where { }` fails with
+     * `invalid_query`.
      */
     @Throws(LakePileException::class, CancellationException::class)
     public suspend fun find(block: QueryBuilder.() -> Unit): List<PileRecord> = find(QueryBuilder(null).apply(block).build())

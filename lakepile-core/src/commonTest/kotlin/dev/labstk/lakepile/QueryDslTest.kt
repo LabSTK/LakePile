@@ -253,6 +253,120 @@ class QueryDslTest {
     }
 
     @Test
+    fun aConditionOutsideOfWhereIsRefusedBecauseItWouldGoIntoNoStage() {
+        // Without the `where { }` around it the condition is built and dropped, and the query gives every row.
+        val dropped =
+            assertFailsWith<LakePileException.InvalidQuery> {
+                query("t") { field("kind") eq "draft" }
+            }
+        assertEquals("invalid_query", dropped.code)
+        assertEquals("A condition was written outside where { … } and is no part of the query: kind == :literal1.", dropped.message)
+        assertEquals(
+            "Write it inside: where { field(\"a\") eq 1 }. A column needs a name: \"same\" to (field(\"a\") eq 1). " +
+                "A condition that only one branch of an if uses is built inside that branch.",
+            dropped.hint,
+        )
+
+        // Wherever in a query it stands, also next to stages that are whole.
+        val blocks: List<QueryBuilder.() -> Unit> =
+            listOf(
+                {
+                    where { field("owner") eq "ann" }
+                    field("kind") eq "draft"
+                    limit(5)
+                },
+                // The same condition once more, inside of where, does not make up for it.
+                {
+                    field("kind") eq "draft"
+                    where { field("kind") eq "draft" }
+                },
+                {
+                    extend {
+                        "double" to field("a") * 2
+                        field("kind") eq "draft"
+                    }
+                },
+                {
+                    project {
+                        field("kind") eq "draft"
+                        column(field("a"))
+                    }
+                },
+                {
+                    distinct {
+                        column(field("a"))
+                        exists(field("kind"))
+                    }
+                },
+                {
+                    summarize {
+                        field("kind") eq "draft"
+                        "n" to count()
+                    }
+                },
+                {
+                    sort {
+                        asc(field("a"))
+                        not(field("done"))
+                    }
+                },
+            )
+        for (block in blocks) {
+            val failure = assertFailsWith<LakePileException.InvalidQuery> { query("t", block) }
+            assertEquals("A condition was written outside where { … } and is no part of the query", failure.message.substringBefore(':'))
+        }
+    }
+
+    @Test
+    fun aConditionThatIsBuiltInFrontOfTheStageThatUsesItIsPartOfTheQuery() {
+        fun text(block: QueryBuilder.() -> Unit): String =
+            query("t", block)
+                .toDamql(inlineLiterals = true)
+                .text
+                .removePrefix("from t\n| ")
+                .replace("\n| ", " | ")
+
+        // Handed over as it is, and inside a larger condition of a block of its own.
+        assertEquals(
+            "where a == 1 | where b > 2 and not a == 1",
+            text {
+                val first = field("a") eq 1
+                where(first)
+                where { (field("b") gt 2) and not(first) }
+            },
+        )
+        assertEquals(
+            "extend x = a == 1 | project b == 2, c | distinct c == 3",
+            text {
+                val extended = field("a") eq 1
+                extend { "x" to extended }
+                val projected = field("b") eq 2
+                project(projected, field("c"))
+                val distinct = field("c") eq 3
+                distinct { column(distinct) }
+            },
+        )
+        // Conditions made in the block of a stage, as its columns, its groups, its arguments and its keys.
+        assertEquals(
+            "summarize n = count(a == 1) by b = b == 2, exists(c) | sort b == 2 asc, exists(c) desc",
+            text {
+                summarize {
+                    val counted = field("a") eq 1
+                    "n" to count(counted)
+                    by("b" to (field("b") eq 2))
+                    by(exists(field("c")))
+                }
+                sort {
+                    val key = field("b") eq 2
+                    asc(key)
+                    desc(exists(field("c")))
+                }
+            },
+        )
+        assertEquals("sort a == 1 desc", text { sortByDesc(field("a") eq 1) })
+    }
+
+    @Test
     fun aComparisonOfAComparisonIsRefusedBecauseComparisonsDoNotChain() {
         // `kind ne "draft" ne "sent"` is (kind != "draft") != "sent" to Kotlin, which is true for every row.
         val failure = refusedWhere { field("kind") ne "draft" ne "sent" }

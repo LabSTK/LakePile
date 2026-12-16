@@ -255,7 +255,8 @@ and the builders refuse the query with `invalid_query`, because Kotlin would hav
 one. Comparisons do not chain: `field("a") gte 1 lte 10` is refused in the same way.
 
 A block gives its last line. In `where { }` a condition on a line in front of it would be left
-out, so it is refused too: join the lines with `and`.
+out, so it is refused too: join the lines with `and`. So is a condition that is written outside of
+`where { }`: `find { field("a") eq 1 }` would give every record.
 
 `DamQL` is in the package `dev.labstk.lakepile.damql`. Everything else on this page is in
 `dev.labstk.lakepile`.

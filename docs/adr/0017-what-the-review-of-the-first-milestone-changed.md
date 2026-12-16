@@ -53,6 +53,10 @@ Settled while building:
    `has` that is built in it. One that went into no other and is no part of the result fails with
    `invalid_query`. `summarize { }` does the same for an aggregate that went into no column. A
    comparison whose left side is a comparison is refused where it is written.
+
+   The same holds for a condition outside `where { }` (owner, 2026-12-16): `find { field("kind") eq
+   "draft" }` gave every record. One that was built in the block of a query, or in the block of any
+   of its stages, and is part of no stage fails with `invalid_query`.
 7. **One rule for what a query counts: nothing is made, copied or measured before it is counted.**
    What is held and what is made count together against `memoryBytes`. This changes two points of
    [0014](0014-what-the-review-of-running-a-query-changed.md), both to the stricter side:
@@ -92,13 +96,11 @@ Settled while building:
   - one that sorts very many rows by very many keys;
   - one that reads a column that is not there, or has a text for a field.
 - **Right code of one kind is refused too:** a condition that is built in front of an `if` and used
-  in one of its branches only. It fails only when the other branch runs. The hint says to build it
+  in one of its branches only, be it in a condition or around a whole `where { }`. It fails only when the other branch runs. The hint says to build it
   inside its branch. Refusing a right block is loud and easily mended; taking a wrong one deletes
   records.
 - **A field or a function alone on a line is not found.** `field("done")` in front of another line is
   a condition to the author and an expression like any other to the block.
-- **A condition written directly in `find { }` or `query { }`,** outside a `where { }`, is dropped
-  as before. It shows too many rows and deletes nothing.
 - **A caller in Java has to catch `LakePileException`,** which is no `RuntimeException`.
 - `PileCollection` has one more call to implement. On a server a block cannot be sent: a client
   will read, run it, and write on the condition that the record still has the version it read.

@@ -1178,6 +1178,11 @@ notes.deleteWhere {
   to join the lines with `and`.
 - The same holds for a condition that is built in front of an `if` and used in one of its branches
   only. It is built inside that branch.
+- **A condition goes into `where { }`.** One that is written straight into the block of `query` or
+  `find`, or into the block of an `extend`, a `project`, a `distinct`, a `summarize` or a `sort`
+  without becoming a column, a group, an argument or a key, fails with `invalid_query`:
+  `notes.find { field("kind") eq "draft" }` would give every record. A condition that is built in
+  front of a stage and used in it is part of the query.
 - A field, a function or an operator of arithmetic on a line of its own is no condition, and is
   not looked for.
 - A comparison whose left side is a comparison, or the result of `and` or `or`, fails where it is

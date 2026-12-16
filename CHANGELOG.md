@@ -27,6 +27,8 @@ holds, and a record can be read and changed as one step. The decisions behind th
 - **`where { }` and `deleteWhere { }` refuse a condition that is left out.** A block gives its last
   line, so two conditions on two lines that are not joined with `and` deleted by the second alone.
   `summarize { }` refuses an aggregate that went into no column.
+- **`query { }` and `find { }` refuse a condition outside `where { }`.** `find { field("kind") eq "draft" }`
+  gave every record.
 - **A comparison of a comparison is refused** in the builders, as it is in a text:
   `field("kind") ne "draft" ne "sent"` was true for every record.
 - **`deleteWhere` refuses a parameter that its condition does not use** (`unused_parameter`). With a

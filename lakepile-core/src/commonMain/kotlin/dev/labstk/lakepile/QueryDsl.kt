@@ -15,6 +15,10 @@ public annotation class QueryDsl
  *
  * Each call in the block adds one stage, in the order of the calls. The result is the same
  * [Query] that reading the DamQL text of it gives.
+ *
+ * A condition goes into `where { }`. One that is written straight into the block, or into the block
+ * of another stage without becoming a part of it, would be left out of the query, so it is refused
+ * with `invalid_query`.
  */
 @Throws(LakePileException::class)
 public fun query(
@@ -367,8 +371,7 @@ public open class ExprScope internal constructor() {
      * [result]: the block that gave [result] would leave it out without a word.
      */
     internal fun checkEveryConditionIsPartOf(result: Expr) {
-        // What is still open is the result itself, or lies in a part of it that was made by hand.
-        val leftOut = openConditions.firstOrNull { !result.holds(it) } ?: return
+        val leftOut = conditionLeftOutOf(listOf(result)) ?: return
         throw LakePileException.InvalidQuery(
             "A condition in the block is no part of its result: ${printable(leftOut.toString())}.",
             "A block gives its last line. Join the lines with and: (field(\"a\") eq 1) and (field(\"b\") gt 2). " +
@@ -376,7 +379,36 @@ public open class ExprScope internal constructor() {
         )
     }
 
-    private fun Expr.holds(part: Expr): Boolean = this === part || (this is Expr.Call && arguments.any { it.holds(part) })
+    /**
+     * Fails with `invalid_query` when a condition was built in this scope and is no part of [used],
+     * the expressions that went into the query: it would be left out without a word.
+     */
+    internal fun checkEveryConditionWentInto(used: List<Expr>) {
+        val leftOut = conditionLeftOutOf(used) ?: return
+        throw LakePileException.InvalidQuery(
+            "A condition was written outside where { … } and is no part of the query: ${printable(leftOut.toString())}.",
+            "Write it inside: where { field(\"a\") eq 1 }. A column needs a name: \"same\" to (field(\"a\") eq 1). " +
+                "A condition that only one branch of an if uses is built inside that branch.",
+        )
+    }
+
+    /**
+     * The first condition that was built in this scope and is no part of [used], or null. One that
+     * is still open here can be in [used] as it is, in a part that was made by hand, or in what the
+     * block of a stage inside this one built with it.
+     */
+    private fun conditionLeftOutOf(used: List<Expr>): Expr? {
+        val leftOut = ArrayList(openConditions)
+        val toVisit = ArrayDeque(used)
+        while (leftOut.isNotEmpty()) {
+            val expr = toVisit.removeFirstOrNull() ?: break
+            if (expr !is Expr.Call) continue
+            val index = leftOut.indexOfFirst { it === expr }
+            if (index >= 0) leftOut.removeAt(index)
+            toVisit += expr.arguments
+        }
+        return leftOut.firstOrNull()
+    }
 
     internal fun toExpr(value: Any?): Expr =
         when (value) {
@@ -410,6 +442,19 @@ internal fun conditionOf(block: ExprScope.() -> Expr): Expr {
     return scope.block().also(scope::checkEveryConditionIsPartOf)
 }
 
+/** What this stage works out or looks at: its condition, its columns, its groups and arguments, or its keys. */
+private val Stage.expressions: List<Expr>
+    get() =
+        when (this) {
+            is Stage.Where -> listOf(condition)
+            is Stage.Extend -> columns.map { it.expr }
+            is Stage.Project -> columns.map { it.expr }
+            is Stage.Distinct -> columns.map { it.expr }
+            is Stage.Summarize -> aggregates.flatMap { it.arguments } + by.map { it.expr }
+            is Stage.Sort -> keys.map { it.expr }
+            is Stage.Limit -> emptyList()
+        }
+
 /** Collects the stages of a [query]. Each call adds one stage. */
 @QueryDsl
 public class QueryBuilder internal constructor(
@@ -439,12 +484,14 @@ public class QueryBuilder internal constructor(
 
     /** Adds an `extend` stage: `extend { "pace" to field("minutes") / field("kilometers") }`. Every column has a name. */
     public fun extend(columns: ColumnsScope.() -> Unit) {
-        stages += Stage.Extend(ColumnsScope().apply(columns).columns)
+        val scope = ColumnsScope().apply(columns)
+        add(Stage.Extend(scope.columns), scope)
     }
 
     /** Adds a `project` stage, which keeps only its columns: `project { column(field("a")); "total" to field("a") + field("b") }`. */
     public fun project(columns: ColumnsScope.() -> Unit) {
-        stages += Stage.Project(ColumnsScope().apply(columns).columns)
+        val scope = ColumnsScope().apply(columns)
+        add(Stage.Project(scope.columns), scope)
     }
 
     /** Adds a `project` stage of these [columns], each named after its expression. */
@@ -454,7 +501,8 @@ public class QueryBuilder internal constructor(
 
     /** Adds a `distinct` stage: one row for each different combination of its columns. */
     public fun distinct(columns: ColumnsScope.() -> Unit) {
-        stages += Stage.Distinct(ColumnsScope().apply(columns).columns)
+        val scope = ColumnsScope().apply(columns)
+        add(Stage.Distinct(scope.columns), scope)
     }
 
     /** Adds a `distinct` stage of these [columns], each named after its expression. */
@@ -474,7 +522,7 @@ public class QueryBuilder internal constructor(
         val scope = SummarizeScope().apply(block)
         scope.checkEveryGroupWasHandedOver()
         scope.checkEveryAggregateHasAColumn()
-        stages += Stage.Summarize(scope.aggregates, scope.groups)
+        add(Stage.Summarize(scope.aggregates, scope.groups), scope)
     }
 
     /** Adds a `sort` stage with one key, the smallest first. [nulls] says where null and missing go; default `null`: first. */
@@ -511,7 +559,8 @@ public class QueryBuilder internal constructor(
 
     /** Adds a `sort` stage with several keys: `sort { desc(field("week")); asc(field("activity")) }`. */
     public fun sort(keys: SortScope.() -> Unit) {
-        stages += Stage.Sort(SortScope().apply(keys).keys)
+        val scope = SortScope().apply(keys)
+        add(Stage.Sort(scope.keys), scope)
     }
 
     /** Adds a `limit` stage: skips [offset] rows, then keeps the next [count]. Default offset 0. */
@@ -530,7 +579,20 @@ public class QueryBuilder internal constructor(
         stages += Stage.Limit(count.toLong(), offset.toLong())
     }
 
-    internal fun build(): Query = Query(from, stages, timeZone)
+    /** Adds [stage], which the block of [scope] gave. It fails with `invalid_query` when the block built a condition that is no part of it. */
+    private fun add(
+        stage: Stage,
+        scope: ExprScope,
+    ) {
+        scope.checkEveryConditionWentInto(stage.expressions)
+        stages += stage
+    }
+
+    /** The query of the stages. It fails with `invalid_query` when a condition was built between them and went into none. */
+    internal fun build(): Query {
+        checkEveryConditionWentInto(stages.flatMap { it.expressions })
+        return Query(from, stages, timeZone)
+    }
 }
 
 /** Collects the columns of an `extend`, a `project` or a `distinct` stage. */
