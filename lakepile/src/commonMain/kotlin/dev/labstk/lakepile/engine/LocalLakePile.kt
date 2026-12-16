@@ -202,18 +202,21 @@ internal class LocalLakePile(
     ): CommitInfo {
         ensureOpen()
         return withContext(dispatcher) {
+            // What is stored is what was checked: the list belongs to the caller, who can change it while this call waits.
             validator.batchSize(operations.size)
-            for (operation in operations) validator.operation(operation)
+            val own = operations.toList()
+            validator.batchSize(own.size)
+            for (operation in own) validator.operation(operation)
             writer.withLock {
                 ensureOpen()
-                if (operations.isEmpty()) return@withLock CommitInfo(engine.snapshot().use { it.sequence }, 0)
+                if (own.isEmpty()) return@withLock CommitInfo(engine.snapshot().use { it.sequence }, 0)
                 val wallMilliseconds = hybridClock.wallMilliseconds()
-                if (!acceptVersionsFromTheFuture) refuseTimesFromTheFuture(operations, wallMilliseconds)
-                val newest = operations.maxOf { it.version }
+                if (!acceptVersionsFromTheFuture) refuseTimesFromTheFuture(own, wallMilliseconds)
+                val newest = own.maxOf { it.version }
                 hybridClock.observe(newest)
                 // When the records arrive here: this lake's own clock, which is now past every version it applied.
                 val arrivedAt = maxOf(wallMilliseconds, hybridClock.last?.milliseconds ?: newest.milliseconds)
-                val result = engine.commit(operations.map(::inWholeMilliseconds), Instant.fromEpochMilliseconds(arrivedAt))
+                val result = engine.commit(own.map(::inWholeMilliseconds), Instant.fromEpochMilliseconds(arrivedAt))
                 CommitInfo(result.sequence, result.applied)
             }
         }

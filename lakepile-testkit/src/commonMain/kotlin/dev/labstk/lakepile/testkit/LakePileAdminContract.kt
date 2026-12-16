@@ -354,6 +354,31 @@ public abstract class LakePileAdminContract {
             }
         }
 
+    /** A list that gives the items of [first] when it is read for the first time, and those of [later] after that. */
+    private class TurningList(
+        private val first: List<PileOperation>,
+        private val later: List<PileOperation>,
+    ) : AbstractList<PileOperation>() {
+        private var reads = 0
+
+        override val size: Int get() = first.size
+
+        override fun get(index: Int): PileOperation = if (reads++ < first.size) first[index] else later[index]
+    }
+
+    @Test
+    public fun applyChecksAndStoresOneCopyOfItsList(): TestResult =
+        withLake { under ->
+            // What another thread does to a list while apply waits for its turn: what was checked is not what is there later.
+            val fine = listOf(put("one", under.stamp(), new), put("two", under.stamp(), new))
+            val neverChecked = listOf(put("", under.stamp(), new, "not a name/../"), put("", under.stamp(30.minutes), new, "_cache"))
+
+            under.lake.admin().apply(TurningList(fine, neverChecked))
+
+            assertEquals(listOf(CollectionInfo("events", 2)), under.lake.collections())
+            assertEquals(new, under.lake.collection("events").get("one")?.data)
+        }
+
     @Test
     public fun whatIsAppliedPassesTheSameChecksAsEveryOtherWrite(): TestResult =
         withLake(PileLimits(recordBytes = 64, batchOperations = 2)) { under ->
