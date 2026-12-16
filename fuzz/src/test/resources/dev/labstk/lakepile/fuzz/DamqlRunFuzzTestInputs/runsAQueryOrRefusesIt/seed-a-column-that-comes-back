@@ -1,0 +1,1 @@
+from e | extend a = nope | extend z = 1, a = 2 | where _id in ["r01", "r02"] and _id in ["r02"] | sort a, z, b

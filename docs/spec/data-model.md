@@ -4,7 +4,7 @@ This is the normative description of what a record is, as built. Where it and th
 one of them has a bug. It covers values, their order, their JSON form, records, operations,
 version stamps, and the limits on what a lake accepts.
 
-Status: version 0.1.10. Everything here can still change between `0.x` versions.
+Status: version 0.1.11. Everything here can still change between `0.x` versions.
 
 ## 1. Values
 

@@ -6,7 +6,7 @@ control stands today. Every phase that adds an asset, an input or a trust bounda
 file, and the status column with it.
 
 **Read the status column before relying on anything here.** LakePile is not released, and as of
-version 0.1.10 most controls below are planned and not yet built. "Planned" means exactly
+version 0.1.11 most controls below are planned and not yet built. "Planned" means exactly
 that: the control does not exist.
 
 ## What is protected
@@ -112,7 +112,7 @@ What holds, and where it stops:
   versions of Java is known: the digits of a fractional number in JSON
   (`docs/spec/data-model.md` §3, ADR 0005).
 
-## Queries, as of 0.1.10
+## Queries, as of 0.1.11
 
 A query can be written, read from text, checked, printed and run. A lake in memory runs every
 part of the language: since 0.1.9 also `summarize` with its aggregates, `bucket`, the parts of a
@@ -185,6 +185,12 @@ What holds, and where it stops:
   found is deleted also when another caller wrote it again before the delete, with whatever it
   holds by then (owner, 2026-12-10; `docs/adr/0014`). An application that must not lose such a
   write does not delete by a condition while it writes the same records.
+- **A slip in a condition of `deleteWhere` can delete more than was meant, and the ones a lake can be
+  certain of are refused before anything is deleted:** a condition that is true without looking at a
+  record; since 0.1.11 also a parameter that was handed over and is not used, a text in place of the
+  field of `exists`, a block of Kotlin that leaves out one of its conditions, and a comparison of a
+  comparison (`docs/adr/0017`). Not found are a condition that happens to hold for every record
+  (`_id == _id`), a misspelled field in a `!=`, and a field or a function alone on a line of a block.
 - **A time without a zone in a condition of `deleteWhere` is read in UTC when no zone is handed
   over.** `_createdAt < @2026-01-01` then also deletes what was made in the first hours of the
   new year on a clock ahead of UTC. The specification (§8.6), the KDoc and the guide say so, and
@@ -250,8 +256,9 @@ What holds, and where it stops:
 - **The long fuzzing run** of the targets of DamQL was made for 0.1.8 (the table has the
   numbers). What 0.1.9 added to the run of a query, `summarize`, the calendar and the time zone,
   has been fuzzed for the minute of `slowCheck` only. The owner decides whether `DamqlRunFuzzTest`
-  gets another thirty minutes. The same holds for what 0.1.10 changed: what counts as work, and the
-  time zone as a value.
+  gets another thirty minutes. The same holds for what 0.1.10 changed, what counts as work and the
+  time zone as a value, and for what 0.1.11 changed: what is made for a row and what is counted of it,
+  and the columns that a query can be refused for.
 
 ## The build and its dependencies, as of 0.1.5
 

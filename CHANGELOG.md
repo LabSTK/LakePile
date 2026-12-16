@@ -6,6 +6,65 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.11 (2026-12-16)
+
+The fixes that the review of the first milestone asked for. `deleteWhere` refuses the slips that
+deleted more than was meant, the limits on a query hold for what it makes as well as for what it
+holds, and a record can be read and changed as one step. The decisions behind this version are in
+`docs/adr/0017-what-the-review-of-the-first-milestone-changed.md`.
+
+### Added
+
+- **`update(id) { data -> … }`** on a collection: the lake reads the record, runs the block and stores
+  what it gives, and lets no other write in between. Callers that count up the same number at the
+  same time lose none.
+- **A failure reaches Swift as an error.** Every public call that can fail is marked `@Throws`. A
+  caller in Java has to catch `LakePileException`.
+- The guide says what a project needs: Java 11, `minSdk` 26, Kotlin 2.4 for iOS.
+
+### Changed
+
+- **`where { }` and `deleteWhere { }` refuse a condition that is left out.** A block gives its last
+  line, so two conditions on two lines that are not joined with `and` deleted by the second alone.
+  `summarize { }` refuses an aggregate that went into no column.
+- **A comparison of a comparison is refused** in the builders, as it is in a text:
+  `field("kind") ne "draft" ne "sent"` was true for every record.
+- **`deleteWhere` refuses a parameter that its condition does not use** (`unused_parameter`). With a
+  forgotten colon, `owner == owner`, it deleted every record.
+- **A column that cannot be there is refused** (`unknown_column`): behind a `project`, a `distinct` or
+  a `summarize` a lake knows every column. `sort wek` sorted nothing; now the hint says `week`.
+- **A text in place of a field is refused** (`text_for_a_field`): `sum("minutes")`, `exists("email")`.
+- **What a query makes counts against `memoryBytes`,** together with what it holds: the texts that
+  functions make for a row and before the first row, copies, and 16 bytes for each key of a sort with
+  each row. A query that needs more than the limit in this way now fails.
+- An offset without its colon, `@2026-11-22T10:00:00+0200`, is a syntax fault. It was read as 200
+  milliseconds.
+- In `pileObject { }` a field name that can be null does not compile. The field was left out.
+- The hints for a time compared with a text, for a `java.time.Instant`, and for a misspelled version
+  stamp say what to write. Every refusal of a JSON text gives the character at which its fault starts.
+
+### Fixed
+
+- Short queries within every default limit could fill the memory of a process.
+- The limit on time was not kept while a row of very many columns was measured, nor while a long list
+  of ids was made into a hint for storage.
+- `LakePileAdmin.apply` checked the list it was given and read it again to store it. A list that
+  changed in between stored records that no check had seen.
+- The first query after a write sorted every deletion the lake had ever kept.
+- A lake in memory that was closed still held its records.
+- `round(-0.49999999999999994)` is 0. A column that was taken away and set again stands at the end. A
+  parameter in parentheses is marked itself, and not the parenthesis. A value that holds one part
+  very many times is refused for its size without measuring all of it.
+- The iOS libraries held the paths of the machine they were built on.
+
+### Tests
+
+- The contract suites cover concurrent writes, batches that fail, the numbers of a commit, a write
+  that waited while the lake was closed, and where a lake does its work. The 42 planted faults that
+  the review found uncaught are all caught now.
+- `./gradlew check` also checks that the documents name the version of the build, that no iOS library
+  holds a local path, and that no snippet of the guide calls a helper of its test.
+
 ## 0.1.10 (2026-12-15)
 
 The fixes that the review of 0.1.9 asked for. The time zone of a query can be handed over as a

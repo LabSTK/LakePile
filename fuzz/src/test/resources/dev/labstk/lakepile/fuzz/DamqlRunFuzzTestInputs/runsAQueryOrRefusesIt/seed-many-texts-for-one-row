@@ -1,0 +1,1 @@
+from e | extend a = concat(name, name, name), b = upper(a), c = trim(b), d = substr(c, 1) | where len(concat(a, b, c, d)) > 0 | project n = 1

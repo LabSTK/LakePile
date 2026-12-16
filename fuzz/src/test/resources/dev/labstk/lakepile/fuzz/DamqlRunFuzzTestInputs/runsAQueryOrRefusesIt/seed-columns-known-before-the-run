@@ -1,0 +1,1 @@
+from e | summarize n = count(), most = max(a) by kind = activity | extend twice = n * 2 | where twice > 1 | sort kind | distinct kind, n

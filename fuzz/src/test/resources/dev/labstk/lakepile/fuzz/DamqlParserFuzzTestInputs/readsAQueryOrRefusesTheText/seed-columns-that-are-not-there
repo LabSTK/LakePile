@@ -1,0 +1,1 @@
+from e | summarize n = count(), sum("a") by week = bucket(a, 1w) | extend m = (n) + 1 | sort wek desc, (m) | project week.x, _data
