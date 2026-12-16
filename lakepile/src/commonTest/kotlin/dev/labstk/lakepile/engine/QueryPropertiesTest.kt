@@ -163,12 +163,12 @@ internal suspend fun filteringSortingAndCuttingByHandGivesTheSame(
     }
 }
 
-/** The rows of [query], or the code of the failure it ends in. */
+/** The rows of [query], or that it went beyond a limit. A generated query is never refused before it runs: that would show nothing. */
 private suspend fun outcome(
     lake: LakePile,
     query: Query,
     params: QueryParams = QueryParams.Empty,
-): Any = runCatching { lake.query(query, params).rows }.getOrElse { (it as? LakePileException)?.code ?: throw it }
+): Any = runCatching { lake.query(query, params).rows }.getOrElse { (it as? LakePileException.LimitExceeded)?.code ?: throw it }
 
 internal suspend fun answeringSoonerChangesNoRow(
     under: LakeUnderTest,

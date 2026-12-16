@@ -29,6 +29,12 @@ private val FUNCTIONS_OF_OTHER_LANGUAGES =
             "Moving a date by months or years is left to the application.",
     )
 
+/** The function that asks whether a field is there. */
+private const val FUNCTION_OF_A_FIELD = "exists"
+
+/** How many of the columns of a stage the hint for an unknown one lists. */
+private const val MAX_COLUMNS_LISTED = 10
+
 /** The function whose second argument is a unit: the length of its windows, written as a duration. */
 private const val FUNCTION_WITH_A_UNIT = "bucket"
 
@@ -175,6 +181,8 @@ internal class QueryChecker(
     private val parameterNames: Set<String>?,
     private val limits: QueryLimits,
     private val run: RunChecks?,
+    /** Whether the query was built in Kotlin: a hint then says what to write there, and not in text. */
+    private val builtInKotlin: Boolean = false,
 ) {
     /** A checker of the language alone, without what a lake checks before it runs a query. */
     constructor(parameterNames: Set<String>?, limits: QueryLimits) : this(parameterNames, limits, null)
@@ -188,6 +196,12 @@ internal class QueryChecker(
     private var stage = 0
     private var stageWord: String? = null
     private var slot = 0
+
+    /**
+     * The columns the rows have that come into the stage, when the stages before it name them all;
+     * `null` while the rows are still records, which can have any field.
+     */
+    private var columns: LinkedHashSet<String>? = null
 
     fun query(
         query: Query,
@@ -256,7 +270,8 @@ internal class QueryChecker(
             add(
                 "unused_parameter",
                 "The parameter '${printable(name)}' was given, and the condition does not use it",
-                "Write :${printable(name)} where its value belongs, or leave the parameter out.",
+                "Write ${if (builtInKotlin) "param(\"${printable(name)}\")" else ":${printable(name)}"} where its value belongs, " +
+                    "or leave the parameter out.",
                 anchor = null,
                 inStage = false,
             )
@@ -347,16 +362,21 @@ internal class QueryChecker(
                 expression(stage.condition, 0)
             }
 
+            // Each column of an extend is there for the ones behind it.
             is Stage.Extend -> {
-                columns(stage.columns, 0, HashSet(), namedAfterItsExpression = false)
+                columns(stage.columns, 0, HashSet(), namedAfterItsExpression = false) { columns?.add(it) }
             }
 
             is Stage.Project -> {
-                columns(stage.columns, 0, HashSet())
+                val named = LinkedHashSet<String>()
+                columns(stage.columns, 0, HashSet()) { named.add(it) }
+                columns = named
             }
 
             is Stage.Distinct -> {
-                columns(stage.columns, 0, HashSet())
+                val named = LinkedHashSet<String>()
+                columns(stage.columns, 0, HashSet()) { named.add(it) }
+                columns = named
             }
 
             is Stage.Summarize -> {
@@ -366,7 +386,11 @@ internal class QueryChecker(
                     name(derivedName(aggregate), index, seen)
                     aggregate(aggregate, index)
                 }
-                columns(stage.by, stage.aggregates.size, seen)
+                val named = LinkedHashSet<String>()
+                columns(stage.by, stage.aggregates.size, seen) { named.add(it) }
+                // In the order of the result: the group columns come first.
+                stage.aggregates.mapTo(named, ::derivedName)
+                columns = named
             }
 
             is Stage.Sort -> {
@@ -382,18 +406,22 @@ internal class QueryChecker(
 
     /**
      * The columns of a stage, in the slots from [firstSlot] on. [seen] holds the names of the
-     * columns of the stage that stand in front of them.
+     * columns of the stage that stand in front of them. [given] is told the name of each column
+     * once its expression was looked at.
      */
     private fun columns(
         columns: List<Named>,
         firstSlot: Int,
         seen: MutableSet<String>,
         namedAfterItsExpression: Boolean = true,
+        given: (String) -> Unit,
     ) {
         for ((index, column) in columns.withIndex()) {
             if (isFull()) return
-            name(column.name ?: if (namedAfterItsExpression) derivedName(column.expr) else null, firstSlot + index, seen)
+            val name = column.name ?: if (namedAfterItsExpression) derivedName(column.expr) else null
+            name(name, firstSlot + index, seen)
             expression(column.expr, firstSlot + index)
+            if (name != null) given(name)
         }
     }
 
@@ -451,7 +479,51 @@ internal class QueryChecker(
                 wrongArgumentCount(signature, aggregate.arguments.size)
             }
         }
+        if (signature?.aggregate == true) textsForFields(name, aggregate.arguments)
         walkArguments(aggregate.arguments)
+    }
+
+    /**
+     * A text that stands alone as an argument of an aggregate or of `exists` is a slip: it is the
+     * same for every row, and a field was meant.
+     */
+    private fun textsForFields(
+        function: String,
+        arguments: List<Expr>,
+    ) {
+        for ((index, argument) in arguments.withIndex()) {
+            if (argument !is Expr.Literal || argument.value !is PileValue.Text) continue
+            path.add(index)
+            add(
+                "text_for_a_field",
+                "The argument of '$function' is a text and not a field",
+                if (builtInKotlin) {
+                    "Write the field as field(…): $function(field(\"minutes\"))."
+                } else {
+                    "Write the field without quotes: $function(minutes)."
+                },
+                node(),
+            )
+            path.removeAt(path.lastIndex)
+        }
+    }
+
+    /** A field whose name no column has that the stage before gives. What lies below a column is not known. */
+    private fun knownColumn(field: Expr.Field) {
+        val known = columns ?: return
+        val name = (field.path[0] as PathStep.Name).name
+        if (name in known) return
+        // Among the first columns only, so that the work of one diagnostic does not grow with their number.
+        val nearest = nearest(name, known.take(MAX_NAMES_COMPARED))
+        val hint =
+            if (nearest != null) {
+                "Did you mean '${printable(nearest)}'?"
+            } else {
+                val more = known.size - MAX_COLUMNS_LISTED
+                "The stage before it gives these columns: " + known.take(MAX_COLUMNS_LISTED).joinToString { printable(it) } +
+                    if (more > 0) " and $more more." else "."
+            }
+        add("unknown_column", "Unknown column '${printable(name)}'", hint, node())
     }
 
     private fun expression(
@@ -479,6 +551,7 @@ internal class QueryChecker(
                 if (QueryOperators.argumentCounts(expr.name) == null) function(expr.name, expr.arguments.size)
                 val hasAUnit = expr.name == FUNCTION_WITH_A_UNIT && expr.arguments.size == 2
                 if (hasAUnit) unit(expr.arguments[1])
+                if (expr.name == FUNCTION_OF_A_FIELD) textsForFields(expr.name, expr.arguments)
                 walkArguments(expr.arguments, unitAt = if (hasAUnit) 1 else -1)
             }
 
@@ -492,6 +565,10 @@ internal class QueryChecker(
                         node(),
                     )
                 }
+            }
+
+            is Expr.Field -> {
+                knownColumn(expr)
             }
 
             else -> {}
@@ -657,7 +734,7 @@ internal fun validateQuery(
     limits: QueryLimits,
     recordsOnly: Boolean,
 ): List<Diagnostic> {
-    val checker = QueryChecker(params?.names, limits)
+    val checker = QueryChecker(params?.names, limits, run = null, builtInKotlin = true)
     checker.query(query, recordsOnly)
     return checker.findings.map { Diagnostic(it.code, it.message(position = null), it.hint) }
 }
@@ -729,7 +806,7 @@ public fun checkQueryToRun(
     recordsOnly: Boolean,
     run: RunChecks,
 ): QueryToRun {
-    val checker = QueryChecker(params.names, limits, run)
+    val checker = QueryChecker(params.names, limits, run, builtInKotlin = true)
     checker.query(query, recordsOnly)
     val describe = { finding: Finding -> Diagnostic(finding.code, finding.message(position = null), finding.hint) }
     return QueryToRun(inItsTimeZone(query, run, checker.findings), checker.findings.map(describe), isCondition = false, describe)
@@ -743,7 +820,7 @@ public fun checkConditionToRun(
     limits: QueryLimits,
     run: RunChecks = RunChecks(),
 ): QueryToRun {
-    val checker = QueryChecker(params.names, limits, run)
+    val checker = QueryChecker(params.names, limits, run, builtInKotlin = true)
     checker.condition(condition)
     val describe = { finding: Finding -> Diagnostic(finding.code, finding.message(position = null), finding.hint) }
     return conditionToRun(condition, run, checker.findings, checker.findings.map(describe), describe)

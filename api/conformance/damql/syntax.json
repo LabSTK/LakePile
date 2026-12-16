@@ -28,8 +28,8 @@
     },
     {
       "name": "words-as-names-where-they-cannot-be-words",
-      "damql": "from from\n| where where == 1 and sort != by and and == or\n| sort limit desc, asc asc, desc desc, nulls asc nulls last\n| project by = by, offset, set, from, first, last\n| summarize by = count(), count(by) by in = contains, limit\n| extend like = in, where = sort\n| where a.true == a.limit.not",
-      "canonical": "from from\n| where where == 1 and sort != by and and == or\n| sort limit desc, asc asc, desc desc, nulls asc nulls last\n| project by = by, offset, set, from, first, last\n| summarize by = count(), count(by) by in = contains, limit\n| extend like = in, where = sort\n| where a.true == a.limit.not"
+      "damql": "from from\n| where where == 1 and sort != by and and == or\n| sort limit desc, asc asc, desc desc, nulls asc nulls last\n| project by = by, offset, set, from, first, last, contains, limit\n| summarize by = count(), count(by) by in = contains, limit\n| extend like = in, where = by\n| where like.true == limit.limit.not",
+      "canonical": "from from\n| where where == 1 and sort != by and and == or\n| sort limit desc, asc asc, desc desc, nulls asc nulls last\n| project by = by, offset, set, from, first, last, contains, limit\n| summarize by = count(), count(by) by in = contains, limit\n| extend like = in, where = by\n| where like.true == limit.limit.not"
     },
     {
       "name": "no-source",

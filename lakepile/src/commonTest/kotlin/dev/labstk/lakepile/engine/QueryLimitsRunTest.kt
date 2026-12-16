@@ -254,7 +254,7 @@ class QueryLimitsRunTest {
             assertFailsWith<LakePileException.LimitExceeded> { lake.query("$held | sort n | project n", "p" to text) }
             // A row that is held counts once, with what was made for it.
             assertEquals(1, lake.query("from events | limit 1 | project c = concat(pad, pad, pad, pad)").rows.size)
-            assertEquals(1, lake.query("from events | limit 1 | project c = concat(pad, pad, pad, pad) | sort n | project n = 1").rows.size)
+            assertEquals(1, lake.query("from events | limit 1 | project c = concat(pad, pad, pad, pad) | sort c | project n = 1").rows.size)
             assertEquals(1, lake.query("from events | limit 1 | distinct c = concat(pad, pad, pad, pad) | project n = 1").rows.size)
             // A function that gives back the text it was given makes none.
             assertEquals(1, lake.query("from events | limit 1 | ${columns(50, "substr(pad, 0)")} | project n").rows.size)

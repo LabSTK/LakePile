@@ -235,6 +235,31 @@ val diagnostic = failure.diagnostics.single()
 ```
 <!-- /snippet -->
 
+A mistake that the lake can be certain of is refused too. After a `summarize`, a `project` or a
+`distinct` it knows every column there is, and a text in quotes is never the name of a field:
+
+<!-- snippet: RunAQueryExample.kt#a-column-that-is-not-there -->
+```kotlin
+val misspelled =
+    runCatching {
+        lake.query("from workouts | summarize sessions = count() by kind = activity | sort kin")
+    }.exceptionOrNull() as LakePileException
+// misspelled.message: Unknown column 'kin' in the sort stage, at line 1, column 72.
+// misspelled.hint:    Did you mean 'kind'?
+
+val quoted =
+    runCatching {
+        lake.query(query("workouts") { summarize { "minutes" to sum("minutes") } })
+    }.exceptionOrNull() as LakePileException
+// quoted.message: The argument of 'sum' is a text and not a field in the summarize stage (stage 1).
+// quoted.hint:    Write the field as field(…): sum(field("minutes")).
+```
+<!-- /snippet -->
+
+A misspelled field of a record is no such mistake: the next record may have a field of that name.
+Such a query gives no rows, or a null. `describe()`, at the end of this page, says which fields
+there are.
+
 ## Limits
 
 A lake bounds what one query may cost. A query that goes beyond a limit fails with

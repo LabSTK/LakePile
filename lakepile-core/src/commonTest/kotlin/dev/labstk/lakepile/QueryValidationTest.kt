@@ -79,6 +79,170 @@ class QueryValidationTest {
     }
 
     @Test
+    fun aColumnThatTheStageBeforeCannotHaveIsRefusedWithTheNearestOneThatItHas() {
+        val misspelled =
+            query("workouts") {
+                summarize {
+                    "sessions" to count()
+                    by("week" to bucket(createdAt, 1.weeks))
+                }
+                sortByDesc("wek")
+            }
+        val fault = onlyFault(misspelled)
+        assertEquals("unknown_column", fault.code)
+        assertEquals("Unknown column 'wek' in the sort stage (stage 2).", fault.message)
+        assertEquals("Did you mean 'week'?", fault.hint)
+
+        fun codes(block: QueryBuilder.() -> Unit): List<String> = query("t", block).validate().map { it.code }
+
+        // Each stage that names its columns: what it gives is there, and nothing else is, the names of a record included.
+        for (naming in listOf<QueryBuilder.() -> Unit>(
+            {
+                project {
+                    column(field("a"))
+                    "b" to field("x")
+                }
+            },
+            {
+                distinct {
+                    column(field("a"))
+                    "b" to field("x")
+                }
+            },
+            {
+                summarize {
+                    "b" to count()
+                    by(field("a"))
+                }
+            },
+        )) {
+            assertEquals(
+                emptyList(),
+                codes {
+                    naming()
+                    where { (field("a") eq 1) and (field("b") eq 2) }
+                    sortBy("b")
+                },
+            )
+            for (gone in listOf("x", "_id", "_createdAt", "_data", "A")) {
+                assertEquals(
+                    listOf("unknown_column"),
+                    codes {
+                        naming()
+                        where { field(gone) eq 1 }
+                    },
+                    gone,
+                )
+                assertEquals(
+                    listOf("unknown_column"),
+                    codes {
+                        naming()
+                        project(field(gone))
+                    },
+                    gone,
+                )
+                assertEquals(
+                    listOf("unknown_column"),
+                    codes {
+                        naming()
+                        summarize { "n" to max(field(gone)) }
+                    },
+                    gone,
+                )
+                assertEquals(
+                    listOf("unknown_column"),
+                    codes {
+                        naming()
+                        summarize {
+                            "n" to count()
+                            by(field(gone))
+                        }
+                    },
+                    gone,
+                )
+            }
+        }
+        // An extend adds its columns one after the other, and each is there for the ones behind it and for the stages after it.
+        assertEquals(
+            emptyList(),
+            codes {
+                project(field("a"))
+                extend {
+                    "b" to field("a") + 1
+                    "c" to field("b") + 1
+                }
+                sortBy("c")
+            },
+        )
+        assertEquals(
+            listOf("unknown_column"),
+            codes {
+                project(field("a"))
+                extend {
+                    "b" to field("c") + 1
+                    "c" to field("a") + 1
+                }
+            },
+        )
+        // Below a column nothing is certain, and a row that is still a record can have any field.
+        assertEquals(
+            emptyList(),
+            codes {
+                project { "d" to field("_data") }
+                sortBy(field("d", "nobody", "knows"))
+            },
+        )
+        assertEquals(
+            emptyList(),
+            codes {
+                extend { "b" to field("a") }
+                where { field("anything") eq 1 }
+                sortBy("goes")
+            },
+        )
+    }
+
+    @Test
+    fun theHintOfAnUnknownColumnIsShortWhateverTheNumberOfColumns() {
+        val many = Stage.Project(List(200) { Named("column$it", field("a")) })
+        val fault = onlyFault(query(many, Stage.Sort(listOf(SortKey(field("zzz"))))))
+
+        assertEquals(
+            "The stage before it gives these columns: " + List(10) { "column$it" }.joinToString() + " and 190 more.",
+            fault.hint,
+        )
+    }
+
+    @Test
+    fun aTextWhereAnAggregateOrExistsTakesAFieldIsRefused() {
+        val fault = onlyFault(query("t") { summarize { "n" to sum("minutes") } })
+        assertEquals("text_for_a_field", fault.code)
+        assertEquals("The argument of 'sum' is a text and not a field in the summarize stage (stage 1).", fault.message)
+        assertEquals("Write the field as field(…): sum(field(\"minutes\")).", fault.hint)
+
+        val exists = onlyFault(query("t") { where { (field("a") eq 1) and exists("email") } })
+        assertEquals("text_for_a_field", exists.code)
+        assertEquals("Write the field as field(…): exists(field(\"minutes\")).", exists.hint)
+
+        for (name in listOf("count", "sum", "avg", "min", "max", "countDistinct", "first", "last")) {
+            assertEquals("text_for_a_field", onlyFault(query("t") { summarize { "n" to aggregate(name, "a") } }).code, name)
+        }
+        assertEquals("text_for_a_field", onlyFault(query("t") { summarize { "n" to argMax("a", field("b")) } }).code)
+        assertEquals("text_for_a_field", onlyFault(query("t") { summarize { "n" to argMin(field("a"), "b") } }).code)
+        // A text that is worked out, a number and a parameter are no slip of this kind, and other functions take texts.
+        assertEquals(
+            emptyList(),
+            query("t") {
+                where { exists(param("p")) and (lower("A") eq field("a")) }
+                summarize {
+                    "n" to sum(1)
+                    "m" to max(lower(field("a")))
+                }
+            }.validate(),
+        )
+    }
+
+    @Test
     fun aFunctionSaysHowManyArgumentsItTakes() {
         fun hint(expr: Expr): String? {
             val fault = onlyFault(query(Stage.Where(expr)))
@@ -295,10 +459,10 @@ class QueryValidationTest {
             query(
                 Stage.Project(listOf(column(call("+", field("a"), literal(1))), column(call("foo", field("b"))))),
                 Stage.Summarize(
-                    listOf(Aggregate(null, "bar", listOf(field("a"))), Aggregate("n", "count", emptyList())),
-                    listOf(column(call("baz", field("b")), "n")),
+                    listOf(Aggregate(null, "bar", listOf(field("foo_b"))), Aggregate("n", "count", emptyList())),
+                    listOf(column(call("baz", field("foo_b")), "n")),
                 ),
-                Stage.Sort(listOf(SortKey(call("first", field("a"))), SortKey(call("qux", field("b"))))),
+                Stage.Sort(listOf(SortKey(call("first", field("n"))), SortKey(call("qux", field("n"))))),
             ).validate()
 
         assertEquals(

@@ -614,6 +614,8 @@ then its expression. In a `summarize` the aggregates come before the group colum
 | `unknown_parameter` | The query uses a parameter that was not given. Checked only when the parameters are known |
 | `duplicate_column` | One stage gives two of its columns the same name (§7.1) |
 | `unnamed_column` | A column has no name and none can be made for it (§7.1) |
+| `unknown_column` | A stage reads a column that the stages before it cannot give (§7.1). The hint names the nearest one they give, or lists up to ten of them |
+| `text_for_a_field` | A text literal stands alone as an argument of an aggregate or of `exists`: `sum("minutes")`, `exists("email")`. The first adds up a text, the second asks whether the text is there, which it always is. The hint says to write the field: without quotes in a text, as `field("minutes")` in Kotlin |
 | `misplaced_duration` | A duration in months or years stands where a value is expected: anywhere but as the unit of `bucket` (§6.1). The hint says that months and years are units of `bucket`, and to write a length of time in days |
 | `invalid_unit` | The second argument of `bucket` is not a unit it takes (§6.2): it is no duration, its amount is 0, it is more than one day, week, month or year, or it is longer than a whole number of milliseconds can say |
 | `invalid_collection_name` | The source is not a collection name an application can use (data model §7) |
@@ -648,6 +650,26 @@ Within one stage the names must differ: the columns of an `extend`, of a `projec
 `distinct`, and the aggregates and group columns of a `summarize` together. Two that are the
 same are a `duplicate_column`, with a hint to name one of them: `sum(a + 1), sum(b + 1)` are
 both `sum`.
+
+**A column that cannot be there.** After a `project`, a `distinct` or a `summarize` a row has the
+columns that stage names, and those a later `extend` adds. They are known before the query runs,
+so a stage that reads any other name is refused with `unknown_column`:
+
+```text
+from workouts | summarize n = count() by week = bucket(_createdAt, 1w) | sort wek desc | limit 2
+
+unknown_column: Unknown column 'wek' in the sort stage, at line 1, column 79.
+Hint: Did you mean 'week'?
+```
+
+- It holds for every expression of every later stage, and for the five names of a record (§1): a
+  row that is no longer a record has none of them, unless a column was given the name.
+- Inside one `extend` a column is there for the columns behind it, and not for the ones in front.
+- Only the first name of a path is looked at. What lies below a column is not known:
+  `week.x` is refused for `week` alone.
+- While its rows are still records nothing is known, because a record can have any field. A
+  misspelled field there gives no row and no word, apart from what §8.3 counts.
+- A column that is named and has no value in any row is no fault: it is there, and missing.
 
 ### 7.2 Limits
 

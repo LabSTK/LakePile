@@ -379,8 +379,8 @@
     },
     {
       "name": "several-faults-in-one-stage-in-the-order-of-the-text",
-      "damql": "from e | project a + 1, foo(b) | summarize bar(a), n = count() by n = baz(b)",
-      "diagnostics": [{"code": "unnamed_column", "start": 17, "end": 22}, {"code": "unknown_function", "start": 24, "end": 27}, {"code": "unknown_function", "start": 43, "end": 46}, {"code": "duplicate_column", "start": 66, "end": 67}, {"code": "unknown_function", "start": 70, "end": 73}]
+      "damql": "from e | project a + 1, foo(b) | summarize bar(foo_b), n = count() by n = baz(foo_b)",
+      "diagnostics": [{"code": "unnamed_column", "start": 17, "end": 22}, {"code": "unknown_function", "start": 24, "end": 27}, {"code": "unknown_function", "start": 43, "end": 46}, {"code": "duplicate_column", "start": 70, "end": 71}, {"code": "unknown_function", "start": 74, "end": 77}]
     },
     {
       "name": "nested-deeper-than-64-levels",
@@ -459,6 +459,84 @@
           "end": 32,
           "message": "Unknown function 'shift' in the extend stage, at line 1, column 28.",
           "hint": "DamQL has no shift. Add or subtract a length of time: _createdAt + 7d. Moving a date by months or years is left to the application."
+        }
+      ]
+    },
+    {
+      "name": "a-misspelled-column-of-a-summarize",
+      "damql": "from events | summarize n = count() by week = bucket(_createdAt, 1w) | sort wek desc | limit 2",
+      "diagnostics": [
+        {
+          "code": "unknown_column",
+          "start": 76,
+          "end": 79,
+          "message": "Unknown column 'wek' in the sort stage, at line 1, column 77.",
+          "hint": "Did you mean 'week'?"
+        }
+      ]
+    },
+    {
+      "name": "a-field-that-a-project-left-out",
+      "damql": "from events | project type, km = distanceKilometers | where durationMinutes > 30",
+      "diagnostics": [
+        {
+          "code": "unknown_column",
+          "start": 60,
+          "end": 75,
+          "message": "Unknown column 'durationMinutes' in the where stage, at line 1, column 61.",
+          "hint": "The stage before it gives these columns: type, km."
+        }
+      ]
+    },
+    {
+      "name": "a-misspelled-column-of-an-extend",
+      "damql": "from events | summarize n = count() by type | extend twice = n * 2, more = twise + 1",
+      "diagnostics": [
+        {
+          "code": "unknown_column",
+          "start": 75,
+          "end": 80,
+          "message": "Unknown column 'twise' in the extend stage, at line 1, column 76.",
+          "hint": "Did you mean 'twice'?"
+        }
+      ]
+    },
+    {
+      "name": "a-name-of-a-record-after-a-summarize",
+      "damql": "from events | summarize n = count() by type | sort _createdAt",
+      "diagnostics": [
+        {
+          "code": "unknown_column",
+          "start": 51,
+          "end": 61,
+          "message": "Unknown column '_createdAt' in the sort stage, at line 1, column 52.",
+          "hint": "The stage before it gives these columns: type, n."
+        }
+      ]
+    },
+    {
+      "name": "a-text-in-place-of-the-field-of-an-aggregate",
+      "damql": "from events | summarize km = sum(\"km\")",
+      "diagnostics": [
+        {
+          "code": "text_for_a_field",
+          "start": 33,
+          "end": 37,
+          "message": "The argument of 'sum' is a text and not a field in the summarize stage, at line 1, column 34.",
+          "hint": "Write the field without quotes: sum(minutes)."
+        }
+      ]
+    },
+    {
+      "name": "a-text-in-place-of-the-field-of-exists",
+      "damql": "from events | where type == \"run\" and exists(\"email\")",
+      "diagnostics": [
+        {
+          "code": "text_for_a_field",
+          "start": 45,
+          "end": 52,
+          "message": "The argument of 'exists' is a text and not a field in the where stage, at line 1, column 46.",
+          "hint": "Write the field without quotes: exists(minutes)."
         }
       ]
     }

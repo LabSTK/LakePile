@@ -84,8 +84,8 @@ class DamqlParserTest {
             FROM events
             | WHERE a == TRUE AND NOT b OR c IN [1] OR d CONTAINS "x" OR e STARTSWITH Null
             | EXTEND x = LOWER(a), y = Concat(a, FALSE)
-            | PROJECT a
-            | SUMMARIZE COUNT(), CountDistinct(a) BY a
+            | PROJECT a, b
+            | SUMMARIZE COUNT(), CountDistinct(a) BY a, b
             | SORT a DESC NULLS LAST, b ASC Nulls First
             | LIMIT 1 OFFSET 2
             | DISTINCT a
@@ -97,8 +97,8 @@ class DamqlParserTest {
             from events
             | where a == true and not b or c in [1] or d contains "x" or e startsWith null
             | extend x = lower(a), y = concat(a, false)
-            | project a
-            | summarize count(), countDistinct(a) by a
+            | project a, b
+            | summarize count(), countDistinct(a) by a, b
             | sort a desc nulls last, b asc nulls first
             | limit 1 offset 2
             | distinct a
@@ -122,10 +122,10 @@ class DamqlParserTest {
             from from
             | where where == 1 and sort != by and and == or
             | sort limit desc, asc asc, desc desc, nulls asc nulls last
-            | project by = by, offset, set, from, first, last
+            | project by = by, offset, set, from, first, last, contains, limit
             | summarize by = count(), count(by) by in = contains, limit
-            | extend like = in, where = sort
-            | where a.true == a.limit.not
+            | extend like = in, where = by
+            | where like.true == limit.limit.not
             """.trimIndent()
 
         assertEquals(text, canonical(text))

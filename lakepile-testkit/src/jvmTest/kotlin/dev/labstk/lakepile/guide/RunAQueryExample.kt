@@ -352,6 +352,32 @@ class RunAQueryExample {
         }
 
     @Test
+    fun `a column that cannot be there and a text for a field are refused`() =
+        runTest {
+            val lake = lakeWithWorkouts()
+            // snippet:start a-column-that-is-not-there
+            val misspelled =
+                runCatching {
+                    lake.query("from workouts | summarize sessions = count() by kind = activity | sort kin")
+                }.exceptionOrNull() as LakePileException
+            // misspelled.message: Unknown column 'kin' in the sort stage, at line 1, column 72.
+            // misspelled.hint:    Did you mean 'kind'?
+
+            val quoted =
+                runCatching {
+                    lake.query(query("workouts") { summarize { "minutes" to sum("minutes") } })
+                }.exceptionOrNull() as LakePileException
+            // quoted.message: The argument of 'sum' is a text and not a field in the summarize stage (stage 1).
+            // quoted.hint:    Write the field as field(…): sum(field("minutes")).
+            // snippet:end a-column-that-is-not-there
+            assertEquals("Unknown column 'kin' in the sort stage, at line 1, column 72.", misspelled.message)
+            assertEquals("Did you mean 'kind'?", misspelled.hint)
+            assertEquals("The argument of 'sum' is a text and not a field in the summarize stage (stage 1).", quoted.message)
+            assertEquals("Write the field as field(…): sum(field(\"minutes\")).", quoted.hint)
+            lake.close()
+        }
+
+    @Test
     fun `describe says what the records of a collection hold`() =
         runTest {
             val lake = lakeWithWorkouts()

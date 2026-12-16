@@ -82,7 +82,7 @@ public fun Random.nextEventContent(): PileValue.Object {
 private val COMPARISONS = listOf("==", "!=", "<", "<=", ">", ">=", "=~", "contains", "startsWith", "endsWith", "like", "likeCaseSensitive")
 private val ARITHMETIC = listOf("+", "-", "*", "/", "%")
 private val FUNCTIONS_OF_ONE =
-    listOf("lower", "upper", "trim", "len", "abs", "floor", "ceil", "round", "toInt", "toFloat", "time", "typeOf", "exists")
+    listOf("lower", "upper", "trim", "len", "abs", "floor", "ceil", "round", "toInt", "toFloat", "time", "typeOf")
 private val PATTERNS = listOf("a*", "*b", "?", "*", "a?", "A*b", "").map { PileValue.Text(it) }
 
 private fun field(vararg names: String): Expr = Expr.Field(names.map { PathStep.Name(it) })
@@ -126,7 +126,12 @@ public fun Random.nextRunnableExpr(depth: Int = 2): Expr =
         }
 
         6 -> {
-            Expr.Call(oneOf(FUNCTIONS_OF_ONE), listOf(nextRunnableExpr(depth - 1)))
+            // The argument of exists is something that can be missing: a text there is refused as a slip.
+            if (nextInt(12) == 0) {
+                Expr.Call("exists", listOf(nextRead()))
+            } else {
+                Expr.Call(oneOf(FUNCTIONS_OF_ONE), listOf(nextRunnableExpr(depth - 1)))
+            }
         }
 
         7 -> {
@@ -207,6 +212,89 @@ private fun Random.nextRunnableStage(): Stage =
 
 /**
  * A query on [collection] that a lake runs: stages of every kind this version runs, in any
- * order, with conditions on the fields of [nextEventContent].
+ * order, with conditions on the fields of [nextEventContent]. A stage behind one that names its
+ * columns reads those columns only: a lake refuses a query that reads any other.
  */
-public fun Random.nextRunnableQuery(collection: String): Query = Query(collection, List(nextInt(6)) { nextRunnableStage() })
+public fun Random.nextRunnableQuery(collection: String): Query {
+    var columns: List<String>? = null
+    val stages =
+        List(nextInt(6)) {
+            val known = columns?.toMutableList()
+            val stage = nextRunnableStage().reading { field -> if (known == null) field else known(field, known) }
+            columns = columnsAfter(stage, known)
+            stage
+        }
+    return Query(collection, stages)
+}
+
+/** [field] when it is one of the columns [known], and else one of them, with the steps of [field] into it. */
+private fun Random.known(
+    field: Expr.Field,
+    known: List<String>,
+): Expr.Field =
+    if ((field.path[0] as PathStep.Name).name in known) field else Expr.Field(listOf(PathStep.Name(oneOf(known))) + field.path.drop(1))
+
+/** The columns that rows have behind [stage] when they had [before] in front of it; `null` for rows that are still records. */
+private fun columnsAfter(
+    stage: Stage,
+    before: List<String>?,
+): List<String>? =
+    when (stage) {
+        is Stage.Project -> stage.columns.map { it.name!! }
+        is Stage.Distinct -> stage.columns.map { it.name!! }
+        is Stage.Summarize -> stage.by.map { it.name!! } + stage.aggregates.map { it.name!! }
+        is Stage.Extend -> before?.let { (it + stage.columns.map { column -> column.name!! }).distinct() }
+        else -> before
+    }
+
+/** This stage with every field it reads put through [change]. */
+private fun Stage.reading(change: (Expr.Field) -> Expr.Field): Stage {
+    fun Expr.changed(): Expr =
+        when (this) {
+            is Expr.Field -> change(this)
+            is Expr.Call -> Expr.Call(name, arguments.map { it.changed() })
+            else -> this
+        }
+
+    fun List<Named>.changed(): List<Named> = map { Named(it.name, it.expr.changed()) }
+    return when (this) {
+        is Stage.Where -> {
+            Stage.Where(condition.changed())
+        }
+
+        is Stage.Extend -> {
+            Stage.Extend(columns.changed())
+        }
+
+        is Stage.Project -> {
+            Stage.Project(columns.changed())
+        }
+
+        is Stage.Distinct -> {
+            Stage.Distinct(columns.changed())
+        }
+
+        is Stage.Sort -> {
+            Stage.Sort(keys.map { SortKey(it.expr.changed(), it.direction, it.nulls) })
+        }
+
+        is Stage.Summarize -> {
+            Stage.Summarize(
+                aggregates.map {
+                    Aggregate(
+                        it.name,
+                        it.function,
+                        it.arguments.map { argument ->
+                            argument.changed()
+                        },
+                    )
+                },
+                by.changed(),
+            )
+        }
+
+        is Stage.Limit -> {
+            this
+        }
+    }
+}

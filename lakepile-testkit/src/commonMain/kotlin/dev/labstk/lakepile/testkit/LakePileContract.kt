@@ -1567,6 +1567,23 @@ public abstract class LakePileContract {
         }
 
     @Test
+    public fun deleteWhereRefusesATextInPlaceOfAFieldAndDeletesNothing(): TestResult =
+        withLake { under ->
+            under.storeNotes()
+            val notes = under.lake.collection("notes")
+
+            // exists("email") asks whether the text is there, which it always is.
+            val failure =
+                assertFailsWith<LakePileException.InvalidQuery> {
+                    notes.deleteWhere { (field("owner") eq "ann") and exists("email") }
+                }
+            assertEquals("text_for_a_field", failure.diagnostics.single().code)
+            assertFailsWith<LakePileException.InvalidQuery> { notes.deleteWhere("owner == \"ann\" and exists(\"email\")") }
+
+            assertEquals(6, notes.find().size)
+        }
+
+    @Test
     public fun deleteWhereRefusesAParameterThatTheConditionDoesNotUseAndDeletesNothing(): TestResult =
         withLake { under ->
             under.storeNotes()
