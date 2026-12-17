@@ -1057,6 +1057,68 @@ public abstract class LakePileContract {
         }
 
     @Test
+    public fun aTypedUpdateStoresWhatTheFunctionGaveAlsoWhenTheClassReadsInAnotherOrder(): TestResult =
+        withLake { under ->
+            val values = under.lake.collection<ReadInItsOwnWay>("values")
+            val records = under.lake.collection("values")
+
+            fun tag(name: String) =
+                pileObject {
+                    "name" to name
+                    "colour" to "the colour of $name"
+                }
+            records.put(
+                RecordDraft(
+                    "one",
+                    pileObject {
+                        "title" to "old"
+                        "extra" to true
+                        "tags" to listOf(tag("c"), tag("a"), tag("b"))
+                        "counts" to pileObject { "KEY" to 1 }
+                    },
+                ),
+            )
+            val read = ReadInItsOwnWay("old", listOf(TypedTag("a"), TypedTag("b"), TypedTag("c")), mapOf("key" to 1))
+            assertEquals(read, values.get("one")?.value)
+
+            // What the function leaves alone stays as it is stored: the order, the hidden fields, the key as it was written.
+            val titled = values.update("one") { it.copy(title = "new") }
+            assertEquals(read.copy(title = "new"), titled.value)
+            val stored = assertNotNull(records.get("one")).data
+            assertEquals<PileValue?>(pileListOf(tag("c"), tag("a"), tag("b")), stored["tags"])
+            assertEquals<PileValue?>(pileObject { "KEY" to 1 }, stored["counts"])
+
+            val removed = values.update("one") { it.copy(tags = it.tags - TypedTag("a")) }
+            assertEquals(listOf(TypedTag("b"), TypedTag("c")), removed.value.tags)
+            val emptied = values.update("one") { it.copy(counts = emptyMap()) }
+            assertEquals(emptyMap(), emptied.value.counts)
+
+            assertEquals(ReadInItsOwnWay("new", listOf(TypedTag("b"), TypedTag("c"))), values.get("one")?.value)
+            assertEquals(PileValue.Bool(true), records.get("one")?.data?.get("extra"))
+        }
+
+    @Test
+    public fun aTypedUpdateThatWouldNotReadAsWhatTheFunctionGaveIsRefused(): TestResult =
+        withLake { under ->
+            val sessions = under.lake.collection<RenamingSession>("sessions")
+            val records = under.lake.collection("sessions")
+            val old = records.put(RecordDraft("one", pileObject { "duration" to 42 }))
+
+            // The class reads `duration`, which it does not write: 43 would be stored as `minutes`, and 42 read again.
+            val failure = assertFailsWith<LakePileException.InvalidArgument> { sessions.update("one") { RenamingSession(it.minutes + 1) } }
+
+            assertEquals(
+                "Record 'one' in collection 'sessions' cannot be stored: next to the fields that the class does not write, " +
+                    "it would not be read as what the function gave.",
+                failure.message,
+            )
+            assertEquals("Use put: it stores what the class has, and nothing else.", failure.hint)
+            assertEquals(old, records.get("one"))
+            assertEquals(43, sessions.put("one", RenamingSession(43)).value.minutes)
+            assertEquals(44, sessions.update("one") { RenamingSession(it.minutes + 1) }.value.minutes)
+        }
+
+    @Test
     public fun typedUpdatesOfSeveralCallersAtTheSameTimeAreAllKept(): TestResult =
         withLake { under ->
             val workouts = under.lake.collection<TypedWorkout>("workouts")

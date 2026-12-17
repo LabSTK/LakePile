@@ -139,6 +139,9 @@ public class TypedCollection<T : Any> internal constructor(
      * have stored it. Use [put] to store what [T] has and nothing else. There is one exception: when
      * [change] makes a list longer or shorter and changes one of its items in the same step, that item
      * is stored as [T] has it, because it cannot be told from a new one.
+     *
+     * Fails with `invalid_argument`, and changes nothing, when a field that [T] reads and does not
+     * write would hide what [change] gave.
      */
     @Throws(LakePileException::class, CancellationException::class)
     public suspend fun update(
@@ -151,7 +154,15 @@ public class TypedCollection<T : Any> internal constructor(
                 val value = decoded(id, stored)
                 val before = encoded(id, value)
                 val after = encoded(id, change(value))
-                keepUnknown(stored, before, after).also { changed = readBack(id, it) }
+                val updated =
+                    updatedContent(stored, before, after, read = { readBack(id, it) }, write = { encoded(id, it) })
+                        ?: throw LakePileException.InvalidArgument(
+                            cannotBeStored(id) + "next to the fields that the class does not write, " +
+                                "it would not be read as what the function gave.",
+                            "Use put: it stores what the class has, and nothing else.",
+                        )
+                changed = updated.value
+                updated.data
             }
         return typed(record, checkNotNull(changed))
     }

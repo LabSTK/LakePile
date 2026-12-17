@@ -113,8 +113,8 @@ three times as a `Typed`. Its `toString` prints those and never the value. Every
 `update` reads the record as the class, runs the function, and compares what the class would store
 before and after. The difference goes into the stored content:
 
-- A field that is the same before and after stays as it is stored. If the record did not have it, it
-  is added.
+- A field that is the same before and after stays as it is stored, with all that lies inside it. If
+  the record did not have it, it is added.
 - A field that changed is replaced. When it held an object before and after, only what changed inside
   that object is replaced, by the same rule.
 - A field that the class had before and does not have after is removed. So the fields of one subclass
@@ -127,6 +127,14 @@ before and after. The difference goes into the stored content:
   fields that the class does not have are lost from those items.
 - A list whose items were not read one for one (a set that dropped a repeated one) is replaced when
   it changed.
+
+**What is stored is read as what the function gave.** The rules above take what is stored and what was
+read to belong together one by one, and a class need not read like that: a `HashSet` has an order of
+its own, and a serializer can sort a list, or read two texts as the same key of a map. So the new
+content is read once more before it is stored. When it is not what the function gave, each field of
+the record that changed is taken as the class has it, and what the class does not have inside that
+field is lost. When that is not right either, because the class reads a field that it does not write,
+`update` fails with `invalid_argument` and changes nothing. `put` is the way to write such a record.
 
 `update` is one step, as the untyped one is: no other write comes in between, and when the function
 throws nothing is changed.

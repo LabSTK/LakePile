@@ -83,6 +83,36 @@ class KeepUnknownTest {
     }
 
     @Test
+    fun whatLiesInsideAFieldThatDidNotChangeStaysAsItIsStored() {
+        // The class has `done` in each leg, and would add it. It reads the key in small letters, and would write it twice.
+        val read =
+            pileObject {
+                "kilometers" to 5
+                "done" to false
+            }
+        val before =
+            pileObject {
+                "name" to "a"
+                "from" to read
+                "legs" to pileListOf(read)
+                "byKey" to pileObject { "key" to 1 }
+            }
+        val stored =
+            pileObject {
+                "name" to "a"
+                "from" to leg(5)
+                "legs" to pileListOf(leg(5))
+                "byKey" to pileObject { "KEY" to 1 }
+            }
+        check(
+            stored,
+            before,
+            after = PileValue.Object(before.fields + ("name" to PileValue.Text("b"))),
+            expected = PileValue.Object(stored.fields + ("name" to PileValue.Text("b"))),
+        )
+    }
+
+    @Test
     fun aFieldTheClassHadAndHasNoMoreIsRemoved() {
         check(
             stored =
