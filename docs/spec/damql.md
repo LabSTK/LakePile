@@ -4,7 +4,7 @@ This is the normative description of DamQL, the query language of LakePile: what
 how it is written as text, how it is printed, and what is checked before it runs. Where it and
 the code differ, one of them has a bug.
 
-Status: version 0.1.11. A query can be written, checked, printed and run, and a lake runs every
+Status: version 0.1.12. A query can be written, checked, printed and run, and a lake runs every
 part of the language. Everything here can still change between `0.x` versions.
 
 Values, their kinds and their order are those of [the data model](data-model.md).

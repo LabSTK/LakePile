@@ -4,7 +4,7 @@ This is the normative description of how a class that is marked `@Serializable` 
 of a record, and how a record becomes a class again. Where it and the code differ, one of them has a
 bug. What a value and a record are is in [the data model](data-model.md).
 
-Status: version 0.1.11. Everything here can still change between `0.x` versions.
+Status: version 0.1.12. Everything here can still change between `0.x` versions.
 
 ## 1. What stands underneath
 

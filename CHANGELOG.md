@@ -6,6 +6,31 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.12 (2026-12-17)
+
+Typed records: a class that is marked `@Serializable` is stored and read as it is. The rules are in
+`docs/spec/typed-records.md`, the decisions in
+`docs/adr/0018-what-typed-records-settled-beyond-their-design.md`, and how to use it in the new page of
+the guide, "Store your own classes".
+
+### Added
+
+- **`lake.collection<Workout>("workouts")`** gives a `TypedCollection`, with `add`, `insert`, `put`,
+  `get`, `update`, `delete` and `find`. A record comes as a `Typed<Workout>`: the value, the id and the
+  three times. It needs `import dev.labstk.lakepile.serialization.collection`.
+- **`update(id) { it.copy(…) }`** on it reads, changes and writes as one step, and keeps the fields
+  that the class does not have. `put` replaces the whole record and removes them.
+- **Sealed classes** in one collection, told apart by the field `type`.
+- **`PileFormat`** does the same for a single value: the rows of a query as a class, or a write in a
+  batch.
+- The guide says what to do with stored records when a class changes.
+
+### Worth knowing
+
+- Every property is stored, also one that holds its default or null, so a query finds it.
+- A record that does not fit the class makes `get` and `find` fail. The message names the record, the
+  field and what is wrong with it, and never what it holds.
+
 ## 0.1.11 (2026-12-16)
 
 The fixes that the review of the first milestone asked for. `deleteWhere` refuses the slips that

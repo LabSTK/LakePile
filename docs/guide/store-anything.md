@@ -3,6 +3,8 @@
 A lake holds collections of records. A record is JSON-like: text, numbers, times, lists and
 nested objects. You do not declare what a record looks like before you store one.
 
+Have a class for it? [Store your own classes](store-your-classes.md) shows the shorter way.
+
 This page uses a lake in memory, which needs nothing but one line. It is gone when the process
 ends, which makes it right for tests and for trying things out. A lake that is kept on disk, and
 one on a server, are used in exactly the same way; they arrive in later versions.
@@ -11,7 +13,7 @@ one on a server, are used in exactly the same way; they arrive in later versions
 
 ```text
 dependencies {
-    implementation("dev.labstk.lakepile:lakepile:0.1.11")
+    implementation("dev.labstk.lakepile:lakepile:0.1.12")
 }
 ```
 
