@@ -275,11 +275,14 @@ class KeepUnknownTest {
     fun aClassThatWritesInAnotherOrderOnceItHasReadIsNotRefused() {
         // As a HashSet can do, when several of its items fall into one place.
         fun reversed(content: PileValue.Object) =
-            pileObject { "marks" to PileValue.List((content["marks"] as PileValue.List).items.reversed()) }
+            PileValue.Object(content.fields - "hidden" + ("marks" to PileValue.List((content["marks"] as PileValue.List).items.reversed())))
 
-        val updated = updatedContent(stored, before, after = pileObject { "marks" to listOf(3, 4) }, read = { it }, write = ::reversed)
+        val changed = updatedContent(stored, before, after = pileObject { "marks" to listOf(3, 4) }, read = { it }, write = ::reversed)
+        assertEquals<PileValue?>(pileListOf(3, 4), changed?.data?.get("marks"))
 
-        assertEquals<PileValue?>(pileListOf(3, 4), updated?.data?.get("marks"))
+        val titled = PileValue.Object(before.fields + ("title" to PileValue.Text("new")))
+        val untouched = updatedContent(stored, before, after = titled, read = { it }, write = ::reversed)
+        assertEquals(PileValue.Object(stored.fields + ("title" to PileValue.Text("new"))), untouched?.data)
     }
 
     @Test
