@@ -63,6 +63,7 @@ class DeclaredFailuresTest {
             "Stage\$Where",
             "damql/FilterParseResult",
             "damql/ParseResult",
+            "serialization/Typed",
         )
 
     private val cannotFail =
