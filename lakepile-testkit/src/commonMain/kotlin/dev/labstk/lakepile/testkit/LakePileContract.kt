@@ -941,18 +941,34 @@ public abstract class LakePileContract {
             val records = under.lake.collection("workouts")
             val run = TypedWorkout("run", 42)
 
-            val inserted = workouts.insert("one", run)
+            val earlier = under.clock.time - 1.hours
+            val made = earlier - 1.hours
+            val inserted = workouts.insert("one", run, createdAt = made)
+            assertEquals(Typed("one", run, made, under.clock.time, under.clock.time), inserted)
             assertEquals(inserted, workouts.insert("one", run))
             assertFailsWith<LakePileException.AlreadyExists> { workouts.insert("one", run.copy(minutes = 43)) }
 
             records.patch("one", pileObject { "mood" to "good" })
-            val earlier = under.clock.time - 1.hours
             val replaced = workouts.put("one", run.copy(minutes = 43), createdAt = earlier)
 
             assertEquals(43, replaced.value.minutes)
             assertEquals(earlier, replaced.createdAt)
             assertEquals(inserted.ingestedAt, replaced.ingestedAt)
             assertNull(records.get("one")?.data?.get("mood"), "put stores what the class has, and nothing else")
+        }
+
+    @Test
+    public fun aTypedWriteGivesTheValueAsItIsStored(): TestResult =
+        withLake { under ->
+            val workouts = under.lake.collection<TypedWorkout>("workouts")
+            val given = TypedWorkout("run", 42, startedAt = Instant.parse("2026-11-22T07:15:00.123999Z"))
+            val stored = given.copy(startedAt = Instant.parse("2026-11-22T07:15:00.123Z"))
+
+            assertEquals(stored, workouts.add(given).value)
+            assertEquals(stored, workouts.insert("one", given).value)
+            assertEquals(stored, workouts.put("one", given).value)
+            assertEquals(stored, workouts.update("one") { given }.value)
+            assertEquals(stored, workouts.get("one")?.value)
         }
 
     @Test
@@ -981,7 +997,13 @@ public abstract class LakePileContract {
             assertEquals(listOf(42), workouts.find(query("workouts") { where { field("startedAt") eq started } }).minutes())
             // A default is stored, so a query sees it.
             assertEquals(listOf(42, 50), workouts.find("where done == false").minutes())
-            assertEquals(listOf(42), workouts.find("where startedAt < @2026-11-23", timeZone = "Europe/Warsaw").minutes())
+            val byName = query("workouts") { where { field("activity") eq param("activity") } }
+            assertEquals(listOf(30), workouts.find(byName, queryParamsOf("activity" to "swim")).minutes())
+            // It started at 07:15 in UTC, which is 08:15 in Warsaw.
+            val beforeEight = "where activity == :activity and startedAt < @2026-11-22T08:00:00"
+            assertEquals(listOf(42), workouts.find(beforeEight, "activity" to "run").minutes())
+            assertEquals(listOf(), workouts.find(beforeEight, "activity" to "run", timeZone = "Europe/Warsaw").minutes())
+            assertEquals(listOf(), workouts.find(beforeEight, queryParamsOf("activity" to "run"), "Europe/Warsaw").minutes())
             assertFailsWith<LakePileException.InvalidQuery> { workouts.find("summarize count()") }
         }
 
@@ -1005,6 +1027,13 @@ public abstract class LakePileContract {
 
             assertEquals(message, assertFailsWith<LakePileException.InvalidArgument> { workouts.find() }.message)
             assertEquals(message, assertFailsWith<LakePileException.InvalidArgument> { workouts.get("odd") }.message)
+
+            // An id comes from outside, and can hold what starts a new line in a log.
+            val numbers = under.lake.collection("numbers")
+            numbers.put(RecordDraft("a\nb", pileObject { "activity" to 1 }))
+            val unprintable =
+                assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<TypedWorkout>("numbers").get("a\nb") }
+            assertTrue(unprintable.message.startsWith("Record 'a?b' in collection 'numbers' cannot be read as TypedWorkout: "))
             var ran = false
             val failure =
                 assertFailsWith<LakePileException.InvalidArgument> {
@@ -1162,6 +1191,8 @@ public abstract class LakePileContract {
             val number = assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<Int>("numbers") }
             assertEquals("A record holds an object, and Int is not stored as one.", number.message)
             assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<List<TypedWorkout>>("lists") }
+            val length = assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<TypedLength>("lengths") }
+            assertEquals("A record holds an object, and TypedLength is not stored as one.", length.message)
             assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<WithoutSerializer>("none") }
             assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<TypedWorkout>("not a name") }
             val clash = assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<HoldsClash>("clashes") }
@@ -1190,6 +1221,27 @@ public abstract class LakePileContract {
             )
             assertEquals(unmarked.hint, holds.hint)
             under.lake.collection<Map<String, Int>>("maps").add(mapOf("a" to 1))
+        }
+
+    @Test
+    public fun aClassThatCanHoldItselfAndAValueClassAroundAClassAreStored(): TestResult =
+        withLake { under ->
+            val tree = TypedNode(left = TypedNode(right = TypedNode()))
+            assertEquals(
+                tree,
+                under.lake
+                    .collection<TypedNode>("trees")
+                    .add(tree)
+                    .value,
+            )
+            val planned = Planned(TypedWorkout("run", 42))
+            assertEquals(
+                planned,
+                under.lake
+                    .collection<Planned>("planned")
+                    .add(planned)
+                    .value,
+            )
         }
 
     @Test
@@ -1248,6 +1300,7 @@ public abstract class LakePileContract {
 
             assertFalse("secret" in saved.toString())
             assertTrue(saved.id in saved.toString())
+            assertTrue(saved.copy(id = "a\nb").toString().startsWith("Typed(id=a?b, "), "an id cannot start a line of a log")
         }
 
     // --- names and ids -----------------------------------------------------------------------------

@@ -9,6 +9,7 @@ import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.descriptors.SerialDescriptor
 import kotlinx.serialization.encoding.Decoder
 import kotlinx.serialization.encoding.Encoder
+import kotlin.jvm.JvmInline
 import kotlin.time.Instant
 
 // The classes that the typed part of LakePileContract stores.
@@ -48,6 +49,25 @@ internal sealed interface TypedClash {
 @Serializable
 internal data class HoldsClash(
     val clashes: List<TypedClash>,
+)
+
+/** A class that can hold itself, in two places. */
+@Serializable
+internal data class TypedNode(
+    val left: TypedNode? = null,
+    val right: TypedNode? = null,
+)
+
+@Serializable
+@JvmInline
+internal value class TypedLength(
+    val kilometers: Double,
+)
+
+@Serializable
+@JvmInline
+internal value class Planned(
+    val workout: TypedWorkout,
 )
 
 /** Its subclasses are marked and it is not. That is easily forgotten, and the compiler does not say so. */

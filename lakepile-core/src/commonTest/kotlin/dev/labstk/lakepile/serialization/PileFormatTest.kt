@@ -150,6 +150,16 @@ private sealed interface ByName {
 }
 
 @Serializable
+private sealed interface Wrapped {
+    @Serializable
+    @SerialName("number")
+    @JvmInline
+    value class Number(
+        val number: Int,
+    ) : Wrapped
+}
+
+@Serializable
 private sealed class Clash {
     @Serializable
     @SerialName("clash")
@@ -566,6 +576,25 @@ class PileFormatTest {
             failure.message,
         )
         assertEquals("Give the property another name in the lake: @SerialName(\"kind\").", failure.hint)
+    }
+
+    @Test
+    fun aSubclassThatIsNoObjectIsRefusedBecauseThereIsNoPlaceForItsName() {
+        val failure = assertFailsWith<LakePileException.InvalidArgument> { PileFormat.encodeToPileValue<Wrapped>(Wrapped.Number(1)) }
+
+        assertEquals(
+            "A Wrapped cannot be stored: its subclass 'number' is not stored as an object, so there is no place for its name.",
+            failure.message,
+        )
+    }
+
+    @Test
+    fun aValueWithMoreTextThanAnyRecordCanHoldIsRefused() {
+        val part = "a".repeat(1 shl 20)
+
+        val failure = assertFailsWith<LakePileException.LimitExceeded> { PileFormat.encodeToPileValue(Number(List(17) { part })) }
+
+        assertEquals("A Number cannot be stored: it is more than 16777216 bytes as JSON, and no record can be larger.", failure.message)
     }
 
     @Test

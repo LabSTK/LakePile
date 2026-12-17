@@ -1,10 +1,12 @@
 package dev.labstk.lakepile.serialization
 
+import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.PileValue
 import dev.labstk.lakepile.pileListOf
 import dev.labstk.lakepile.pileObject
 import kotlin.test.Test
 import kotlin.test.assertEquals
+import kotlin.test.assertNull
 
 /**
  * Protects the content that a typed `update` did not change (docs/spec/typed-records.md §6). Each test
@@ -225,5 +227,65 @@ class KeepUnknownTest {
             after = inList(leg(1), leg(9)),
             expected = inList(leg(1), leg(9)),
         )
+    }
+
+    private val stored =
+        pileObject {
+            "hidden" to true
+            "marks" to listOf(3, 1)
+        }
+    private val before = pileObject { "marks" to listOf(1, 3) }
+    private val after = pileObject { "marks" to listOf(3) }
+    private val expected =
+        pileObject {
+            "hidden" to true
+            "marks" to listOf(3)
+        }
+
+    private fun marksOf(content: PileValue.Object): PileValue.Object = PileValue.Object(content.fields - "hidden")
+
+    @Test
+    fun whereTheContentIsNotReadAsWhatWasGivenTheFieldThatChangedIsTakenAsItWasGiven() {
+        val updated = updatedContent(stored, before, after, read = { it }, write = ::marksOf)
+
+        // The place of the 3 that was read is the place of the 1 that is stored.
+        assertEquals<PileValue>(pileListOf(1), keepUnknown(stored, before, after).fields.getValue("marks"))
+        assertEquals(expected, updated?.data)
+        assertEquals(expected, updated?.value)
+    }
+
+    @Test
+    fun contentThatTheClassCannotReadIsNotUsed() {
+        val updated =
+            updatedContent(
+                stored,
+                before,
+                after,
+                read = {
+                    if (it["marks"] == pileListOf(1)) throw LakePileException.InvalidArgument("a class that takes no 1 alone")
+                    it
+                },
+                write = ::marksOf,
+            )
+
+        assertEquals(expected, updated?.data)
+    }
+
+    @Test
+    fun aClassThatWritesInAnotherOrderOnceItHasReadIsNotRefused() {
+        // As a HashSet can do, when several of its items fall into one place.
+        fun reversed(content: PileValue.Object) =
+            pileObject { "marks" to PileValue.List((content["marks"] as PileValue.List).items.reversed()) }
+
+        val updated = updatedContent(stored, before, after = pileObject { "marks" to listOf(3, 4) }, read = { it }, write = ::reversed)
+
+        assertEquals<PileValue?>(pileListOf(3, 4), updated?.data?.get("marks"))
+    }
+
+    @Test
+    fun noContentIsGivenWhenAFieldThatTheClassDoesNotWriteHidesTheChange() {
+        val hiding = updatedContent(stored, before, after, read = { it }, write = { it })
+
+        assertNull(hiding)
     }
 }
