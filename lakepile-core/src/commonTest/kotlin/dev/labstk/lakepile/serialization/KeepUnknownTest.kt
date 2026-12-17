@@ -163,6 +163,16 @@ class KeepUnknownTest {
     }
 
     @Test
+    fun severalItemsThatChangedAreTakenInOrder() {
+        check(
+            stored = inList(leg(1, "one"), leg(5, "five"), leg(2, "two")),
+            before = inList(leg(1), leg(5), leg(2)),
+            after = inList(leg(7), leg(8), leg(5)),
+            expected = inList(leg(7, "one"), leg(8, "two"), leg(5, "five")),
+        )
+    }
+
+    @Test
     fun inAListOfAnotherLengthAnItemThatChangedIsStoredAsTheClassHasIt() {
         check(
             stored = inList(leg(1, "one"), leg(2, "two"), leg(3, "three")),
@@ -179,5 +189,11 @@ class KeepUnknownTest {
 
         check(stored, before, after = before, expected = stored)
         check(stored, before, after = pileObject { "marks" to listOf("a", "c") }, expected = pileObject { "marks" to listOf("a", "c") })
+        check(
+            stored = inList(leg(1, "one"), leg(1, "other"), leg(2, "two")),
+            before = inList(leg(1), leg(2)),
+            after = inList(leg(1), leg(9)),
+            expected = inList(leg(1), leg(9)),
+        )
     }
 }

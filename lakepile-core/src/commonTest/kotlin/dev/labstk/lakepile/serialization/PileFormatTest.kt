@@ -12,6 +12,8 @@ import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
+import kotlinx.serialization.builtins.MapSerializer
+import kotlinx.serialization.builtins.serializer
 import kotlinx.serialization.descriptors.PrimitiveKind
 import kotlinx.serialization.descriptors.PrimitiveSerialDescriptor
 import kotlinx.serialization.encoding.Decoder
@@ -183,6 +185,17 @@ private object PickySerializer : KSerializer<String> {
     ) = throw IllegalStateException("cannot write $value")
 
     override fun deserialize(decoder: Decoder): String = throw IllegalStateException("cannot read ${decoder.decodeString()}")
+}
+
+private object LowercaseSerializer : KSerializer<String> {
+    override val descriptor = PrimitiveSerialDescriptor("lowercase", PrimitiveKind.STRING)
+
+    override fun serialize(
+        encoder: Encoder,
+        value: String,
+    ) = encoder.encodeString(value.lowercase())
+
+    override fun deserialize(decoder: Decoder): String = decoder.decodeString()
 }
 
 @Serializable
@@ -527,6 +540,24 @@ class PileFormatTest {
         val failure = assertFailsWith<LakePileException.InvalidArgument> { PileFormat.encodeToPileValue(Number(mapOf(1 to "one"))) }
 
         assertEquals("A Number cannot be stored: the field 'value' is a map with a key that is not stored as a text.", failure.message)
+    }
+
+    @Test
+    fun twoKeysThatAreStoredAsTheSameTextAreRefused() {
+        val keys = MapSerializer(LowercaseSerializer, Int.serializer())
+
+        assertEquals<PileValue>(pileObject { "a" to 1 }, PileFormat.encodeToPileValue(keys, mapOf("A" to 1)))
+        val failure =
+            assertFailsWith<LakePileException.InvalidArgument> {
+                PileFormat.encodeToPileValue(
+                    keys,
+                    mapOf(
+                        SECRET to 1,
+                        SECRET.uppercase() to 2,
+                    ),
+                )
+            }
+        assertSaysNoSecret(failure)
     }
 
     @Test
