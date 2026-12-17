@@ -6,7 +6,7 @@ control stands today. Every phase that adds an asset, an input or a trust bounda
 file, and the status column with it.
 
 **Read the status column before relying on anything here.** LakePile is not released, and as of
-version 0.1.12 most controls below are planned and not yet built. "Planned" means exactly
+version 0.1.13 most controls below are planned and not yet built. "Planned" means exactly
 that: the control does not exist.
 
 ## What is protected
@@ -112,20 +112,23 @@ What holds, and where it stops:
   versions of Java is known: the digits of a fractional number in JSON
   (`docs/spec/data-model.md` §3, ADR 0005).
 
-## Typed records, as of 0.1.12
+## Typed records, as of 0.1.13
 
 Stored records are read as classes of the application (`docs/spec/typed-records.md`).
 
 | Input | Who controls it | Controls | Tests |
 |---|---|---|---|
-| A record that is read as a class (`TypedCollection`, `PileFormat.decodeFromPileValue`) | Whoever can write to the collection: the application, an older or newer version of it, later another client of a server | Only serializers that the compiler wrote into the program are used. The name of a subclass is looked up among the subclasses of a sealed class that are known; an open class is refused, so stored data cannot choose a class to make. What does not fit is refused and never turned into something else. A value is at most 128 levels deep, so reading cannot exhaust the stack. A failure names the record, the place by the names of the class, and the kind of fault. It never holds a value, a stored name or key, or the message of an exception of the class or of a serializer, and has no `cause` | `PileFormatTest`, the typed part of `LakePileContract`; fuzz target `TypedRecordFuzzTest`, a minute in every `slowCheck` |
-| An object of the application that is written as a record | The application, and through it often its users | Nesting is cut off at 128 levels and the size at 16 MiB while the value is made, so an object that holds itself ends in `limit_exceeded`. Then the checks of every other write. A value is read back before it is stored | `PileFormatTest`, the typed part of `LakePileContract` |
+| A record that is read as a class (`TypedCollection`, `PileFormat.decodeFromPileValue`) | Whoever can write to the collection: the application, an older or newer version of it, later another client of a server | Only serializers that the compiler wrote into the program are used. The name of a subclass is looked up among the subclasses of a sealed class that are known; an open class is refused, so stored data cannot choose a class to make. What does not fit the class is refused. A value is at most 128 levels deep, so reading cannot exhaust the stack. A failure names the record, the place by the names of the class, and the kind of fault. It never holds a value, a stored name or key, or the message of an exception of the class or of a serializer, and has no `cause` | `PileFormatTest`, the typed part of `LakePileContract`; fuzz target `TypedRecordFuzzTest`, a minute in every `slowCheck` |
+| An object of the application that is written as a record | The application, and through it often its users | Nesting is cut off at 128 levels and the size at 16 MiB while the value is made, so an object that holds itself ends in `limit_exceeded`. Then the checks of every other write. A value is read back before it is stored, and what an `update` stores has to be read as what its function gave; otherwise it is refused and nothing is changed (ADR 0019) | `PileFormatTest`, `KeepUnknownTest`, the typed part of `LakePileContract`; `TypedRecordFuzzTest`, which changes what it read |
 
 What holds, and where it stops:
 
 - **`update` keeps fields that the class does not have.** So data that an application has dropped
   from its class stays in its records until it is removed. Use `put`, or see "When your class
   changes" in the guide, when such a field has to go.
+- **A class holds what its serializers make of a record,** which need not be all of it: a set drops
+  an item that is there twice, and a serializer that takes two keys for the same one keeps one of
+  them. An `update` of such a field stores what the class had.
 - **`Typed.toString` leaves the value out.** The `toString` of the value itself is that of the
   application's class, and prints whatever it prints.
 - **Not covered: what a class or a serializer of the application does** when it is made from stored

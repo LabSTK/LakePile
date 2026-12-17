@@ -6,6 +6,34 @@ The `0.x` versions are development versions. They are built and tried out locall
 published. They promise nothing: the public API, the file format and the HTTP protocol can change
 between any two of them, and a lake written by one is not opened by another.
 
+## 0.1.13 (2026-12-17)
+
+The fixes that the review of typed records asked for. The decisions are in
+`docs/adr/0019-what-the-review-of-typed-records-changed.md`.
+
+### Fixed
+
+- **A typed `update` stored something else than its function gave** when the class reads a list in
+  another order than it is stored, as a property of type `HashSet` does: an item that was removed could
+  stay, and another one go. The same held for keys of a map that the class reads in another form. What
+  is stored is now read once more and compared. A change that a field would hide which the class reads
+  and does not write is refused.
+- **A subclass of a sealed class that is a value class around a map** no longer has the field `type` as an
+  entry of its map.
+- **A sealed interface that is not marked `@Serializable`** is named, and the hint says to mark it. It said
+  to make it sealed.
+
+### Changed
+
+- A class that holds an open class or interface is refused where the collection is asked for, and not
+  at the first write.
+- A typed `update` leaves what lies inside an unchanged field as it is stored.
+- Failures name the whole type that has no serializer (`List<Workout>`), call a map a map, and say of an
+  object that holds itself what to look for. An entry of an enum that is given as a value gets a hint
+  of its own.
+- The guide shows how to find a fractional number, how to store classes in a batch, and which fields an
+  `update` keeps and loses.
+
 ## 0.1.12 (2026-12-17)
 
 Typed records: a class that is marked `@Serializable` is stored and read as it is. The rules are in

@@ -4,7 +4,7 @@ This is the normative description of how a class that is marked `@Serializable` 
 of a record, and how a record becomes a class again. Where it and the code differ, one of them has a
 bug. What a value and a record are is in [the data model](data-model.md).
 
-Status: version 0.1.12. Everything here can still change between `0.x` versions.
+Status: version 0.1.13. Everything here can still change between `0.x` versions.
 
 ## 1. What stands underneath
 
@@ -24,7 +24,7 @@ fails with `invalid_argument` where the collection is asked for.
 | `Boolean` | `Bool` |
 | `Byte`, `Short`, `Int`, `Long` | `Int` |
 | `UByte`, `UShort`, `UInt`, `ULong` | `Int`. A `ULong` beyond the largest `Long` is refused |
-| `Float`, `Double` | `Float`, also when it has no fraction. NaN and the infinities are refused |
+| `Float`, `Double` | `Float`, also when it has no fraction. NaN and the infinities are refused. A Kotlin `Float` has 32 bits, and is stored with exactly the value it has: `8.4f` as 8.399999618530273 |
 | `String`, `Char` | `Text` |
 | `kotlin.time.Instant` | `Time`, so it is cut to whole milliseconds |
 | An enum | `Text`: the name of the entry, or its `@SerialName` |

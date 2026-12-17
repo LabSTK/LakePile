@@ -13,7 +13,7 @@ one on a server, are used in exactly the same way; they arrive in later versions
 
 ```text
 dependencies {
-    implementation("dev.labstk.lakepile:lakepile:0.1.12")
+    implementation("dev.labstk.lakepile:lakepile:0.1.13")
 }
 ```
 
