@@ -70,6 +70,9 @@ internal value class Planned(
     val workout: TypedWorkout,
 )
 
+@Serializable
+internal abstract class TypedOpen
+
 /** Its subclasses are marked and it is not. That is easily forgotten, and the compiler does not say so. */
 internal sealed interface Unmarked {
     @Serializable

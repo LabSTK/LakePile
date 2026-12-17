@@ -1203,23 +1203,28 @@ public abstract class LakePileContract {
             )
             assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<TypedClash>("clashes") }
 
-            val unmarked = assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<Unmarked>("unmarked") }
+            val open = assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<TypedOpen>("open") }
             assertEquals(
-                "Unmarked is an open class or interface, or is not marked @Serializable, so it is not known which class to read.",
-                unmarked.message,
+                "TypedOpen is an open class or interface, or is not marked @Serializable, so it is not known which class to read.",
+                open.message,
             )
             assertEquals(
                 "Mark the class or interface itself with @Serializable, and make it sealed: " +
                     "then its subclasses are known when the program is compiled.",
-                unmarked.hint,
+                open.hint,
             )
+            // For an interface that is not marked, kotlinx.serialization has the serializer of an open class on the JVM and none
+            // on iOS. Both failures name it and say to mark it.
+            val unmarked = assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<Unmarked>("unmarked") }
+            assertTrue("Unmarked" in unmarked.message, unmarked.message)
+            assertTrue("with @Serializable" in assertNotNull(unmarked.hint), unmarked.hint)
             val holds = assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<HoldsUnmarked>("unmarked") }
             assertEquals(
                 "HoldsUnmarked cannot be stored: it holds the type Unmarked, which is an open class or interface, " +
                     "or is not marked @Serializable.",
                 holds.message,
             )
-            assertEquals(unmarked.hint, holds.hint)
+            assertEquals(open.hint, holds.hint)
             under.lake.collection<Map<String, Int>>("maps").add(mapOf("a" to 1))
         }
 

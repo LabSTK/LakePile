@@ -649,8 +649,14 @@ class PileFormatTest {
 
     @Test
     fun anInterfaceThatIsNotMarkedIsNamedAndTheHintSaysToMarkIt() {
+        // For the interface itself kotlinx.serialization has the serializer of an open class on the JVM, and none on iOS.
         val alone = assertFailsWith<LakePileException.InvalidArgument> { PileFormat.encodeToPileValue<Unmarked>(Unmarked.One(1)) }
-        assertEquals("A Unmarked cannot be stored: it is an open class or interface, or is not marked @Serializable.", alone.message)
+        assertTrue("Unmarked" in alone.message, alone.message)
+        assertTrue("with @Serializable" in assertNotNull(alone.hint), alone.hint)
+        assertEquals(
+            "The value cannot be read as Open: it is an open class or interface, or is not marked @Serializable.",
+            refusal<Open>(pileObject { "type" to SECRET }).message,
+        )
 
         val written =
             assertFailsWith<LakePileException.InvalidArgument> {
@@ -669,7 +675,7 @@ class PileFormatTest {
                 "or is not marked @Serializable.",
             read.message,
         )
-        for (failure in listOf(alone, written, read)) assertTrue("Mark the class or interface itself" in assertNotNull(failure.hint))
+        for (failure in listOf(written, read)) assertTrue("Mark the class or interface itself" in assertNotNull(failure.hint))
     }
 
     @Test
