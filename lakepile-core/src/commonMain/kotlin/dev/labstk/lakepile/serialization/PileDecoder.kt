@@ -183,7 +183,7 @@ private abstract class PileDecoder(
                 }
 
                 PolymorphicKind.OPEN -> {
-                    reading.fail("${subject(place())} is of an open class or interface, ${className(descriptor)}.", OPEN_CLASS_HINT)
+                    reading.fail(openClass(place(), descriptor), OPEN_CLASS_HINT)
                 }
 
                 else -> {

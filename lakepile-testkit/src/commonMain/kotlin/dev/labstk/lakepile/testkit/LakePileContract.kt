@@ -1171,6 +1171,24 @@ public abstract class LakePileContract {
                 clash.message,
             )
             assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<TypedClash>("clashes") }
+
+            val unmarked = assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<Unmarked>("unmarked") }
+            assertEquals(
+                "Unmarked is an open class or interface, or is not marked @Serializable, so it is not known which class to read.",
+                unmarked.message,
+            )
+            assertEquals(
+                "Mark the class or interface itself with @Serializable, and make it sealed: " +
+                    "then its subclasses are known when the program is compiled.",
+                unmarked.hint,
+            )
+            val holds = assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<HoldsUnmarked>("unmarked") }
+            assertEquals(
+                "HoldsUnmarked cannot be stored: it holds the type Unmarked, which is an open class or interface, " +
+                    "or is not marked @Serializable.",
+                holds.message,
+            )
+            assertEquals(unmarked.hint, holds.hint)
             under.lake.collection<Map<String, Int>>("maps").add(mapOf("a" to 1))
         }
 

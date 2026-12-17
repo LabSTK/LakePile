@@ -193,6 +193,18 @@ private data class WithContextual(
 
 private class Unserializable
 
+private sealed interface Unmarked {
+    @Serializable
+    data class One(
+        val number: Int,
+    ) : Unmarked
+}
+
+@Serializable
+private data class HoldsUnmarked(
+    val all: List<Unmarked?>,
+)
+
 private object PickySerializer : KSerializer<String> {
     override val descriptor = PrimitiveSerialDescriptor("picky", PrimitiveKind.STRING)
 
@@ -559,7 +571,9 @@ class PileFormatTest {
     @Test
     fun anObjectThatHoldsItselfOrOnePartManyTimesIsRefused() {
         val circle = Node().apply { left = this }
-        assertFailsWith<LakePileException.LimitExceeded> { PileFormat.encodeToPileValue(circle) }
+        val endless = assertFailsWith<LakePileException.LimitExceeded> { PileFormat.encodeToPileValue(circle) }
+        assertEquals("A Node cannot be stored: it is nested more than 128 levels deep.", endless.message)
+        assertEquals("Look for an object that holds itself. Otherwise flatten the structure: no value can be nested deeper.", endless.hint)
 
         var doubled = Node()
         repeat(60) { doubled = Node(doubled, doubled) }
@@ -597,6 +611,45 @@ class PileFormatTest {
 
         assertEquals("The class Unserializable has no serializer.", failure.message)
         assertTrue("@Serializable" in assertNotNull(failure.hint))
+
+        // What is missing is the serializer of a class inside, so the whole type is named.
+        val inside =
+            assertFailsWith<LakePileException.InvalidArgument> { PileFormat.encodeToPileValue(mapOf("a" to listOf(Unserializable()))) }
+        assertEquals("The class Map<String, List<Unserializable>> has no serializer.", inside.message)
+    }
+
+    @Test
+    fun anInterfaceThatIsNotMarkedIsNamedAndTheHintSaysToMarkIt() {
+        val alone = assertFailsWith<LakePileException.InvalidArgument> { PileFormat.encodeToPileValue<Unmarked>(Unmarked.One(1)) }
+        assertEquals("A Unmarked cannot be stored: it is an open class or interface, or is not marked @Serializable.", alone.message)
+
+        val written =
+            assertFailsWith<LakePileException.InvalidArgument> {
+                PileFormat.encodeToPileValue(
+                    HoldsUnmarked(listOf(null, Unmarked.One(1))),
+                )
+            }
+        assertEquals(
+            "A HoldsUnmarked cannot be stored: the field 'all[1]' has the type Unmarked, which is an open class or interface, " +
+                "or is not marked @Serializable.",
+            written.message,
+        )
+        val read = refusal<HoldsUnmarked>(pileObject { "all" to listOf(pileObject { "type" to SECRET }) })
+        assertEquals(
+            "The value cannot be read as HoldsUnmarked: the field 'all[0]' has the type Unmarked, which is an open class or interface, " +
+                "or is not marked @Serializable.",
+            read.message,
+        )
+        for (failure in listOf(alone, written, read)) assertTrue("Mark the class or interface itself" in assertNotNull(failure.hint))
+    }
+
+    @Test
+    fun aMapIsCalledAMapWhateverClassMakesIt() {
+        assertEquals(
+            "The value cannot be read as Map: the field '[…]' holds a text, not a whole number.",
+            refusal<Map<String, Int>>(pileObject { "a" to SECRET }).message,
+        )
+        assertEquals("The value cannot be read as Set: it holds an object, not a list.", refusal<Set<Int>>(pileObject { }).message)
     }
 
     @Test

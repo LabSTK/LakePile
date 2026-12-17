@@ -24,6 +24,7 @@ import kotlinx.serialization.descriptors.elementDescriptors
 import kotlinx.serialization.descriptors.elementNames
 import kotlinx.serialization.serializer
 import kotlin.coroutines.cancellation.CancellationException
+import kotlin.reflect.typeOf
 import kotlin.time.Instant
 
 /**
@@ -39,7 +40,7 @@ import kotlin.time.Instant
  */
 @Throws(LakePileException::class)
 public inline fun <reified T : Any> LakePile.collection(name: String): TypedCollection<T> =
-    typedCollection(collection(name), serializerOf(T::class.simpleName) { serializer<T>() })
+    typedCollection(collection(name), serializerOf({ typeOf<T>() }) { serializer<T>() })
 
 @PublishedApi
 @Throws(LakePileException::class)
@@ -274,7 +275,7 @@ private fun checkStoredAsObject(descriptor: SerialDescriptor) {
 
         PolymorphicKind.OPEN -> {
             throw LakePileException.InvalidArgument(
-                "${className(descriptor)} is an open class or interface, so it is not known which class to read.",
+                "${className(descriptor)} $OPEN_CLASS, so it is not known which class to read.",
                 OPEN_CLASS_HINT,
             )
         }
@@ -286,17 +287,26 @@ private fun checkStoredAsObject(descriptor: SerialDescriptor) {
             )
         }
     }
-    checkDiscriminators(descriptor, descriptor, HashSet(), 0)
+    checkWhatItHolds(descriptor, descriptor, HashSet(), 0)
 }
 
-/** Looks through everything that [descriptor] holds for a sealed class with a subclass that has a property called `type`. */
-private fun checkDiscriminators(
+/**
+ * Looks through everything that [descriptor] holds for what could never be stored: an open class, and a
+ * sealed class with a subclass that has a property called `type`.
+ */
+private fun checkWhatItHolds(
     whole: SerialDescriptor,
     descriptor: SerialDescriptor,
     seen: MutableSet<SerialDescriptor>,
     depth: Int,
 ) {
     if (depth > PileValue.MAX_NESTING_DEPTH || !seen.add(descriptor)) return
+    if (descriptor.kind == PolymorphicKind.OPEN) {
+        throw LakePileException.InvalidArgument(
+            "${className(whole)} cannot be stored: it holds the type ${className(descriptor)}, which $OPEN_CLASS.",
+            OPEN_CLASS_HINT,
+        )
+    }
     if (descriptor.kind == PolymorphicKind.SEALED) {
         for (subclass in subclassesOf(descriptor).elementDescriptors) {
             if (subclass.kind == StructureKind.CLASS && DISCRIMINATOR in subclass.elementNames) {
@@ -304,5 +314,5 @@ private fun checkDiscriminators(
             }
         }
     }
-    for (element in descriptor.elementDescriptors) checkDiscriminators(whole, element, seen, depth + 1)
+    for (element in descriptor.elementDescriptors) checkWhatItHolds(whole, element, seen, depth + 1)
 }

@@ -5,7 +5,6 @@ package dev.labstk.lakepile.serialization
 import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.PileLimits
 import dev.labstk.lakepile.PileValue
-import dev.labstk.lakepile.nestingTooDeep
 import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.descriptors.PolymorphicKind
@@ -68,6 +67,12 @@ private class Writing(
     fun countName(name: String) {
         bytes += name.length + 3L
     }
+
+    fun failAsTooDeep(): Nothing =
+        throw LakePileException.LimitExceeded(
+            what() + "it is nested more than ${PileValue.MAX_NESTING_DEPTH} levels deep.",
+            "Look for an object that holds itself. Otherwise flatten the structure: no value can be nested deeper.",
+        )
 
     fun fail(
         problem: String,
@@ -152,7 +157,11 @@ private abstract class PileEncoder(
         serializer: SerializationStrategy<T>,
         value: T,
     ) {
-        if (value is Instant && serializer.descriptor.serialName == INSTANT) {
+        // Here and not where the object begins: the serializer of an open class looks for the subclass first, and fails.
+        // One that can be null comes here again with the value itself, when there is one.
+        val descriptor = serializer.descriptor
+        if (descriptor.kind == PolymorphicKind.OPEN && !descriptor.isNullable) writing.fail(openClass(place(), descriptor), OPEN_CLASS_HINT)
+        if (value is Instant && descriptor.serialName == INSTANT) {
             put(checked { PileValue.Time(value) })
         } else {
             super.encodeSerializableValue(serializer, value)
@@ -161,7 +170,7 @@ private abstract class PileEncoder(
 
     override fun beginStructure(descriptor: SerialDescriptor): CompositeEncoder {
         // An object that holds itself comes here without end.
-        if (depth >= PileValue.MAX_NESTING_DEPTH) throw nestingTooDeep()
+        if (depth >= PileValue.MAX_NESTING_DEPTH) writing.failAsTooDeep()
         val inner =
             when (descriptor.kind) {
                 StructureKind.LIST -> {
@@ -174,10 +183,6 @@ private abstract class PileEncoder(
 
                 PolymorphicKind.SEALED -> {
                     SealedEncoder(writing, this, depth)
-                }
-
-                PolymorphicKind.OPEN -> {
-                    writing.fail("${subject(place())} is of an open class or interface, ${className(descriptor)}.", OPEN_CLASS_HINT)
                 }
 
                 else -> {

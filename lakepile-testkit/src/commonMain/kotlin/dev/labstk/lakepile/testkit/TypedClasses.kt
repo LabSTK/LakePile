@@ -50,6 +50,20 @@ internal data class HoldsClash(
     val clashes: List<TypedClash>,
 )
 
+/** Its subclasses are marked and it is not. That is easily forgotten, and the compiler does not say so. */
+internal sealed interface Unmarked {
+    @Serializable
+    @SerialName("one")
+    data class One(
+        val number: Int,
+    ) : Unmarked
+}
+
+@Serializable
+internal data class HoldsUnmarked(
+    val all: List<Unmarked>,
+)
+
 /** A class that cannot read what it writes. */
 @Serializable
 internal class OneWay(

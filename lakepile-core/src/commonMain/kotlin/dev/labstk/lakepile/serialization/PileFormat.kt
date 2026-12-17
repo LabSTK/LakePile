@@ -1,12 +1,20 @@
+@file:OptIn(ExperimentalSerializationApi::class)
+
 package dev.labstk.lakepile.serialization
 
 import dev.labstk.lakepile.LakePileException
 import dev.labstk.lakepile.PileValue
 import kotlinx.serialization.DeserializationStrategy
+import kotlinx.serialization.ExperimentalSerializationApi
 import kotlinx.serialization.KSerializer
 import kotlinx.serialization.SerializationStrategy
 import kotlinx.serialization.descriptors.SerialDescriptor
+import kotlinx.serialization.descriptors.StructureKind
+import kotlinx.serialization.descriptors.capturedKClass
 import kotlinx.serialization.serializer
+import kotlin.reflect.KClass
+import kotlin.reflect.KType
+import kotlin.reflect.typeOf
 
 /**
  * Turns a value of a class that is marked `@Serializable` into a [PileValue], and back.
@@ -26,7 +34,7 @@ public object PileFormat {
      */
     @Throws(LakePileException::class)
     public inline fun <reified T : Any> encodeToPileValue(value: T): PileValue =
-        encodeToPileValue(serializerOf(T::class.simpleName) { serializer<T>() }, value)
+        encodeToPileValue(serializerOf({ typeOf<T>() }) { serializer<T>() }, value)
 
     /** The value that [value] is stored as when [serializer] writes it. Fails as the other `encodeToPileValue` does. */
     @Throws(LakePileException::class)
@@ -44,7 +52,7 @@ public object PileFormat {
      */
     @Throws(LakePileException::class)
     public inline fun <reified T : Any> decodeFromPileValue(value: PileValue): T =
-        decodeFromPileValue(serializerOf(T::class.simpleName) { serializer<T>() }, value)
+        decodeFromPileValue(serializerOf({ typeOf<T>() }) { serializer<T>() }, value)
 
     /** Reads [value] with [deserializer]. Fails as the other `decodeFromPileValue` does. */
     @Throws(LakePileException::class)
@@ -54,23 +62,30 @@ public object PileFormat {
     ): T = decode(deserializer, value) { "The value cannot be read as ${className(deserializer.descriptor)}: " }
 }
 
-/** The serializer that [find] gives. Where there is none, kotlinx.serialization fails, and here that becomes a failure with a hint. */
+/** The serializer of [type], which [find] gives. Where there is none, kotlinx.serialization fails, and here that becomes a failure with a hint. */
 @PublishedApi
 @Throws(LakePileException::class)
 internal fun <T> serializerOf(
-    name: String?,
+    type: () -> KType,
     find: () -> KSerializer<T>,
 ): KSerializer<T> =
     try {
         find()
     } catch (_: IllegalArgumentException) {
-        // SerializationException is one of these. The classes inside a generic one can be what is missing, so it is not certain which.
+        // SerializationException is one of these. A class inside a generic one can be what is missing, so the whole type is named.
         throw LakePileException.InvalidArgument(
-            "The class ${name ?: "that was given"} has no serializer.",
+            "The class ${nameOf(type())} has no serializer.",
             "Mark it, and every class it holds, with @Serializable, and add the compiler plugin to the project: " +
                 "kotlin(\"plugin.serialization\").",
         )
     }
+
+/** A type as a failure shows it: without its packages, and with the types in it, such as `List<Workout>`. */
+private fun nameOf(type: KType): String {
+    val name = (type.classifier as? KClass<*>)?.simpleName ?: return type.toString()
+    val inside = type.arguments.mapNotNull { it.type }
+    return if (inside.isEmpty()) name else inside.joinToString(prefix = "$name<", postfix = ">", transform = ::nameOf)
+}
 
 /** The name of the stored field that says which subclass of a sealed class an object is. */
 internal const val DISCRIMINATOR: String = "type"
@@ -78,11 +93,29 @@ internal const val DISCRIMINATOR: String = "type"
 /** The descriptor of kotlinx.serialization's own serializer of `kotlin.time.Instant`, which writes text. Here it is a time. */
 internal const val INSTANT: String = "kotlin.time.Instant"
 
+/** What is wrong with a type whose serializer is the one of open classes. Any interface that is not marked gets that one too. */
+internal const val OPEN_CLASS: String = "is an open class or interface, or is not marked @Serializable"
+
 internal const val OPEN_CLASS_HINT: String =
-    "Make the class or interface sealed, so that its subclasses are known when the program is compiled."
+    "Mark the class or interface itself with @Serializable, and make it sealed: " +
+        "then its subclasses are known when the program is compiled."
+
+/** What a failure says about a [place] whose type is an open one. */
+internal fun openClass(
+    place: String,
+    descriptor: SerialDescriptor,
+): String = if (place.isEmpty()) "it $OPEN_CLASS." else "${subject(place)} has the type ${className(descriptor)}, which $OPEN_CLASS."
 
 /** The name of a class as a failure shows it: without its package. It comes from the program, and not from what is stored. */
-internal fun className(descriptor: SerialDescriptor): String = descriptor.serialName.removeSuffix("?").substringAfterLast('.')
+internal fun className(descriptor: SerialDescriptor): String {
+    val name = descriptor.capturedKClass?.simpleName ?: descriptor.serialName.removeSuffix("?")
+    return when {
+        !name.startsWith("kotlin.collections.") -> name.substringAfterLast('.')
+        descriptor.kind == StructureKind.MAP -> "Map"
+        name.endsWith("Set") -> "Set"
+        else -> "List"
+    }
+}
 
 /** [name] as the place of something inside of [outer]. */
 internal fun placeInside(

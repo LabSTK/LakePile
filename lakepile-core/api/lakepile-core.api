@@ -1250,7 +1250,7 @@ public final class dev/labstk/lakepile/serialization/PileFormat {
 }
 
 public final class dev/labstk/lakepile/serialization/PileFormatKt {
-	public static final fun serializerOf (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lkotlinx/serialization/KSerializer;
+	public static final fun serializerOf (Lkotlin/jvm/functions/Function0;Lkotlin/jvm/functions/Function0;)Lkotlinx/serialization/KSerializer;
 }
 
 public final class dev/labstk/lakepile/serialization/Typed {

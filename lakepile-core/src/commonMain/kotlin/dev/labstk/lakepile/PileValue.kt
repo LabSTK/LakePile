@@ -283,12 +283,20 @@ public sealed interface PileValue {
                     val type = value::class.simpleName
                     throw LakePileException.InvalidArgument(
                         "A value of type ${type ?: "unknown"} cannot be stored.",
-                        if (type == "Instant") {
-                            "This is not the Instant of Kotlin, kotlin.time.Instant. " +
-                                "Turn a java.time.Instant into one: value.toKotlinInstant()."
-                        } else {
-                            "A value is null, a Boolean, a whole or fractional number, a String, a kotlin.time.Instant, " +
-                                "a list of values, or a Map with String keys. Convert anything else to one of these."
+                        when {
+                            type == "Instant" -> {
+                                "This is not the Instant of Kotlin, kotlin.time.Instant. " +
+                                    "Turn a java.time.Instant into one: value.toKotlinInstant()."
+                            }
+
+                            value is Enum<*> -> {
+                                "Give the text that the entry of the enum is stored as: its name, or its @SerialName."
+                            }
+
+                            else -> {
+                                "A value is null, a Boolean, a whole or fractional number, a String, a kotlin.time.Instant, " +
+                                    "a list of values, or a Map with String keys. Convert anything else to one of these."
+                            }
                         },
                     )
                 }

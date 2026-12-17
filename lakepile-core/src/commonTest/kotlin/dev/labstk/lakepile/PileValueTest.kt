@@ -53,6 +53,11 @@ class PileValueTest {
         )
         assertFailsWith<LakePileException.InvalidArgument> { PileValue.of(mapOf(1 to "a")) }
         assertFailsWith<LakePileException.InvalidArgument> { PileValue.of(7UL) }
+
+        // Which text a class stores an entry as, only the class knows.
+        val entry = assertFailsWith<LakePileException.InvalidArgument> { PileValue.of(DeprecationLevel.ERROR) }
+        assertEquals("A value of type DeprecationLevel cannot be stored.", entry.message)
+        assertEquals("Give the text that the entry of the enum is stored as: its name, or its @SerialName.", entry.hint)
     }
 
     @Test

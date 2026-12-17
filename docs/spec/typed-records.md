@@ -42,9 +42,13 @@ mentioned when it was made. And a default that changes in a later version of the
 record that is stored already. There is no setting for it. kotlinx.serialization's own
 `@EncodeDefault(NEVER)` on a property leaves that property out while it holds its default.
 
-An open class or interface is refused, because which class to read would be up to the data. A value
-nested more than 128 levels deep is refused before it is built, so an object that holds itself ends
-in `limit_exceeded`. So does one that holds one part so many times that no record could hold it.
+An open class or interface is refused, because which class to read would be up to the data. A typed
+collection refuses one where it is asked for, also as the type of a property, however deep inside and
+whatever the property holds. An interface that is not marked `@Serializable` itself counts as open, also a
+sealed one whose subclasses are marked: the program knows no subclasses of it.
+
+A value nested more than 128 levels deep is refused before it is built, so an object that holds itself
+ends in `limit_exceeded`. So does one that holds one part so many times that no record could hold it.
 
 ## 3. From a value to a class
 
