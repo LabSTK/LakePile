@@ -1,6 +1,8 @@
 plugins {
     id("lakepile.kmp-library")
     id("lakepile.publish")
+    // For the @Serializable classes of the tests. A library needs it for nothing that it publishes.
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 description = "The shared base of LakePile: values, records, the LakePile interface, queries and the wire types."

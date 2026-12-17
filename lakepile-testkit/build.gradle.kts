@@ -2,6 +2,8 @@ import dev.labstk.lakepile.buildlogic.conformance.GenerateConformanceFixturesTas
 
 plugins {
     id("lakepile.kmp-library")
+    // For the @Serializable classes of the tests. A library needs it for nothing that it publishes.
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 description = "Shared tests of LakePile and the examples of its guide. Not published."

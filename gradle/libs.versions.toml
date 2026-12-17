@@ -1,4 +1,4 @@
-# Versions checked on 2026-12-03, and kotlinx-datetime on 2026-12-14. Re-check them at the start of each phase.
+# Versions checked on 2026-12-03, kotlinx-datetime on 2026-12-14, and kotlinx-serialization on 2026-12-17. Re-check them at the start of each phase.
 # After any change here run `./gradlew updateVerificationMetadata` (see AGENTS.md).
 
 [versions]
@@ -18,6 +18,8 @@ bouncycastle = "1.87"
 
 [libraries]
 kotlin-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-gradle-plugin", version.ref = "kotlin" }
+# Writes the serializers of @Serializable classes. Only tests and the guide's examples have such classes.
+kotlin-serialization-gradle-plugin = { module = "org.jetbrains.kotlin:kotlin-serialization", version.ref = "kotlin" }
 spotless-gradle-plugin = { module = "com.diffplug.spotless:spotless-plugin-gradle", version.ref = "spotless" }
 dokka-gradle-plugin = { module = "org.jetbrains.dokka:dokka-gradle-plugin", version.ref = "dokka" }
 # Checks the publisher's signature on the other hosts' artifacts in updateVerificationMetadata.

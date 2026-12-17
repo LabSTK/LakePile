@@ -2,6 +2,8 @@ import org.jetbrains.kotlin.gradle.tasks.KotlinCompile
 
 plugins {
     id("lakepile.jvm-library")
+    // For the @Serializable classes of the tests. A library needs it for nothing that it publishes.
+    id("org.jetbrains.kotlin.plugin.serialization")
 }
 
 description = "Coverage-guided fuzz targets for every parser and reader. Not published."
