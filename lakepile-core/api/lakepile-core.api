@@ -1239,3 +1239,13 @@ public final class dev/labstk/lakepile/damql/ParseResult {
 	public fun toString ()Ljava/lang/String;
 }
 
+public final class dev/labstk/lakepile/serialization/PileFormat {
+	public static final field INSTANCE Ldev/labstk/lakepile/serialization/PileFormat;
+	public final fun decodeFromPileValue (Lkotlinx/serialization/DeserializationStrategy;Ldev/labstk/lakepile/PileValue;)Ljava/lang/Object;
+	public final fun encodeToPileValue (Lkotlinx/serialization/SerializationStrategy;Ljava/lang/Object;)Ldev/labstk/lakepile/PileValue;
+}
+
+public final class dev/labstk/lakepile/serialization/PileFormatKt {
+	public static final fun serializerOf (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lkotlinx/serialization/KSerializer;
+}
+

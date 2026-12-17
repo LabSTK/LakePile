@@ -1334,6 +1334,13 @@ final object dev.labstk.lakepile.damql/DamQL { // dev.labstk.lakepile.damql/DamQ
     final fun parseFilter(kotlin/String, dev.labstk.lakepile/QueryParams? = ..., dev.labstk.lakepile/QueryLimits = ...): dev.labstk.lakepile.damql/FilterParseResult // dev.labstk.lakepile.damql/DamQL.parseFilter|parseFilter(kotlin.String;dev.labstk.lakepile.QueryParams?;dev.labstk.lakepile.QueryLimits){}[0]
 }
 
+final object dev.labstk.lakepile.serialization/PileFormat { // dev.labstk.lakepile.serialization/PileFormat|null[0]
+    final fun <#A1: kotlin/Any?> decodeFromPileValue(kotlinx.serialization/DeserializationStrategy<#A1>, dev.labstk.lakepile/PileValue): #A1 // dev.labstk.lakepile.serialization/PileFormat.decodeFromPileValue|decodeFromPileValue(kotlinx.serialization.DeserializationStrategy<0:0>;dev.labstk.lakepile.PileValue){0§<kotlin.Any?>}[0]
+    final fun <#A1: kotlin/Any?> encodeToPileValue(kotlinx.serialization/SerializationStrategy<#A1>, #A1): dev.labstk.lakepile/PileValue // dev.labstk.lakepile.serialization/PileFormat.encodeToPileValue|encodeToPileValue(kotlinx.serialization.SerializationStrategy<0:0>;0:0){0§<kotlin.Any?>}[0]
+    final inline fun <#A1: reified kotlin/Any> decodeFromPileValue(dev.labstk.lakepile/PileValue): #A1 // dev.labstk.lakepile.serialization/PileFormat.decodeFromPileValue|decodeFromPileValue(dev.labstk.lakepile.PileValue){0§<kotlin.Any>}[0]
+    final inline fun <#A1: reified kotlin/Any> encodeToPileValue(#A1): dev.labstk.lakepile/PileValue // dev.labstk.lakepile.serialization/PileFormat.encodeToPileValue|encodeToPileValue(0:0){0§<kotlin.Any>}[0]
+}
+
 final object dev.labstk.lakepile/PileValueOrder : kotlin/Comparator<dev.labstk.lakepile/PileValue?> { // dev.labstk.lakepile/PileValueOrder|null[0]
     final fun compare(dev.labstk.lakepile/PileValue?, dev.labstk.lakepile/PileValue?): kotlin/Int // dev.labstk.lakepile/PileValueOrder.compare|compare(dev.labstk.lakepile.PileValue?;dev.labstk.lakepile.PileValue?){}[0]
 }
@@ -1343,6 +1350,7 @@ final fun (dev.labstk.lakepile/PileRecord).dev.labstk.lakepile/toJson(kotlin/Boo
 final fun (dev.labstk.lakepile/PileValue).dev.labstk.lakepile/toJson(kotlin/Boolean = ...): kotlin/String // dev.labstk.lakepile/toJson|toJson@dev.labstk.lakepile.PileValue(kotlin.Boolean){}[0]
 final fun (dev.labstk.lakepile/PileValue).dev.labstk.lakepile/toJsonElement(kotlin/Boolean = ...): kotlinx.serialization.json/JsonElement // dev.labstk.lakepile/toJsonElement|toJsonElement@dev.labstk.lakepile.PileValue(kotlin.Boolean){}[0]
 final fun (kotlinx.serialization.json/JsonElement).dev.labstk.lakepile/toPileValue(): dev.labstk.lakepile/PileValue // dev.labstk.lakepile/toPileValue|toPileValue@kotlinx.serialization.json.JsonElement(){}[0]
+final fun <#A: kotlin/Any?> dev.labstk.lakepile.serialization/serializerOf(kotlin/String?, kotlin/Function0<kotlinx.serialization/KSerializer<#A>>): kotlinx.serialization/KSerializer<#A> // dev.labstk.lakepile.serialization/serializerOf|serializerOf(kotlin.String?;kotlin.Function0<kotlinx.serialization.KSerializer<0:0>>){0§<kotlin.Any?>}[0]
 final fun <#A: kotlin/Any?> dev.labstk.lakepile/readOnly(kotlin.collections/List<#A>): kotlin.collections/List<#A> // dev.labstk.lakepile/readOnly|readOnly(kotlin.collections.List<0:0>){0§<kotlin.Any?>}[0]
 final fun dev.labstk.lakepile.damql/readConditionToRun(kotlin/String, dev.labstk.lakepile/QueryParams, dev.labstk.lakepile/QueryLimits, dev.labstk.lakepile/RunChecks = ...): dev.labstk.lakepile/QueryToRun // dev.labstk.lakepile.damql/readConditionToRun|readConditionToRun(kotlin.String;dev.labstk.lakepile.QueryParams;dev.labstk.lakepile.QueryLimits;dev.labstk.lakepile.RunChecks){}[0]
 final fun dev.labstk.lakepile.damql/readQueryToRun(kotlin/String, dev.labstk.lakepile/QueryParams, dev.labstk.lakepile/QueryLimits, kotlin/Boolean, dev.labstk.lakepile/RunChecks): dev.labstk.lakepile/QueryToRun // dev.labstk.lakepile.damql/readQueryToRun|readQueryToRun(kotlin.String;dev.labstk.lakepile.QueryParams;dev.labstk.lakepile.QueryLimits;kotlin.Boolean;dev.labstk.lakepile.RunChecks){}[0]
