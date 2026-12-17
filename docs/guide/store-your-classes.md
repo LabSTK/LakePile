@@ -89,6 +89,9 @@ record in `id`, `createdAt`, `ingestedAt` and `updatedAt`. `add`, `insert` and `
 when the data was made earlier, as they do without a class. `println` of a `Typed` prints the id and
 the times and not the value, so that a log gives nothing away.
 
+An `id` of your own in the class is an ordinary field. To make it the id of the record as well, hand it
+over: `notes.put(note.id, note)`.
+
 Everything else, such as `clear`, `deleteWhere` and `describe`, is on `lake.collection("workouts")`. It is
 the same collection.
 
@@ -110,8 +113,27 @@ val november = workouts.find("where startedAt >= @2026-11-01 and startedAt < @20
 - An enum is stored as the name of its entry, a nested class as an object, a map as an object with
   the keys as field names.
 - `@SerialName("…")` gives a property or an entry another name in the lake.
+- Use `Double` for a fractional number. A Kotlin `Float` has 32 bits and has lost digits before it
+  comes to the lake, which keeps all 64.
 
 The whole table is in [the specification](../spec/typed-records.md).
+
+### Find a fractional number
+
+A fractional number that was worked out is seldom exactly the one you would write. Here `Trip` has one
+property, `val kilometers: Double`:
+
+<!-- snippet: StoreYourClassesExample.kt#fractions -->
+```kotlin
+trips.add(Trip(kilometers = 2.8 * 3)) // Kotlin makes 8.399999999999999 of it
+
+val exact = trips.find("where kilometers == 8.4") // finds nothing
+val rounded = trips.find("where round(kilometers, 1) == 8.4") // finds it
+```
+<!-- /snippet -->
+
+So compare with `round`, or with a range such as `where kilometers > 8.3 and kilometers < 8.5`. Only you know
+how near is near enough.
 
 ## Several classes in one collection
 
@@ -150,10 +172,10 @@ val litres =
 ```
 <!-- /snippet -->
 
-The lake adds the field `type`, and a query can use it: `where type == "fuel"`. Give every subclass a
-`@SerialName`. Without one the full Kotlin name is stored, and a class that you move to another
-package can no longer read its records. A property of your own cannot be called `type` in such a
-class.
+The lake adds the field `type`, and a query can use it: `where type == "fuel"`. Mark the sealed interface
+with `@Serializable` too, and not only its subclasses. Give every subclass a `@SerialName`. Without one
+the full Kotlin name is stored, and a class that you move to another package can no longer read its
+records. A property of your own cannot be called `type` in such a class.
 
 ## Rows of a query as a class
 
@@ -176,6 +198,24 @@ val result =
 val totals = result.rows.map { row -> PileFormat.decodeFromPileValue<Total>(row) }
 ```
 <!-- /snippet -->
+
+`PileFormat` is in the package `dev.labstk.lakepile.serialization`.
+
+## Classes in a batch
+
+A batch takes records without a class. `PileFormat` makes them:
+
+<!-- snippet: StoreYourClassesExample.kt#batch -->
+```kotlin
+lake.batch {
+    collection("workouts").add(PileFormat.encodeToPileValue(Workout("run", minutes = 42)) as PileValue.Object)
+    collection("events").add(PileFormat.encodeToPileValue<Event>(Trip(kilometers = 8.4)) as PileValue.Object)
+}
+```
+<!-- /snippet -->
+
+Write the name of a sealed type out, as in `encodeToPileValue<Event>`. Without it Kotlin takes the type `Trip`,
+no `type` is stored, and `collection<Event>` cannot read the record.
 
 ## When a record does not fit the class
 
@@ -245,9 +285,49 @@ val removed = records.get("monday")?.data?.get("mood")
 it. Or a newer version of your app wrote it, and an older one, on another device, is changing the
 record now: it must not delete what it has never heard of.
 
-There is one exception. When `update` makes a **list** longer or shorter and changes one of its items in the
-same step, the changed item is stored as your class has it. The lake cannot tell an item that
-changed from one that is new. Items that did not change keep everything.
+**What stands in the same place counts as the same thing.** Take these classes:
+
+<!-- snippet: StoreYourClassesExample.kt#address-classes -->
+```kotlin
+@Serializable
+data class Address(
+    val street: String,
+)
+
+@Serializable
+data class Person(
+    val name: String,
+    val home: Address,
+)
+```
+<!-- /snippet -->
+
+<!-- snippet: StoreYourClassesExample.kt#same-place -->
+```kotlin
+// A newer version of the app stored `geo`. This one has no such property.
+val home = pileObject { "street" to "Old Road 1"; "geo" to "48.2,16.3" }
+records.put(RecordDraft("ann", pileObject { "name" to "Ann"; "home" to home }))
+
+val people = lake.collection<Person>("people")
+people.update("ann") { it.copy(home = Address("New Street 9")) }
+
+println(records.get("ann")?.data?.get("home")) // {"street":"New Street 9","geo":"48.2,16.3"}
+```
+<!-- /snippet -->
+
+The lake cannot see whether you corrected an address or gave another one, so `geo` stays, and here it is
+the wrong one. An item of a list that takes the place of another is treated in the same way, as long as
+the list keeps its length. When a record has to hold what your class has and nothing else, use `put`.
+
+The other way round, fields that your class does not have are lost where the lake cannot tell what
+belongs together:
+
+- in an item that changed, when the **list** got longer or shorter in the same step;
+- in an entry of a map that got a new key;
+- in a property that your class reads in another order than it is stored, a `HashSet` for one, when it
+  changed.
+
+Whatever did not change keeps everything.
 
 ### Move old records to the new class
 
@@ -278,5 +358,6 @@ for (record in records.find("where exists(duration)")) {
 
 Both keep `createdAt` and `ingestedAt`, and both can be run again: they find only what is left to do. Run
 them when the app starts, before anything else writes to the collection: the first one reads and then
-writes, so a change made in between would be lost. `find` gives at most 10 000 records by default. For
-more, add `| limit 1000` and repeat until nothing is found.
+writes, so a change made in between would be lost. `find` fails when it would give more than 10 000
+records, unless the lake was opened with a higher limit. For more, add `| limit 1000` and repeat until
+nothing is found.

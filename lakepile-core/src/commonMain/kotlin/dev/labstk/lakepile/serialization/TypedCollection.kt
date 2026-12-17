@@ -137,9 +137,11 @@ public class TypedCollection<T : Any> internal constructor(
      * does not exist fails with `not_found`.
      *
      * **A field that [T] does not have stays in the record:** a newer version of the application may
-     * have stored it. Use [put] to store what [T] has and nothing else. There is one exception: when
-     * [change] makes a list longer or shorter and changes one of its items in the same step, that item
-     * is stored as [T] has it, because it cannot be told from a new one.
+     * have stored it. Use [put] to store what [T] has and nothing else. An object in the place of
+     * another counts as the same one, and keeps such fields of the old one. They are lost where it
+     * cannot be told what belongs together: in an item that changed while its list got longer or
+     * shorter, in an entry of a map under a new key, and in a property that [T] reads in another order
+     * than it is stored, when it changed.
      *
      * Fails with `invalid_argument`, and changes nothing, when a field that [T] reads and does not
      * write would hide what [change] gave.

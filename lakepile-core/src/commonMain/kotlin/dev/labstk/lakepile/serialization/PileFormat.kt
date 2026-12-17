@@ -23,6 +23,9 @@ import kotlin.reflect.typeOf
  * what has no collection of its own: the rows of a query
  * (`result.rows.map { PileFormat.decodeFromPileValue<Total>(it) }`), and a write inside a batch.
  *
+ * Name a sealed type when you write one of its subclasses: `encodeToPileValue<Event>(Fuel(41.2))`.
+ * Without it Kotlin takes the type `Fuel`, and the name of the subclass is not stored.
+ *
  * Every property is stored, also one that holds its default or null. A `kotlin.time.Instant` becomes
  * a time, and a subclass of a sealed class an object whose field `type` has its name.
  */

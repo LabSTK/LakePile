@@ -57,6 +57,19 @@ data class Total(
 )
 // snippet:end row-class
 
+// snippet:start address-classes
+@Serializable
+data class Address(
+    val street: String,
+)
+
+@Serializable
+data class Person(
+    val name: String,
+    val home: Address,
+)
+// snippet:end address-classes
+
 /**
  * Protects the page `docs/guide/store-your-classes.md`: every snippet on it is a region of this file
  * or of `FirstClass.kt`, and each test runs what its snippet shows.
@@ -113,6 +126,38 @@ class StoreYourClassesExample {
             // snippet:end defaults
             assertEquals(1, open.size)
             assertEquals(1, november.size)
+            lake.close()
+        }
+
+    @Test
+    fun `a fractional number is found by rounding it`() =
+        runTest {
+            val lake = LakePile.inMemory()
+            val trips = lake.collection<Trip>("trips")
+            // snippet:start fractions
+            trips.add(Trip(kilometers = 2.8 * 3)) // Kotlin makes 8.399999999999999 of it
+
+            val exact = trips.find("where kilometers == 8.4") // finds nothing
+            val rounded = trips.find("where round(kilometers, 1) == 8.4") // finds it
+            // snippet:end fractions
+            assertEquals(0, exact.size)
+            assertEquals(1, rounded.size)
+            assertEquals(1, trips.find("where kilometers > 8.3 and kilometers < 8.5").size)
+            lake.close()
+        }
+
+    @Test
+    fun `classes are stored in a batch`() =
+        runTest {
+            val lake = LakePile.inMemory()
+            // snippet:start batch
+            lake.batch {
+                collection("workouts").add(PileFormat.encodeToPileValue(Workout("run", minutes = 42)) as PileValue.Object)
+                collection("events").add(PileFormat.encodeToPileValue<Event>(Trip(kilometers = 8.4)) as PileValue.Object)
+            }
+            // snippet:end batch
+            assertEquals(listOf(Workout("run", minutes = 42)), lake.collection<Workout>("workouts").find().map { it.value })
+            assertEquals(listOf<Event>(Trip(kilometers = 8.4)), lake.collection<Event>("events").find().map { it.value })
             lake.close()
         }
 
@@ -210,6 +255,32 @@ class StoreYourClassesExample {
             // snippet:end update-or-put
             assertEquals(PileValue.Text("good"), kept)
             assertNull(removed)
+            lake.close()
+        }
+
+    @Test
+    fun `an object that takes the place of another keeps its hidden fields in an update`() =
+        runTest {
+            val lake = LakePile.inMemory()
+            val records = lake.collection("people")
+            // snippet:start same-place
+            // A newer version of the app stored `geo`. This one has no such property.
+            val home = pileObject { "street" to "Old Road 1"; "geo" to "48.2,16.3" }
+            records.put(RecordDraft("ann", pileObject { "name" to "Ann"; "home" to home }))
+
+            val people = lake.collection<Person>("people")
+            people.update("ann") { it.copy(home = Address("New Street 9")) }
+
+            println(records.get("ann")?.data?.get("home")) // {"street":"New Street 9","geo":"48.2,16.3"}
+            // snippet:end same-place
+            assertEquals(
+                """{"street":"New Street 9","geo":"48.2,16.3"}""",
+                records
+                    .get("ann")
+                    ?.data
+                    ?.get("home")
+                    .toString(),
+            )
             lake.close()
         }
 
