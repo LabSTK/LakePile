@@ -21,6 +21,8 @@ import dev.labstk.lakepile.pileListOf
 import dev.labstk.lakepile.pileObject
 import dev.labstk.lakepile.query
 import dev.labstk.lakepile.queryParamsOf
+import dev.labstk.lakepile.serialization.Typed
+import dev.labstk.lakepile.serialization.collection
 import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
@@ -900,6 +902,272 @@ public abstract class LakePileContract {
                 call()
                 assertTrue(watched.dispatches > before, "$name does its work on the thread of its caller")
             }
+        }
+
+    // --- typed collections -------------------------------------------------------------------------
+
+    @Test
+    public fun aTypedCollectionStoresAndReadsAClass(): TestResult =
+        withLake { under ->
+            val workouts = under.lake.collection<TypedWorkout>("workouts")
+            val earlier = under.clock.time - 2.hours
+
+            val added = workouts.add(TypedWorkout("run", 42), createdAt = earlier)
+
+            assertEquals("workouts", workouts.name)
+            assertEquals(Typed("id-000001", TypedWorkout("run", 42), earlier, under.clock.time, under.clock.time), added)
+            assertEquals(added, workouts.get(added.id))
+            assertNull(workouts.get("nobody"))
+            assertEquals(
+                pileObject {
+                    "activity" to "run"
+                    "minutes" to 42
+                    "startedAt" to null
+                    "done" to false
+                },
+                under.lake
+                    .collection("workouts")
+                    .get(added.id)
+                    ?.data,
+            )
+            assertTrue(workouts.delete(added.id))
+            assertFalse(workouts.delete(added.id))
+        }
+
+    @Test
+    public fun aTypedInsertNeverOverwritesAndATypedPutReplacesTheWholeRecord(): TestResult =
+        withLake { under ->
+            val workouts = under.lake.collection<TypedWorkout>("workouts")
+            val records = under.lake.collection("workouts")
+            val run = TypedWorkout("run", 42)
+
+            val inserted = workouts.insert("one", run)
+            assertEquals(inserted, workouts.insert("one", run))
+            assertFailsWith<LakePileException.AlreadyExists> { workouts.insert("one", run.copy(minutes = 43)) }
+
+            records.patch("one", pileObject { "mood" to "good" })
+            val earlier = under.clock.time - 1.hours
+            val replaced = workouts.put("one", run.copy(minutes = 43), createdAt = earlier)
+
+            assertEquals(43, replaced.value.minutes)
+            assertEquals(earlier, replaced.createdAt)
+            assertEquals(inserted.ingestedAt, replaced.ingestedAt)
+            assertNull(records.get("one")?.data?.get("mood"), "put stores what the class has, and nothing else")
+        }
+
+    @Test
+    public fun aTypedFindTakesABlockATextAndAQuery(): TestResult =
+        withLake { under ->
+            val workouts = under.lake.collection<TypedWorkout>("workouts")
+            val started = Instant.parse("2026-11-22T07:15:00Z")
+            workouts.add(TypedWorkout("run", 42, startedAt = started))
+            workouts.add(TypedWorkout("swim", 30, done = true))
+            workouts.add(TypedWorkout("run", 50))
+
+            fun List<Typed<TypedWorkout>>.minutes() = map { it.value.minutes }
+
+            assertEquals(listOf(42, 30, 50), workouts.find().minutes())
+            assertEquals(
+                listOf(50, 42),
+                workouts
+                    .find {
+                        where { field("activity") eq "run" }
+                        sortByDesc("minutes")
+                        limit(10)
+                    }.minutes(),
+            )
+            assertEquals(listOf(30), workouts.find("where activity == :activity", "activity" to "swim").minutes())
+            assertEquals(listOf(30), workouts.find("where activity == :activity", queryParamsOf("activity" to "swim")).minutes())
+            assertEquals(listOf(42), workouts.find(query("workouts") { where { field("startedAt") eq started } }).minutes())
+            // A default is stored, so a query sees it.
+            assertEquals(listOf(42, 50), workouts.find("where done == false").minutes())
+            assertEquals(listOf(42), workouts.find("where startedAt < @2026-11-23", timeZone = "Europe/Warsaw").minutes())
+            assertFailsWith<LakePileException.InvalidQuery> { workouts.find("summarize count()") }
+        }
+
+    @Test
+    public fun aRecordThatTheClassCannotReadFailsTheReadAndIsNamed(): TestResult =
+        withLake { under ->
+            val workouts = under.lake.collection<TypedWorkout>("workouts")
+            workouts.add(TypedWorkout("run", 42))
+            under.lake.collection("workouts").put(
+                RecordDraft(
+                    "odd",
+                    pileObject {
+                        "activity" to "run"
+                        "minutes" to "a secret"
+                    },
+                ),
+            )
+            val message =
+                "Record 'odd' in collection 'workouts' cannot be read as TypedWorkout: " +
+                    "the field 'minutes' holds a text, not a whole number."
+
+            assertEquals(message, assertFailsWith<LakePileException.InvalidArgument> { workouts.find() }.message)
+            assertEquals(message, assertFailsWith<LakePileException.InvalidArgument> { workouts.get("odd") }.message)
+            var ran = false
+            val failure =
+                assertFailsWith<LakePileException.InvalidArgument> {
+                    workouts.update("odd") {
+                        ran = true
+                        it
+                    }
+                }
+            assertEquals(message, failure.message)
+            assertFalse(ran)
+            assertEquals(1, workouts.find("where minutes == 42").size)
+        }
+
+    @Test
+    public fun aTypedUpdateChangesOnlyWhatTheFunctionChanged(): TestResult =
+        withLake { under ->
+            val workouts = under.lake.collection<TypedWorkout>("workouts")
+            val records = under.lake.collection("workouts")
+            val stored =
+                records.put(
+                    RecordDraft(
+                        "one",
+                        pileObject {
+                            "activity" to "run"
+                            "minutes" to 42
+                            "mood" to "good"
+                        },
+                    ),
+                )
+            under.clock.advance(1.minutes)
+
+            val updated = workouts.update("one") { it.copy(minutes = it.minutes + 1) }
+
+            assertEquals(Typed("one", TypedWorkout("run", 43), stored.createdAt, stored.ingestedAt, under.clock.time), updated)
+            assertEquals(
+                pileObject {
+                    "activity" to "run"
+                    "minutes" to 43
+                    "mood" to "good"
+                    "startedAt" to null
+                    "done" to false
+                },
+                records.get("one")?.data,
+            )
+
+            val thrown = IllegalStateException("not today")
+            assertEquals(thrown.message, assertFailsWith<IllegalStateException> { workouts.update("one") { throw thrown } }.message)
+            assertEquals(updated, workouts.get("one"))
+            assertFailsWith<LakePileException.NotFound> { workouts.update("nobody") { it } }
+        }
+
+    @Test
+    public fun typedUpdatesOfSeveralCallersAtTheSameTimeAreAllKept(): TestResult =
+        withLake { under ->
+            val workouts = under.lake.collection<TypedWorkout>("workouts")
+            workouts.insert("one", TypedWorkout("run", 0))
+
+            withContext(Dispatchers.Default) {
+                repeat(4) {
+                    launch { repeat(100) { workouts.update("one") { it.copy(minutes = it.minutes + 1) } } }
+                }
+            }
+
+            assertEquals(400, workouts.get("one")?.value?.minutes)
+        }
+
+    @Test
+    public fun theSubclassesOfASealedTypeAreStoredInOneCollection(): TestResult =
+        withLake { under ->
+            val events = under.lake.collection<TypedEvent>("events")
+            events.insert("one", TypedEvent.Fuel(41.2))
+            events.insert("two", TypedEvent.Trip(12))
+
+            assertEquals(listOf(TypedEvent.Fuel(41.2), TypedEvent.Trip(12)), events.find().map { it.value })
+            assertEquals(listOf("one"), events.find("where type == \"fuel\"").map { it.id })
+
+            events.update("one") { TypedEvent.Trip(5) }
+            assertEquals(
+                pileObject {
+                    "type" to "trip"
+                    "kilometers" to 5
+                },
+                under.lake
+                    .collection("events")
+                    .get("one")
+                    ?.data,
+            )
+        }
+
+    @Test
+    public fun aClassThatCannotBeStoredIsRefusedWhereTheCollectionIsAskedFor(): TestResult =
+        withLake { under ->
+            val number = assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<Int>("numbers") }
+            assertEquals("A record holds an object, and Int is not stored as one.", number.message)
+            assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<List<TypedWorkout>>("lists") }
+            assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<WithoutSerializer>("none") }
+            assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<TypedWorkout>("not a name") }
+            val clash = assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<HoldsClash>("clashes") }
+            assertEquals(
+                "HoldsClash cannot be stored: its subclass 'car' has a property that is stored as 'type', " +
+                    "where LakePile stores the name of the subclass.",
+                clash.message,
+            )
+            assertFailsWith<LakePileException.InvalidArgument> { under.lake.collection<TypedClash>("clashes") }
+            under.lake.collection<Map<String, Int>>("maps").add(mapOf("a" to 1))
+        }
+
+    @Test
+    public fun aTypedWriteThatFailsChangesNothing(): TestResult =
+        withLake(PileLimits(recordBytes = 120)) { under ->
+            val workouts = under.lake.collection<TypedWorkout>("workouts")
+            workouts.insert("one", TypedWorkout("run", 42))
+            assertFailsWith<LakePileException.LimitExceeded> { workouts.add(TypedWorkout("r".repeat(200), 1)) }
+            assertFailsWith<LakePileException.LimitExceeded> { workouts.update("one") { it.copy(activity = "r".repeat(200)) } }
+            assertEquals(listOf(TypedWorkout("run", 42)), workouts.find().map { it.value })
+
+            // A value that the class could not read back is refused before it is stored.
+            val oneWay = under.lake.collection<OneWay>("oneway")
+            oneWay.insert("one", OneWay(2))
+            val failure =
+                assertFailsWith<LakePileException.InvalidArgument> {
+                    oneWay.update("one") {
+                        OneWay(1, seconds = 61).also {
+                            it.seconds =
+                                60
+                        }
+                    }
+                }
+            assertEquals(
+                "Record 'one' in collection 'oneway' cannot be stored: it could not be read back as OneWay: " +
+                    "it was refused with IllegalArgumentException.",
+                failure.message,
+            )
+            assertFailsWith<LakePileException.InvalidArgument> { oneWay.add(OneWay(1, seconds = 61).also { it.seconds = 60 }) }
+            assertEquals(listOf(120), oneWay.find().map { it.value.seconds })
+        }
+
+    @Test
+    public fun aClassIsReadAndWrittenOnTheDispatcherOfTheLake(): TestResult =
+        lakeTest(::openLake, dispatcher = ::WatchedDispatcher) { under ->
+            val watched = under.dispatcher as WatchedDispatcher
+            val values = under.lake.collection<WatchedClass>("values")
+            WatchedClass.look = {}
+            val value = WatchedClass(1)
+            WatchedClass.look = { assertTrue(watched.isRunning, "the class is read on the thread of the caller") }
+
+            values.insert("one", value)
+            values.put("one", value)
+            values.add(value)
+            values.get("one")
+            values.update("one") { value }
+            assertEquals(2, values.find().size)
+            assertEquals(2, values.find { }.size)
+            assertEquals(2, values.find("limit 2").size)
+        }
+
+    @Test
+    public fun aTypedRecordPrintsWhatTheLakeKnowsAndNotTheValue(): TestResult =
+        withLake { under ->
+            val saved = under.lake.collection<TypedWorkout>("workouts").add(TypedWorkout("a secret", 42))
+
+            assertFalse("secret" in saved.toString())
+            assertTrue(saved.id in saved.toString())
         }
 
     // --- names and ids -----------------------------------------------------------------------------

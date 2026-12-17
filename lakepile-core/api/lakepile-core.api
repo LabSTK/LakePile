@@ -539,6 +539,10 @@ public final class dev/labstk/lakepile/NullsPosition : java/lang/Enum {
 	public static fun values ()[Ldev/labstk/lakepile/NullsPosition;
 }
 
+public abstract interface class dev/labstk/lakepile/OwnDispatcher {
+	public abstract fun onOwnDispatcher (Lkotlin/jvm/functions/Function0;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
 public abstract interface class dev/labstk/lakepile/PathStep {
 }
 
@@ -1247,5 +1251,48 @@ public final class dev/labstk/lakepile/serialization/PileFormat {
 
 public final class dev/labstk/lakepile/serialization/PileFormatKt {
 	public static final fun serializerOf (Ljava/lang/String;Lkotlin/jvm/functions/Function0;)Lkotlinx/serialization/KSerializer;
+}
+
+public final class dev/labstk/lakepile/serialization/Typed {
+	public fun <init> (Ljava/lang/String;Ljava/lang/Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Lkotlin/time/Instant;)V
+	public final fun component1 ()Ljava/lang/String;
+	public final fun component2 ()Ljava/lang/Object;
+	public final fun component3 ()Lkotlin/time/Instant;
+	public final fun component4 ()Lkotlin/time/Instant;
+	public final fun component5 ()Lkotlin/time/Instant;
+	public final fun copy (Ljava/lang/String;Ljava/lang/Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Lkotlin/time/Instant;)Ldev/labstk/lakepile/serialization/Typed;
+	public static synthetic fun copy$default (Ldev/labstk/lakepile/serialization/Typed;Ljava/lang/String;Ljava/lang/Object;Lkotlin/time/Instant;Lkotlin/time/Instant;Lkotlin/time/Instant;ILjava/lang/Object;)Ldev/labstk/lakepile/serialization/Typed;
+	public fun equals (Ljava/lang/Object;)Z
+	public final fun getCreatedAt ()Lkotlin/time/Instant;
+	public final fun getId ()Ljava/lang/String;
+	public final fun getIngestedAt ()Lkotlin/time/Instant;
+	public final fun getUpdatedAt ()Lkotlin/time/Instant;
+	public final fun getValue ()Ljava/lang/Object;
+	public fun hashCode ()I
+	public fun toString ()Ljava/lang/String;
+}
+
+public final class dev/labstk/lakepile/serialization/TypedCollection {
+	public final fun add (Ljava/lang/Object;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun add$default (Ldev/labstk/lakepile/serialization/TypedCollection;Ljava/lang/Object;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun delete (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun find (Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun find (Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun find (Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun find (Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun find$default (Ldev/labstk/lakepile/serialization/TypedCollection;Ldev/labstk/lakepile/Query;Ldev/labstk/lakepile/QueryParams;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun find$default (Ldev/labstk/lakepile/serialization/TypedCollection;Ljava/lang/String;Ldev/labstk/lakepile/QueryParams;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public static synthetic fun find$default (Ldev/labstk/lakepile/serialization/TypedCollection;Ljava/lang/String;[Lkotlin/Pair;Ljava/lang/String;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun get (Ljava/lang/String;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public final fun getName ()Ljava/lang/String;
+	public final fun insert (Ljava/lang/String;Ljava/lang/Object;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun insert$default (Ldev/labstk/lakepile/serialization/TypedCollection;Ljava/lang/String;Ljava/lang/Object;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun put (Ljava/lang/String;Ljava/lang/Object;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+	public static synthetic fun put$default (Ldev/labstk/lakepile/serialization/TypedCollection;Ljava/lang/String;Ljava/lang/Object;Lkotlin/time/Instant;Lkotlin/coroutines/Continuation;ILjava/lang/Object;)Ljava/lang/Object;
+	public final fun update (Ljava/lang/String;Lkotlin/jvm/functions/Function1;Lkotlin/coroutines/Continuation;)Ljava/lang/Object;
+}
+
+public final class dev/labstk/lakepile/serialization/TypedCollectionKt {
+	public static final fun typedCollection (Ldev/labstk/lakepile/PileCollection;Lkotlinx/serialization/KSerializer;)Ldev/labstk/lakepile/serialization/TypedCollection;
 }
 

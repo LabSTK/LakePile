@@ -1,5 +1,6 @@
 package dev.labstk.lakepile
 
+import kotlin.coroutines.cancellation.CancellationException
 import kotlin.time.Instant
 
 // What the lake that runs queries needs from this module and no application does.
@@ -36,3 +37,11 @@ public fun readTime(text: String): PileValue.Time? = parseTime(text)?.let { Pile
 /** The length of [text] in bytes of UTF-8. */
 @InternalLakePileApi
 public fun utf8Bytes(text: String): Long = maxOf(utf8Length(text), 0).toLong()
+
+/** A collection that does its work on a dispatcher of its lake, and can do a piece of work for somebody else there. */
+@InternalLakePileApi
+public interface OwnDispatcher {
+    /** Runs [work] where the collection does its own. Fails with `closed` when the lake is closed. */
+    @Throws(LakePileException::class, CancellationException::class)
+    public suspend fun <T> onOwnDispatcher(work: () -> T): T
+}

@@ -16,6 +16,7 @@ import dev.labstk.lakepile.LakeInfo
 import dev.labstk.lakepile.LakePile
 import dev.labstk.lakepile.LakePileAdmin
 import dev.labstk.lakepile.LakePileException
+import dev.labstk.lakepile.OwnDispatcher
 import dev.labstk.lakepile.PileCollection
 import dev.labstk.lakepile.PileLimits
 import dev.labstk.lakepile.PileOperation
@@ -510,7 +511,13 @@ internal class LocalLakePile(
 
     private inner class Collection(
         override val name: String,
-    ) : PileCollection {
+    ) : PileCollection,
+        OwnDispatcher {
+        override suspend fun <T> onOwnDispatcher(work: () -> T): T {
+            ensureOpen()
+            return withContext(dispatcher) { work() }
+        }
+
         override suspend fun add(
             data: PileValue.Object,
             createdAt: Instant?,
