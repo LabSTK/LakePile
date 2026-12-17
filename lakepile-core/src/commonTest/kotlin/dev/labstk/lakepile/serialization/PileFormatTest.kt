@@ -133,6 +133,23 @@ private sealed interface Event {
 }
 
 @Serializable
+private sealed interface ByName {
+    @Serializable
+    @SerialName("texts")
+    @JvmInline
+    value class Texts(
+        val byName: Map<String, String>,
+    ) : ByName
+
+    @Serializable
+    @SerialName("numbers")
+    @JvmInline
+    value class Numbers(
+        val byName: Map<String, Int>,
+    ) : ByName
+}
+
+@Serializable
 private sealed class Clash {
     @Serializable
     @SerialName("clash")
@@ -481,6 +498,20 @@ class PileFormatTest {
         )
         assertEquals(events, PileFormat.decodeFromPileValue<Event>(stored))
         assertEquals<PileValue>(pileObject { "litres" to 1.0 }, PileFormat.encodeToPileValue(Event.Fuel(1.0)))
+    }
+
+    @Test
+    fun theNameOfASubclassThatIsAMapIsNoEntryOfTheMap() {
+        for (value in listOf(ByName.Texts(mapOf("a" to "b")), ByName.Numbers(mapOf("a" to 1)))) {
+            val stored = PileFormat.encodeToPileValue<ByName>(value)
+
+            assertEquals(setOf("type", "a"), (stored as PileValue.Object).fields.keys)
+            assertEquals(value, PileFormat.decodeFromPileValue<ByName>(stored))
+        }
+        // Stored under the name, an entry would take its place.
+        assertFailsWith<LakePileException.InvalidArgument> {
+            PileFormat.encodeToPileValue<ByName>(ByName.Texts(mapOf("type" to "b")))
+        }
     }
 
     @Test

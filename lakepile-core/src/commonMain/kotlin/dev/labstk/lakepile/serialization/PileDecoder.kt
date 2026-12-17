@@ -373,7 +373,8 @@ private class SealedDecoder(
 
     override fun decodeElementIndex(descriptor: SerialDescriptor): Int {
         if (next == 2) return CompositeDecoder.DECODE_DONE
-        current = if (next == 0) stored.fields.getValue(DISCRIMINATOR) else stored
+        // Without the name: to a subclass that is a map it would be an entry.
+        current = if (next == 0) stored.fields.getValue(DISCRIMINATOR) else PileValue.Object(stored.fields - DISCRIMINATOR)
         return next++
     }
 }

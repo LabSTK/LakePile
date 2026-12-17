@@ -93,6 +93,9 @@ cannot name a class to make.
 A subclass with a property that is stored as `type` is refused where the collection is asked for: the
 two would be one field. `@SerialName` gives the property another name.
 
+A subclass can be a value class around a map. Its entries stand next to `type`, which is not an entry of
+the map when it is read. An entry under the key `type` is refused when it is written.
+
 Only a collection of the sealed type writes the field. `collection<Event>` does,
 `collection<Event.Fuel>` does not.
 
